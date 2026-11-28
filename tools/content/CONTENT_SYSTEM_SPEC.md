@@ -14,6 +14,8 @@ blog-ramp-s1…s7, ids 14288–14294; QA checks 830–832). Where a ramp step an
 content-system step overlap, §8 states the join. The ramp is the blog slice of
 this system, already moving; this spec is the whole surface set.
 
+**The flow this spec implements:** `tools/content/BLOGGING_FLOW.md` (compiled 2026-11-28) — the canonical blogging flow statement every seat works from; strategy of record: `tools/content/BRIAN_BLOGGING_SOCIAL_STRATEGY.md`.
+
 ## The order (Brian, 2026-11-28 12:59 CST)
 
 > "medium and substack should also be ready to go. we need a fully integrated

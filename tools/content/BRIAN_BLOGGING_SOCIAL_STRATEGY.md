@@ -7,6 +7,8 @@ This dossier stands only on what exists and is documented: saved memory (`~/MEMO
 
 **Ecosystem home:** this file, committed into successbrian-os on alpha at `tools/content/BRIAN_BLOGGING_SOCIAL_STRATEGY.md`; Atlas node `doc:brian-blogging-social-strategy`. Brian's rulings of 2026-11-28 stand as his latest word regardless of what this dig found; the dig establishes what was already there.
 
+**Flow statement:** the canonical flow compiled from this dossier + the 2026-11-28 rulings is `tools/content/BLOGGING_FLOW.md` (Atlas `doc:blogging-flow`) — the one page every seat works from.
+
 ---
 
 ## Part 1 — The Strategy, From Brian's Statements

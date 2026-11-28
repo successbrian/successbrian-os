@@ -55,3 +55,60 @@ An `ASSISTANT DEFAULT (provisional)` restriction that survives two ratification 
 
 - PM project `sbos-restriction-audit` (sibling of `sbos-ruling-audit` — see §4b note). Umbrella step `restriction-audit` (registration, DONE) → s1-extractors → s2-classification-pass → s3-deferral-counters → s4-monthly-ratification-generator → s5-body-adoption → s6-qa. All pri 50, origin brian.
 - QA check registered beside 687 (pending-build state, per the chain): asserts the restriction census is current once s6 lands the live check.
+
+---
+
+## Addendum — 2026-11-28 11:19 CST: the guard is a QA desk harness (Brian's expanded ruling)
+
+**Brian's ruling (2026-11-28 11:19 CST, verbatim, typos his):** "ok, to me this is a harness or a qa desk. we need it for coding, we need it for successbrian os, we need it for workers. this is all related also to that better documentation system I've been asking for. I want weekly reviews, not monthly. with Einstein or better. when a 95% fix happens, I want things recorded so this weekly check deep dogs and nahes sure after the fix that it does what I intended" [gloss: "deep dogs" = deep digs; "nahes" = makes].
+
+Where this addendum conflicts with the sections above (the monthly amendment, §4b's cadence and deep-pass seat), this addendum governs. The earlier text stands as history.
+
+### A1. Reframe — a harness / QA desk, not a standalone audit tool
+
+This is a **harness** — a QA desk — under Brian's standing doctrine (2026-11-12: hire workflows, not agents; the durable asset is the process, not a persona). `restriction_audit.py` is demoted from "the tool" to **one check inside the desk**. The desk's working name: the **QA Desk harness** (project key `sbos-restriction-audit` kept for continuity; the desk is what the project builds).
+
+### A2. Scope — three domains
+
+The desk covers all three, and the restriction/provenance check runs across all three:
+
+- **(a) Coding** — code changes, and the code's own instruction/record layer (what the code is told to be).
+- **(b) SuccessBrian OS** — its machinery, tables, and tools.
+- **(c) Workers** — cron job bodies, agent instructions, and worker behavior in practice (including the deferral practice §4b counts).
+
+### A3. Documentation-system link — related, not merged by this ruling
+
+Brian ties this desk to the better documentation system he has asked for. His words (2026-11-20, Blog planning chat, verbatim): "we may need a better system of tracking what software is actually supposed to do, and regular checks through that documentation to make sure it's actually doing it -- especially as we do updates to code and functions."
+
+On record (2026-11-13): a document-map design — system documentation as one table (`successbrian_os.code_docmap`) with one-line anchors in code, append-only revisions, and an AnythingLLM push. That combined program was presented to Brian and its **doc-table ruling was PENDING at last record**.
+
+**Honesty rule for this addendum:** Brian related the desk and the documentation system today; he did **not** rule the `code_docmap` table today. The table is NOT recorded as approved. Whether and how the desk joins the docmap is an **s2 design question**, to be proposed there — never assumed in the desk's build.
+
+### A4. Weekly, not monthly — supersedes the 11:12 amendment
+
+Two rulings stand on record: 2026-11-28 11:12 "Build it, but reports monthly" and 2026-11-28 11:19 "I want weekly reviews, not monthly." **The 11:19 ruling is current.** The desk's review AND its report to Brian are **weekly**: the sweep stays weekly (unchanged), and the grouped ratification list is generated weekly into `tools/restriction_audit/ratification/` (dated file per week + `LATEST.md` pointer, same shape as before, weekly cadence). The Muse-side delivery follows the same weekly cadence (handled outside this spec).
+
+### A5. Einstein or better — the judgment seat
+
+The desk's judgment layer — the classification deep pass (§4b) and the fix-intent verification dig (§A6) — runs on **Einstein or a better engine**. This supersedes §4b's earlier "Sonic deep pass" default for this desk. The deterministic layers (extractors, clause regexes, deferral counters) stay cheap-tier; judgment does not. Recorded as a PM decision on s2.
+
+### A6. Second half of the desk — fix-intent verification
+
+Every 95% fix is already recorded with its intent: under Brian's verification rule (2026-11-13), `successbrian_os.improvement_log` carries `intent` + `expected_effect` + `check_due_at`, and the Spencer cycle runs the individual due checks (one per cycle; verdicts worked / partial / did_not_work / too_early). That machinery stays where it is.
+
+The desk's weekly review deep-digs the fix record **as a whole**, on the Einstein-or-better seat:
+
+- fixes whose intent came due this week, with their verdicts;
+- **overdue-unverified** fixes (`check_due_at` passed, no verdict recorded);
+- **patterns**: repeat `did_not_work`, recurring fix areas, and fixes whose recorded intent traces to Brian's own words vs assistant paraphrase (the provenance question, applied to fixes).
+
+Individual due checks stay with the cycle; the pattern judgment is the desk's, and it lands as a named section of the same weekly review Brian reads.
+
+**Design choice (staging decision, labeled a proposal):** the fix-verification review is **folded into the s4 weekly-review-generator step as a named sub-scope**, not added as a separate chain step — one weekly review artifact, one cadence, one Einstein pass judging both halves; a separate step would split a single deliverable across two queues. Recorded as a PM decision on s4.
+
+### A7. Chain amendments (2026-11-28, recorded via PM decisions)
+
+- **Umbrella (13823):** amendment decision recorded — reframe (A1), three-domain scope (A2), documentation link (A3), weekly supersedes monthly (A4).
+- **s2 classification pass (13825):** deep-pass seat amended Sonic → **Einstein or better** (A5).
+- **s4 (13827):** rescoped from "monthly ratification generator" to the **weekly review generator**: produces the weekly review — restriction ratification list + fix-intent verification section (A6, folded in as a named sub-scope) — to `tools/restriction_audit/ratification/`, weekly.
+- **QA:** check 827 (`restriction-audit-census-current`) was registered with a weekly interval (604800s) — it already fits the weekly cadence, **no change**. A second check is registered pending-build beside it for the fix-verification half: `restriction-audit-fix-verification-current` (enabled at s6 with the rest of the desk's live checks).

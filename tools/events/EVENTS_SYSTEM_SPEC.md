@@ -1,0 +1,212 @@
+# Ecosystem Events System — Spec
+
+**Status:** SPEC ONLY (Brian's order, 2026-11-28 14:43 CST; staged into the PM
+queue the same day, registration only — nothing in this document is built yet,
+and this staging published nothing and shared nothing).
+**Home when built:** `successbrian-os/tools/events/` on alpha.
+**Goal of record:** `successbrian_os.sbos_goals` row "Ecosystem Events System"
+(slug `events-system`).
+**Public face:** `events.successbrian.com` (naming-map assignment, 2026-11-28 —
+see §7 for the domain dependency).
+**Sits beside:** the One Integrated Content System
+(`tools/content/CONTENT_SYSTEM_SPEC.md`) — events are a content/campaign
+surface the content system schedules and measures, not a parallel calendar.
+
+## The order (Brian, 2026-11-28 14:43 CST)
+
+> "I need an ecosystem wide events system that all my blogs, websites, and
+> tools can point to. that then shares events I'm trying to share"
+
+**Purpose.** Brian promotes public events — the weekly Tuesday Dr. Jerry Zoom
+(Oliabo), Lidy Flom's biweekly Edina Oliabo opportunity nights, launch
+warm-ups (e.g., the Mindell book funnel, January 2027), trainings and webinars
+he promotes. Today each event lives wherever it was announced, so a change or
+cancellation has to be hunted down surface by surface, and most surfaces never
+carry the event at all. This system is the ONE place an event is entered; every
+blog, website, and tool points at that single record; and the system prepares
+the shares that put the event in front of each audience.
+
+## 1. The model: ONE registry
+
+An event is entered **once** in a single registry (new schema `events` in
+ecosystem_central — see §2 for why it is not the calendar schema). Each event
+record carries:
+
+- title; what it is (plain-language description);
+- when: start/end with an explicit timezone (recurrence rule where the event
+  repeats, e.g. weekly Tuesday, biweekly);
+- where: join link / venue / address, as applicable;
+- host and speaker (e.g. host of record Brian Lathe; speaker e.g. Lidy Flom —
+  the record keeps inviter/host/speaker as separate fields, per the Edina
+  record where Lidy presents and Brian invites);
+- audience (which of Brian's audiences/bands the event is for);
+- more-info destination (the blog post, Substack piece, or page that carries
+  the depth);
+- registration destination where the event takes RSVPs (see §7);
+- status: scheduled / changed / cancelled / completed — a change or
+  cancellation is an edit to the one record, never a new announcement hunt.
+
+**Single-source rule:** no surface ever holds its own copy of event facts. A
+surface renders what the registry says at read time, or renders from the feeds
+in §3. If a surface's event data cannot be traced to a registry row, that is a
+defect (QA check, §8).
+
+## 2. Inventory of existing machinery (verified live on alpha, 2026-11-28)
+
+- **Private calendar (NOT reused as the store — boundary in §6).** Schema
+  `calendar` holds `blocks` (Brian's recurring weekly schedule blocks),
+  `overrides`, `systems`, `effective_day`; `life_calendar.events` holds his
+  operational events (title, start/end, timezone, recurrence fields). These
+  are the SBOS life calendar: private, operational, governed by the
+  carry-forward law. **Decision: the public events registry is a SEPARATE
+  schema (`events`).** Reasons: (a) the life calendar's rows are private by
+  default and mixing public rows into it makes one wrong query a privacy
+  incident; (b) the life calendar's semantics (carry-forward, planning
+  sessions) are not event-promotion semantics; (c) separation keeps the
+  publish path auditable — anything in `events` is intended public, anything
+  in `calendar`/`life_calendar` is never published by this system. The field
+  shape of `life_calendar.events` (timezone + recurrence) is the proven
+  pattern the `events` schema mirrors. `successbrian_os.calendar_events` is a
+  Google Calendar sync mirror (gcal_id, source) — also private-side, not
+  reused.
+- **Surface registry** — `campaignsdesk.publications` (39 rows: Wix blogs ×27,
+  social ×5, Medium, Substack, Hiro, video, email, capture, own_app). This is
+  the authoritative list of surfaces the events system must serve; surface
+  blocks (§3) are built per publication row, never as a hand-kept list.
+- **Link tracking** — the linktrack tracking server (port 8090) writes
+  `public.link_click_events` (email_recipient_id, email_link_id, lead_id,
+  clicked_at, event_type). Event links ride this machinery (§5).
+  `campaignsdesk.outbound_links` is the outbound-link registry the tracked
+  event links register in.
+- **Reach/measurement** — `successbrian_os.reach_daily_activity` already joins
+  blog views, contacts, email, and linktrack clicks; event measurement joins
+  there (§5), it is not a new analytics island.
+- **Intel Bridge** — captures (`successbrian_os.capture_ingest` and the
+  bridge's capture route) are how new/corrected event facts enter the
+  ecosystem before they are registry rows; the registry build keeps a capture
+  → event intake path so an event found by any seat lands in one place.
+- **No public-events table exists today.** The `*event*` tables found are all
+  internal telemetry/logs (bus.events, harness_job_events, funnel_events,
+  engagement_events, etc.) or the private calendar tables above. Nothing to
+  migrate; the registry is greenfield. (Surprise worth naming: despite events
+  being promoted since June 2026 — the Edina series — no structured public
+  event record exists anywhere; the facts live in harvest docs and prose.)
+
+## 3. How surfaces point and pull
+
+- **Per-event pages** at `events.successbrian.com` — one stable URL per event
+  (and a series page per recurring event), rendered from the registry. This is
+  the address every surface links to; it is never a copy of the facts, it is a
+  rendering of them.
+- **Embeddable event blocks** for blogs and sites — a block a blog post or
+  page embeds (next occurrence of a series, or one event) that renders
+  registry data at read time. A changed time or a cancellation shows up in
+  every embedded block without anyone editing the posts.
+- **Machine feeds** — iCal (so any calendar tool can subscribe to a series),
+  RSS and JSON (so Brian's own tools — the content system's scheduler, the
+  desks, RoadChat surfaces — pull events programmatically). Feeds are
+  generated from the registry; there is no second store behind them.
+- **Change propagation is the point:** one edit in the registry → pages,
+  blocks, and feeds all carry the new fact on their next read. The QA
+  change-propagation check (§8) exists to prove this stays true.
+
+## 4. Sharing out (prepared, never auto-sent)
+
+Per event, the registry holds a **share plan**: which surfaces share it, in
+what form, on what cadence (announce / remind / last-call, scaled to the
+event). The system **generates the shares as prepared items**:
+
+- social post drafts (per the surface registry's social publications);
+- email/nurture inclusions (a block the campaign/nurture machinery can pick
+  up for the event's audience);
+- blog and Substack event mentions/blocks (§3 blocks inside posts the content
+  system schedules).
+
+**The standing gates are untouched and bind everything this system makes:**
+shares are drafts until released under the existing draft/release rules; the
+outbound master switch is not this system's to touch; nothing in this design
+auto-posts, auto-sends, or auto-publishes. The system prepares; Brian's
+release machinery decides.
+
+## 5. Measurement
+
+- Every event link (page, block, share) is a tracked linktrack link,
+  registered per surface, so clicks attribute to event × surface.
+- Registrations/RSVPs attribute the same way where the registration
+  destination reports back (see §7 — the reporting-back path is an open item,
+  not an assumption).
+- Event rows join the visits → contacts → revenue chain through
+  `reach_daily_activity`: event clicks are visits, registrations are
+  contacts, and downstream enrollment/revenue attribution follows the content
+  system's attribution design (first-touch = what to make, last-touch = what
+  closes). The measurement step (s6) defines the event-side keys; it does not
+  build a separate attribution model.
+
+## 6. The private-calendar boundary (hard rule)
+
+- This system publishes **public, promoted events only** — events Brian is
+  trying to share with an audience.
+- The SBOS life calendar (`calendar` schema, `life_calendar`) is private and
+  operational. **Nothing from the life calendar is ever published, fed,
+  embedded, or shared by this system** — no sync, no mirror, no "also show"
+  flag. If a life-calendar item ever needs a public event, a human enters it
+  into the events registry as a new, deliberate record.
+- `successbrianvps.com` including the dashboard is private (Brian,
+  2026-11-28) and is **never a surface** for this system: no event pages, no
+  feeds, no blocks hosted there.
+- Registry rows are public by design; personal data does not belong in them.
+  Speaker/host facts are the public facts of the event (name, role), nothing
+  more.
+
+## 7. Dependencies — decided vs open
+
+**Decided (on record):**
+- Public face address: `events.successbrian.com` (naming map, 2026-11-28).
+- Sharing gates: draft/release rules + master switch stand (§4).
+- Private-calendar boundary (§6).
+- One-registry model (§1); surfaces read, never copy.
+
+**Open (dependencies, not design choices):**
+- **Domain registration:** `successbrian.com` is not yet registered
+  (registry-verified unregistered 2026-11-28); registration awaits Brian's
+  explicit go. The registry, feeds, and blocks are designed to work before
+  the domain exists (internal addresses first); only the public face (s3)
+  waits on it.
+- **Registration capture:** where an event needs RSVPs, the capture home is
+  undecided — candidates on record are FlexiFunnels (his capture host of
+  record) and registry-native pages. s2 designs the interface; the choice is
+  Brian's at build time, and the attribution reporting-back (§5) depends on
+  it.
+
+## 8. Staging (registration, 2026-11-28)
+
+PM project `sbos-events-system` (priority 50, origin brian): umbrella
+`events-system` (registration, DONE) → s1 `events-system-s1-inventory-data-model`
+→ s2 `events-system-s2-registry-feeds` → s3 `events-system-s3-public-face` →
+s4 `events-system-s4-surface-blocks` → s5 `events-system-s5-sharing-preparation`
+→ s6 `events-system-s6-measurement-join` → s7 `events-system-s7-qa`.
+
+QA checks registered PENDING BUILD, disabled, enabling at s7:
+`events-system-single-source-current` (every public surface's event data
+traces to a registry row) and `events-system-change-propagation-current` (a
+registry change/cancellation appears on pages, blocks, and feeds).
+
+## 9. Open questions for the build steps (labeled; none resolved here)
+
+1. (s1) Recurrence model: how are series exceptions handled (one Edina night
+   moved/cancelled inside a biweekly series) — exception rows vs split
+   series? Design in s1.
+2. (s1) Which audience vocabulary does the registry use — the publications
+   registry's band/serves fields, or the campaign system's audience keys?
+   Must join, not fork.
+3. (s2) Registration capture home (§7) and its reporting-back contract.
+4. (s3) Does the public face render on the content system's stack or stand
+   alone behind events.successbrian.com? (Hosting gate applies: reliable
+   hosting + finished code before anything counts as launched.)
+5. (s4) Embed mechanism per surface family — Wix blogs cannot take arbitrary
+   embeds the way owned pages can; what is the honest per-surface form (block,
+   link card, feed-driven section)?
+6. (s5) Share-plan cadence defaults per event kind (weekly Zoom vs one-off
+   launch warm-up) — proposal material for Brian, never assumed.
+7. (s6) Registration → contact identity join: how an RSVP becomes a known
+   contact in the one subscription picture without duplicating it.

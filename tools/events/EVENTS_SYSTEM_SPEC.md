@@ -273,3 +273,18 @@ registry change/cancellation appears on pages, blocks, and feeds).
    launch warm-up) — proposal material for Brian, never assumed.
 7. (s6) Registration → contact identity join: how an RSVP becomes a known
    contact in the one subscription picture without duplicating it.
+
+---
+
+## Addendum — 2026-11-28 14:50 CST: Visitor identity — resolve to people.people where a signal exists (Brian's requirement)
+
+**Brian's requirement (2026-11-28 14:50 CST, verbatim):** "tools pages should seek to determine who the visitor is, if possible and integrate it to a people.people record, if possible"
+
+### The requirement in this system's terms
+
+- **Signal-based resolution.** Where an identity signal exists on an events surface — a tracked link the person clicked (linktrack already carries identity for enrollment clicks; Brian's 2026-11-18 ruling: "we are really watching clicks to the 'enrollment' button links -- and who did it"), a registration, or a submitted form — the system resolves the visitor through the existing SBOS Identity Resolution machinery (`tools/ecosystem_intel/identity_resolution.py`, ~3,948 profiles on record) and attaches the visit/activity to that person's `people.people` record in `people_unified`.
+- **Measurement consequence (s6).** Event measurement reports **who** came per event — registrations, clicks, and attendance resolved to named `people.people` records where signalled — not just counts. This requirement is recorded on step `events-system-s6-measurement-join` as a PM decision.
+- **The hedge is the scope.** Brian's "if possible" governs: a cold anonymous visit with no signal stays anonymous. The design must not promise identification without a signal, and must not use cross-site fingerprinting or similar tricks to manufacture one. Identification is signal-based only.
+- **New people enter by the ruled doors only.** A newly identified person enters through the existing intake rules (the opt-in and system-enrolled doors, ruled 2026-11-18) — never as a silently-created record from a bare page view.
+- **Relation to open question 7 (§9).** This addendum settles the identity half of Q7: an RSVP becomes a known contact by signal-based resolution into `people.people` under the intake doors, joining the one subscription picture without a duplicate record. The reporting-back contract half stays with s2/s6.
+- **Known join, not resolved here.** The identity machinery's documented anchor is `people.identity_people` (social-profile resolution). How visitor signals enter that machinery, and how `identity_people` relates to `people.people`, is s1/s6 design work — labeled here so no build step presumes it.

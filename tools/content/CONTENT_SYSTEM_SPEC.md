@@ -544,3 +544,21 @@ governs as the later design input; the earlier text stands as history.
   last-touch reads, clicks-only decisions under Apple MPP): recorded as a
   decision note on **PM step 14317** (content-system-s7-analytics-joins),
   2026-11-28.
+
+---
+
+## Addendum — 2026-11-28 13:43 CST: Medium and Substack are free-content surfaces; paid content lives in courses and tools (Brian's ruling)
+
+**Brian's ruling (2026-11-28 13:43 CST, verbatim):** "I am not trying to build paid medium or paid substack. my intent with both is free content. I will put paid content as courses and other tools (saas)"
+
+Where this addendum conflicts with the sections above — including the Research Addendum — this addendum governs. The earlier text stands as history.
+
+### C1. What this settles
+
+Medium and Substack are **FREE-content surfaces only**. There is no Medium Partner Program paywall strategy and there are no paid Substack subscriptions in this system. Both surfaces' job is audience-building and flow into Brian's own offers; paid content lives in courses and other tools (SaaS) on his own platforms. Rendition design for both surfaces points enrollment at those courses/SaaS offers.
+
+### C2. Consequences for the Research Addendum's framing (R3/R4)
+
+- **Medium (R3):** the research's paywall rule — AI-generated writing may not be paywalled — is a **NON-ISSUE for Brian's use**: nothing goes behind Medium's paywall, so the rule never binds. The AI **disclosure** rule still governs in full, because it sets the distribution tier (undisclosed AI-generated or AI-assisted text is limited to Network-Only distribution), paywall or no paywall. R3's "Partner Program is a sideline" note is superseded in one respect: the Partner Program is not a sideline — it is **out of scope entirely**.
+- **Substack (R4):** Substack metrics are **free subscriber growth + nurture flow, never paid conversion**. Of the network-share figure in R4 (50% of new subscriptions / 25% of new paid subscriptions — Substack's own figure, February 2024), the paid half is **irrelevant to Brian's model** and is marked so; the free-subscription half remains the growth evidence. The restart playbook in R4 targets free growth only.
+- **Build scope removed:** s4 (14314) carries no Partner Program or paywall work; s5 (14315) carries no paid-tier work. Recorded as PM decisions on both steps the same day.

@@ -594,3 +594,18 @@ The Research Addendum's operating model (R1: one canonical pillar on the owned W
 ### D3. Open join — how Substack relates to the Wix blog fleet (UNDECIDED)
 
 Brian has **not** ruled on how the Substack deep pieces relate to the Wix blog fleet: whether the same piece also runs on a blog, whether the blogs act as another teaser layer for Substack, or whether the two run as separate lines. This is recorded as a named **open join**. Nothing in this addendum, and no build step under it, may presume a resolution; s5 designs the Substack publication on its own terms and leaves the Wix join open until Brian rules. The same open join is noted on the PM umbrella step (14309).
+
+---
+
+## Addendum — 2026-11-28 14:50 CST: Visitor identity — tool-page and rendition interactions resolve to people.people where signalled (Brian's requirement)
+
+**Brian's requirement (2026-11-28 14:50 CST, verbatim):** "tools pages should seek to determine who the visitor is, if possible and integrate it to a people.people record, if possible"
+
+### The requirement in this system's terms
+
+- **Scope.** The successbrian.com tool pages (join, events, ask, get, book, me) and ecosystem public pages generally — wherever a visitor interacts with a surface this system manages.
+- **Signal-based resolution.** Where an identity signal exists — a tracked link the person clicked (linktrack already carries identity for enrollment clicks; Brian's 2026-11-18 ruling: "we are really watching clicks to the 'enrollment' button links -- and who did it"), a registration or join action, a submitted form — the interaction resolves through the existing SBOS Identity Resolution machinery (`tools/ecosystem_intel/identity_resolution.py`, ~3,948 profiles on record) and attaches to that person's `people.people` record in `people_unified`.
+- **Analytics consequence (s7).** The readership and attribution joins are **per-person where signalled**, not only per-surface aggregates: a rendition's readers and a tool page's actors join to `people.people`, which is what makes the visits → contacts → revenue chain attributable to people rather than only to surfaces. This strengthens s7; the requirement is recorded on step `content-system-s7-analytics-joins` as a PM decision.
+- **The hedge is the scope.** "If possible" governs: a cold anonymous visit with no signal stays anonymous. No identification is promised without a signal, and no cross-site fingerprinting or similar tricks are used to manufacture one. Identification is signal-based only.
+- **New people enter by the ruled doors only** (the opt-in and system-enrolled doors, ruled 2026-11-18) — never as silently-created records from a bare page view.
+- **Known join, not resolved here.** The identity machinery's documented anchor is `people.identity_people` (social-profile resolution). How visitor signals enter that machinery, and how `identity_people` relates to `people.people`, is design work for s2/s7 — labeled so no build step presumes it.

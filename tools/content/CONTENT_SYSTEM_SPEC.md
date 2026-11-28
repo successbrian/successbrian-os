@@ -365,3 +365,182 @@ The requirement is Brian's ruling; the shape below is design, labeled as such.
 - **Purpose (Brian's words):** "so that we still go get the important things out to everyone" — routing reads the registry so an important message reaches each person through a surface they are subscribed on, without duplicates and without misses.
 - **Honest note:** per-surface subscription export/API availability is verified in the registry build step, not assumed in this spec. Substack and systeme.io both expose subscriber/contact lists through their own routes; the exact routes are build-time verification, and nothing here invents them.
 - **Build home:** PM step `content-system-s2b-subscription-registry`, added 2026-11-28 — inserted after s2 (data model) and before s3, so the people-side data foundation lands with the content-side one, ahead of the steps that consume it (s5 Substack readiness, s6 posting paths, s7 analytics joins). The placement rationale is recorded with the step.
+
+---
+
+## Research Addendum — 2026-11-28: best-way findings folded in as design inputs (RESEARCH, not rulings)
+
+**Source:** deep research commissioned by Brian's order (2026-11-28 13:28 CST:
+"dig deep to find out how to do all this in the best way possible") —
+`research_notes/integrated-content-system-best-way-20261128-1928/report.md`
+(read 2026-11-28; per-source notes in the same folder). Everything in this
+addendum is RESEARCH — web-derived design input for the build steps. It is
+not Brian's ruling on anything. Where research and a recorded ruling of
+Brian's conflict, the ruling stands and the conflict is flagged, never
+silently resolved (the one such conflict is filed on PM step 14321 and on
+the Dec 2 sheet under D3a — it does not appear in this spec as a change).
+Where this addendum conflicts with the sections above, this addendum
+governs as the later design input; the earlier text stands as history.
+
+### R1. Operating model — one canonical pillar, platform-native derivatives, human gate
+
+- **One canonical pillar per blog per week on the owned site** (the Wix blog
+  is the canonical home), published first and allowed to index, then
+  atomized into platform-NATIVE derivatives — never verbatim cross-posts.
+  2026 evidence: platforms actively penalize detected reposting (Instagram
+  deprioritizes reposts; LinkedIn buries copy-paste-feeling posts); the
+  working pattern is "one strong core idea, then transform it into
+  platform-native formats" (report §1). Adaptation depth by surface is in
+  the report's §1 table (Substack ~30–50% rewrite; social = single-claim
+  splinters, rewritten not excerpted; audio scripted from the pillar
+  outline; video one insight per short).
+- **Mandatory human voice/fact/example gate before publish.** The pillar
+  passes a core-sheet test first — claim in one sentence, steps in order,
+  one concrete first-hand example — and a human pass adds the example,
+  checks every fact/stat, and owns the voice before anything downstream is
+  made. Derivatives inherit the gate (a human approves each derivative's
+  hook + CTA). **This aligns with and strengthens this spec's existing QA
+  design** (§5's template rules and §10's checks): the gate is the
+  human-ownership half of those checks, now named as an explicit
+  pre-publish step in the workflow rather than only a template property.
+- **Cadence floors (research):** consistency across weeks beats volume
+  within a week (Buffer 26-week study of >100,000 users: posting in 20+
+  weeks earned ~450% more engagement per post than posting in ≤4 weeks).
+  Floors: 1 pillar/week; Substack 1 issue + 3–5 Notes/week (R4); Medium
+  1–2 imports/week max (R3); social 3–5 posts/week drawn from the pillar;
+  1 planned week off per quarter, pre-banked.
+
+### R2. Prioritization — adapted RICE (RESEARCH PROPOSAL for s3)
+
+- Candidate ranker formula: **(Reach × Impact × Confidence) ÷ Effort**
+  (Intercom RICE model, report §1). For this fleet: Reach = real demand
+  signals (Search Console queries, audience questions, Notes/email
+  engagement — never invented volumes); **Impact = revenue proximity**
+  (1 = pure awareness … 3 = directly feeds an enrollment/recruiting step);
+  Confidence = evidence (a prior adjacent piece produced contacts; direct
+  audience requests); Effort = person-hours including per-surface
+  adaptation. ICE (Impact × Confidence × Ease) as the fast backlog triage.
+- **Status: RESEARCH PROPOSAL.** s3 implements this formula under §3's
+  DEFAULT basis (visits → contacts → revenue) — the formula operationalizes
+  the default chain (Impact IS the chain's revenue-proximity read); it
+  does not replace the basis. When Brian's ranking ruling lands, the basis
+  changes by configuration as §3 already provides. No source endorses
+  ranking on search volume alone — that is the scaled-abuse pattern in R5.
+
+### R3. Medium rendition rules (hard template rules)
+
+- **API: dead for new integrations — manual only, permanently.** New
+  integration tokens closed 2025-01-01; the API repo is archived; plan for
+  manual import/publish forever and never build on unofficial APIs or
+  browser automation (Medium blocks automated browsers). This confirms
+  §1/§5's draft-prep + assisted level as the permanent honest level
+  (absent §9.2 resolving yes on a legacy token).
+- **AI policy (Medium Help, updated 2026-11-11, verified live by the
+  researcher):** AI-generated writing (majority AI, little/no editing)
+  **may not be paywalled — disclosed or not**; penalty is paywall removal
+  and/or Partner Program revocation. Undisclosed AI-generated **or**
+  AI-assisted text is limited to **Network-Only distribution**. Where
+  AI-generated text is kept, disclosure must appear **in the first 2
+  paragraphs**. No disclosure is required for outlining, spell/grammar, or
+  fact-checking help. AI images must be captioned. AI SEO/affiliate spam
+  and AI rewrites of others' work are prohibited. **These are hard rules
+  in the Medium rendition template** (s4 carries them), alongside §5's
+  existing AI-disclosure line and educational-not-offer framing.
+- **Partner Program is a sideline, not the business:** it pays on
+  paying-member reading time (a read counts after 30 seconds) +
+  engagement; Medium publishes no per-read rate, and anyone quoting a
+  reliable RPM is guessing. The money is in the owned offer the story
+  links to (first-party promotion of your own business/list is allowed).
+  Medium's job in this system is distribution + capture routing to
+  owned/Substack surfaces — already §5's design; this is its evidence note.
+
+### R4. Substack rendition rules (folds into s5)
+
+- **No publishing API — confirmed.** Developer API = public profile data
+  only (approval-gated); official MCP = read-only, Bestseller-gated
+  (launched 2026-07-06); Buffer/Typefully schedule Notes only.
+  Cookie-based tools stay rejected (§1). Editor-native scheduling is the
+  posting path.
+- **Cadence: 1 long-form post/week + 3–5 Notes/week** (playbook
+  convergence, report §2) — s5 sets the registry cadence to 1/wk per §4
+  and adds Notes as a rendition type with its own weekly count, since
+  Notes/restacks/comments are the discovery mechanic, not the posts alone.
+- **Restart playbook for successbrianhub** (2 posts, dormant ~8 months;
+  this sequence is s5's work plan):
+  1. Update the About page first — restate what the publication now is
+     (focus has shifted since the dormant posts).
+  2. First post back = **re-permission / acknowledgment post**: acknowledge
+     the absence, remind readers how they subscribed, restate the
+     publication's purpose, make unsubscribe easy and explicit, include
+     real value, and ask a reply-eliciting question (replies signal Gmail
+     the mail is wanted). Expect a wave of unsubscribes — that is healthy
+     list hygiene, not failure.
+  3. **Seed 3–5 strong posts** published/staggered over 1–2 weeks before
+     any promotion push, so arrivals from recommendations/Notes land on a
+     live publication (this also satisfies §1's digest unlock: ≥3 posts +
+     a post within 30 days).
+  4. **Recommendations on** — recommend 5–10 genuinely aligned publications
+     first; reciprocity is the largest free growth source.
+  5. **Prune after 4–6 sends** with Substack's Prune inactive subscribers
+     tool (export first; paying subscribers and native signups are never
+     pruned); manually remove imported readers who never engage.
+- **Network share evidence (dated):** recommendations + the app drive
+  **50% of all new subscriptions and 25% of new paid subscriptions** —
+  Substack's own figure, **February 2024**, the latest official number
+  (report §2). 2026 practitioner claims (~half of subscriptions via
+  app/feed) are consistent but unofficial; treat 50/25 as the sourced
+  baseline, not a current measurement.
+- **Canonical: UNVERIFIED — sources conflict.** Two sources state Substack
+  offers no canonical-URL setting; a third claims a Settings → SEO
+  override exists. The design therefore KEEPS §1's rule (Substack
+  rendition = genuine shorter rewrite, different title/intro/structure,
+  published after the owned post, linking to Wix), and s5 carries a
+  one-time verification item: check the publication's own dashboard
+  settings once and record what is actually there.
+
+### R5. Failure-mode guardrails — scaled content abuse and the fleet's standing defense
+
+- **The policy:** Google's scaled content abuse policy (introduced
+  **2024-03-05** with the March 2024 core update; enforced through the
+  2025–2026 spam/core updates) targets "large amounts of unoriginal
+  content that provides little to no value, **no matter how it's
+  created**," and its examples explicitly include **"spreading output
+  across multiple sites to hide its scale"** and generating separate pages
+  for every query-variant. Enforcement is SpamBrain algorithmic demotion
+  (silent) plus manual actions (Search Console notice + reconsideration);
+  a manual action can also kill Google Ads/AdSense eligibility for the
+  destination. No volume threshold is published — volume + low value +
+  manipulative intent is the test.
+- **The compliant difference (Google's own guidance, Feb 2023,
+  unchanged):** AI is not banned; helpful, original content is rewarded
+  however produced. Compliant operation = **original information gain per
+  page** (first-hand experience, data, examples) + **human editorial
+  ownership** + fewer pages + no near-duplicate pages across the portfolio
+  for keyword variants + noindex/delete thin pages rather than leaving
+  them.
+- **Standing defense note for the fleet:** Brian's existing gates ARE
+  this defense — a unique data source per blog (planning item pp03), the
+  full planning package before launch, competitor scan + readership
+  analysis per blog, and the human gate (R1). The portfolio must behave
+  as ONE editorial operation with distinct, genuinely-served niches, each
+  carrying its own demand evidence — never filler volume across many
+  front doors. This binds the ranker (s3) and the intel feeds
+  (blog-ramp-s4/s5) in particular: ranker or feed output that would
+  produce near-duplicate cross-blog pages for query variants is a gate
+  failure, not a slot fill. (The same note is filed in the blog-ramp
+  summary, §5.)
+
+### R6. Where the rest of this research landed
+
+- Registry design inputs (email-keyed master registry held outside any
+  sender, systeme.io API/webhook sync, Substack batch sync, export
+  hazards, consent rules, exactly-once send plan) + the one flagged
+  research-vs-ruling conflict (global vs per-campaign opt-out
+  suppression): recorded as decision notes on **PM step 14321**
+  (content-system-s2b-subscription-registry), 2026-11-28. The conflict is
+  flagged, not resolved — Brian's per-campaign ruling stands.
+- Attribution stack (UTM discipline, promo codes, self-report field, GA4
+  + systeme.io first-touch fields, sale-webhook join, first-touch vs
+  last-touch reads, clicks-only decisions under Apple MPP): recorded as a
+  decision note on **PM step 14317** (content-system-s7-analytics-joins),
+  2026-11-28.

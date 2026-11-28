@@ -17,7 +17,14 @@ surface the content system schedules and measures, not a parallel calendar.
 > "I need an ecosystem wide events system that all my blogs, websites, and
 > tools can point to. that then shares events I'm trying to share"
 
-**Purpose.** Brian promotes public events — the weekly Tuesday Dr. Jerry Zoom
+> "my personal calendar is separate... this is what I'm trying to promote
+> for new sales, nuture, ongoing training and support, etc..."
+> (Brian, 2026-11-28 14:45 CST — "nuture" as he wrote it = nurture)
+
+**Purpose.** The events in this system each have a funnel job: **NEW SALES,
+NURTURE, ONGOING TRAINING, or SUPPORT**. The system exists to promote those
+events — the selling, warming, teaching, and supporting encounters of the
+business — and his personal calendar is a separate thing (§6). Brian promotes public events — the weekly Tuesday Dr. Jerry Zoom
 (Oliabo), Lidy Flom's biweekly Edina Oliabo opportunity nights, launch
 warm-ups (e.g., the Mindell book funnel, January 2027), trainings and webinars
 he promotes. Today each event lives wherever it was announced, so a change or
@@ -40,11 +47,30 @@ record carries:
   the record keeps inviter/host/speaker as separate fields, per the Edina
   record where Lidy presents and Brian invites);
 - audience (which of Brian's audiences/bands the event is for);
+- **funnel job** (per Brian's purpose statement above): `sales` / `nurture` /
+  `training` / `support` — every event carries one; it drives the share plan
+  (§4), the visibility default, and the measurement join (§5);
+- visibility and attendance mode (per-event fields; defaults below);
 - more-info destination (the blog post, Substack piece, or page that carries
   the depth);
 - registration destination where the event takes RSVPs (see §7);
 - status: scheduled / changed / cancelled / completed — a change or
   cancellation is an edit to the one record, never a new announcement hunt.
+
+**DESIGN DEFAULTS (labeled: assistant design defaults for the build steps,
+NOT Brian rulings — Brian rules otherwise at any step and the default yields):**
+
+- **Visibility follows the funnel job.** Sales events are public — listed on
+  `events.successbrian.com` and carried by blocks/feeds. Training and support
+  events are link-only/unlisted by default (reachable by their direct link,
+  shared to their audience through nurture/support channels, not listed
+  publicly) unless an event is explicitly marked public. Nurture events
+  default to public-listed like sales; the per-event field overrides the
+  default in every case.
+- **Attendance mode is per-event.** Open show-up link (the Zoom link is the
+  door; no RSVP) vs registration capture (RSVP through the §7 capture home).
+  No global default is assumed: the mode is chosen when the event is entered,
+  because the weekly Zoom and a capped training behave differently by design.
 
 **Single-source rule:** no surface ever holds its own copy of event facts. A
 surface renders what the registry says at read time, or renders from the feeds

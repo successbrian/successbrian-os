@@ -568,3 +568,27 @@ Medium and Substack are **FREE-content surfaces only**. There is no Medium Partn
 **Brian's objective (2026-11-28 13:44 CST, verbatim):** "yes, I'm trying to maximize free growth and readership through medium and substack"
 
 The success measure for both surfaces is **maximized free growth and readership** — free subscribers, readers, and reach. The growth machinery in this spec is aimed at that measure and judged by it: the Substack restart playbook and recommendations engine (R4), the Notes cadence, and the platform-native rendition design on both surfaces. No metric from a paid model (Partner Program earnings, paid subscription conversion) counts toward success on either surface.
+
+---
+
+## Addendum — 2026-11-28 13:48 CST: Substack comes first and is the deep home; Medium is the teaser layer (Brian's ruling)
+
+**Brian's ruling (2026-11-28 13:48 CST, verbatim):** "medium is for shorter teaser articles that drive all attention toy substack blog. that means substack articles come first. substack is deeper, longer,... and connectes to other deeper nurture tools. substack interlinks articles. substack wants SEO and AOE attention"
+
+Glosses: "toy" = "to my"; "connectes" = connects; AOE = AEO (answer-engine optimization).
+
+Where this addendum conflicts with the sections above — including the Research Addendum — this addendum governs **for the Medium/Substack pair**. The earlier text stands as history.
+
+### D1. The architecture for the pair
+
+- **Production order: SUBSTACK FIRST.** The deep article is written for Substack first; the Medium teaser derives from it. For this pair the pipeline runs Substack → Medium, never the reverse.
+- **Substack is the deep home.** Articles are longer and deeper. Articles **interlink** with each other inside the publication — an internal link web, not isolated posts. Substack pieces are built for **SEO and AEO attention** (search engines and answer engines). From Substack, articles connect onward to the **deeper nurture tools** — the nurture stack (the Hiro / Adilo / systeme.io legs of the one nurture phase).
+- **Medium is the teaser layer.** Medium pieces are shorter teaser articles whose job is to drive attention to the Substack piece. For this pair, Medium is a feeder, not a destination.
+
+### D2. Supersession of the Research Addendum framing (R1/R4) — for the pair only
+
+The Research Addendum's operating model (R1: one canonical pillar on the owned Wix site, atomized into platform-native derivatives) and its Substack framing (R4, carried into §5: the Substack rendition is a rewritten shorter newsletter version linking back to the Wix piece) are **superseded for the Medium/Substack pair** by this ruling. For the pair: the canonical piece lives on **Substack**; the Substack version is the **longest, deepest** version, not a shorter rewrite; and **Medium** carries the shorter version — a teaser pointing at Substack, not a full piece canonicalled to Wix. The R1 model otherwise stands for the other surfaces. The research sections are not rewritten; they stand as history.
+
+### D3. Open join — how Substack relates to the Wix blog fleet (UNDECIDED)
+
+Brian has **not** ruled on how the Substack deep pieces relate to the Wix blog fleet: whether the same piece also runs on a blog, whether the blogs act as another teaser layer for Substack, or whether the two run as separate lines. This is recorded as a named **open join**. Nothing in this addendum, and no build step under it, may presume a resolution; s5 designs the Substack publication on its own terms and leaves the Wix join open until Brian rules. The same open join is noted on the PM umbrella step (14309).

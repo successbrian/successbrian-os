@@ -171,6 +171,39 @@ defect (QA check, §8).
   ecosystem list across all programs; filters narrow from it, they do not
   replace it.
 
+## 3B. Page composition — the events page is a hub, not a bare list (Brian, 2026-11-28 15:13 CST)
+
+> "events page should also reference... recent blog posts, recent social
+> media posts, recent tag cloud, links to courses, link to a support desk,"
+
+The public face (s3) sits inside the circulation loop — blogs → courses →
+nurture — not beside it. Alongside the events themselves, the page carries
+five standing references:
+
+- **Recent blog posts** — the blog fleet's newest published posts, pulled
+  from the publications/renditions record, newest first. Rendered from the
+  record at read time, like the events themselves — never a hand-kept list.
+- **Recent social media posts** — Brian's recent posts from his connected
+  social surfaces, newest first.
+- **Recent tag cloud** — the tags and topics currently live across the
+  fleet's content. Where the tags come from (the fleet's content tagging)
+  is a build-step detail for s3; this section fixes that the cloud exists
+  and stays current, not its source table.
+- **Links to courses** — the Hiro courses layer of the loop: the page
+  points onward to the courses the events feed into.
+- **Link to a support desk** — a standing link to support. **Destination
+  OPEN (labeled, not resolved here):** no public support-desk product is
+  documented today, so this spec records the slot and does not invent a
+  destination; the build steps and the plan name it.
+
+- **References follow the filter — LABELED DESIGN DEFAULT (assistant
+  default, not Brian's words).** When a reader narrows the page with the
+  §3A program filter, the referenced content follows the filter where the
+  content is program-tied: a Zilara-filtered view shows Zilara-relevant
+  posts and courses beside the Zilara events. The unfiltered view shows
+  ecosystem-wide recents. Items with no program tie stay as they are in
+  both views.
+
 ## 4. Sharing out (prepared, never auto-sent)
 
 Per event, the registry holds a **share plan**: which surfaces share it, in

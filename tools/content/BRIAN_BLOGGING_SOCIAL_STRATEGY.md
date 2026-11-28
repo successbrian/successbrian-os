@@ -156,39 +156,49 @@ Brian's five statements of 2026-11-28, checked against the record before today. 
 
 ---
 
-## Part 3 — Divergences: where the working designs/research missed his stated strategy
+## Part 3 — Divergences: the discrepancy review input
+
+**This section is a review stage, not a fix list.** Brian's ruling (2026-11-28 13:55 CST): "after a deep dig, we should review discrepancies before finalizing a better plan." Each divergence below is stated cleanly for that review — Brian's documented words vs the current design/assumption vs what a fix would touch. Nothing in this section is routed or applied by this dig; the recommendations in Part 4 are PROPOSALS awaiting the discrepancy review, and any better plan is finalized only after it.
 
 **D1 — The Substack-as-shorter-rewrite framing (the known specimen).**
 - *Brian's prior words:* Substack treatment = "longer, more detailed. high value" flagship; blog versions are the tighter cuts; depth developed at the hub first (2026-11-14). Substack = the deep nurture hub readers branch FROM (2026-11-11).
 - *The design's assumption:* the 2026-11-28 research addendum framed the flow as pillar-on-Wix → Substack as a shorter rewritten version linking back to Wix. Traced origin: the assistant-built Substack + Medium Restart Plan of 2026-11-09 (chat "Blogging Plan 4pm"), whose sequencing — Wix full original Day 0 → Substack rewritten Days 2–7 → Medium canonical repost Days 7–14 — was derived from web research (Substack has no external canonical setting), presented to Brian as a plan, and never ruled by him. It hardened into the content-system research framing from there.
 - *Where it stands now:* corrected by Brian's ruling of 2026-11-28 13:48 CST (Substack first, deep home; Medium teaser). The 2026-11-09 restart-plan page still carries the old sequencing uncorrected in the Library.
+- *What a fix would touch:* the 2026-11-09 restart-plan page (annotate or retire); any content-system text that still describes Substack renditions as shorter rewrites of a Wix pillar.
 
 **D2 — Medium treated as a live, promotable surface while the record says suspended and excluded.**
 - *Brian's prior words / record:* blogs "should not promote medium" (2026-10-29); "Medium never promoted" in the strategy layer his machinery binds to (2026-11-11); and the documented account state: @successbrian SUSPENDED, error 410, found 2026-11-09, appeal-first, no reinstatement documented since.
 - *The design's assumption:* today's content-system work designs Medium as an active teaser surface ready to build on.
 - *Where it stands now:* Brian's 2026-11-28 ruling gives Medium its new teaser job (his latest word governs the role). But two record facts travel with it: (a) the suspension — any Medium build step starts at appeal/recovery, not posting; (b) the machinery's strategy-binding rule still literally encodes "Medium never promoted," which now contradicts the ruled role until updated.
+- *What a fix would touch:* the Story Engine SPEC P6 strategy-binding rule; the content-system chain's Medium step (s4) — an appeal/recovery step zero added ahead of any teaser work.
 
 **D3 — The pillar-on-Wix gravity vs Brian's blog → Substack gravity.**
 - *Brian's prior words:* every blog page points DOWN to Substack (2026-10-26); Substack is the library at the center of the circulation, with blogs feeding the loop that returns to it (2026-11-01, 2026-11-11).
 - *The design's assumption:* the research blueprint's canonical-first model puts the owned Wix blog at the center and treats every other surface as a derivative of it.
 - *Where it stands now:* corrected for the Medium/Substack pair by today's ruling. The Wix↔Substack seam — how Substack deep pieces relate to the Wix fleet — remains an explicitly open join in the content-system design (parent record, 2026-11-28). This dig adds the weight of the prior record to one side of it: Brian's documented circulation has always run toward Substack as the hub.
+- *What a fix would touch:* the content-system spec's canonical/pillar framing and the s1/s2 join design for the Wix↔Substack relationship — a design decision for the review, not this dig.
 
 **D4 — Paid tracks for Medium/Substack were assistant-authored, never Brian's.**
 - *Brian's prior words:* free pieces / sold product (2026-10-20); Substack "always free to read" (2026-10-26). No paid-content intent for either platform in his words, ever.
 - *The design's assumption:* the 2026-11-09 restart plan carried a paid track ("Paid can be switched on, but nothing paywalled until ~500 engaged free subscribers") and paid-conversion benchmarks; the 2026-11-28 research treated the Partner Program as a "sideline" rather than out of scope.
-- *Where it stands now:* closed by Brian's ruling of 2026-11-28 13:43 CST — free only; paid = courses and SaaS. The restart plan's paid track should be struck wherever the plan is reused.
+- *Where it stands now:* closed by Brian's ruling of 2026-11-28 13:43 CST — free only; paid = courses and SaaS.
+- *What a fix would touch:* the 2026-11-09 restart-plan page (paid track struck wherever the plan is reused); any benchmark or template text that still carries paid-conversion expectations for Medium/Substack.
 
 **D5 — Restart-plan cadence below Brian's stated Substack target.**
 - *Brian's prior words:* Substack ~3 articles/week target (2026-11-11).
 - *The design's assumption:* the 2026-11-09 restart plan set Substack at 1 post/week (research-derived sustainability advice).
 - *Where it stands now:* uncorrected in the plan page; Brian's per-blog cadence doctrine (cadence is per blog, stored in the master planner, 2026-11-12) makes the planner's ~3/week the governing number, not the plan's 1/week.
+- *What a fix would touch:* the restart plan's cadence table; confirmation that the master planner's Substack row carries the ~3/week target as the checked number.
 
 **D6 — Handled divergence (for completeness): the 50k goal.**
 - Research delivered 2026-10-27 recommended replacing per-blog 50k with a fleet-aggregate goal. It was flagged to Brian as a question at the time; his ruling (50k per EACH blog) stood and stands. No design currently overrides it. Recorded here so the pattern is visible: research recommendations do not move his numbers unless he rules.
+- *What a fix would touch:* nothing — no live discrepancy; included so the review can confirm it stays closed.
 
 ---
 
-## Recommendations (for the parent to route — no designs changed by this dig)
+## Part 4 — Proposals awaiting the discrepancy review (NOT routed — no designs changed by this dig)
+
+Per Brian's sequence (deep dig → review discrepancies → finalize a better plan), these stay proposals until the Part 3 review happens:
 
 1. Annotate or retire the 2026-11-09 Substack + Medium Restart Plan page: its Wix-first sequencing (D1), paid track (D4), and 1/week cadence (D5) all contradict Brian's documented strategy or today's rulings.
 2. Update the Story Engine strategy-binding rule: "Medium never promoted" no longer matches Brian's ruled Medium role (D2); the Medium suspension (error 410, 2026-11-09) should be step zero of any Medium build step until a reinstatement is documented.

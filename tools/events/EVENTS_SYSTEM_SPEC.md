@@ -50,6 +50,13 @@ record carries:
 - **funnel job** (per Brian's purpose statement above): `sales` / `nurture` /
   `training` / `support` — every event carries one; it drives the share plan
   (§4), the visibility default, and the measurement join (§5);
+- **program** (per Brian's filter requirement, §3A): the company/program the
+  event is for — Zilara, GotBackup, Oliabo, Vate Life, TrafficStreemz,
+  SuccessBrian OS itself, etc. The value is a reference into
+  `people.companies` in `people_unified` — the ONE companies table, where
+  classification is a column; this system never keeps a parallel company
+  list of its own. Every event carries a program reference; an event run
+  jointly for two programs carries both and appears under each one's filter.
 - visibility and attendance mode (per-event fields; defaults below);
 - more-info destination (the blog post, Substack piece, or page that carries
   the depth);
@@ -136,6 +143,34 @@ defect (QA check, §8).
   blocks, and feeds all carry the new fact on their next read. The QA
   change-propagation check (§8) exists to prove this stays true.
 
+## 3A. Filters — a reader can separate by program (Brian, 2026-11-28 14:48 CST)
+
+> "events page/system should have filters so a reader can separate out
+> Zilara from Got Backup, from all others..."
+
+- **Program is the primary filter.** Every reader-facing surface can be
+  narrowed to one program (the §1 program field): a reader on
+  `events.successbrian.com` can view only Zilara events, only GotBackup
+  events, only Oliabo events, and so on — each program's events separated
+  out from all the others.
+- **Funnel job is the second filter axis** (sales / nurture / training /
+  support, §1), combinable with program — e.g. GotBackup events that are
+  trainings.
+- **Blocks inherit the filter.** An embeddable block (§3) is configured
+  with a default program filter matching its surface — a Zilara blog's
+  block shows Zilara events by default. The slice is the starting point,
+  not a copy of the data.
+- **Feeds are filterable too.** The §3 machine feeds (iCal / RSS / JSON)
+  take the same filter parameters, so a tool can subscribe to one
+  program's feed instead of the whole registry.
+- **Filtered views are shareable addresses.** A filtered view has its own
+  stable URL (e.g. the GotBackup-events view) that any blog, page, or tool
+  can link to directly. The filter is how each surface points at *its*
+  slice of the one registry.
+- **The unfiltered view remains.** The default events page is the full
+  ecosystem list across all programs; filters narrow from it, they do not
+  replace it.
+
 ## 4. Sharing out (prepared, never auto-sent)
 
 Per event, the registry holds a **share plan**: which surfaces share it, in
@@ -191,6 +226,8 @@ release machinery decides.
 - Sharing gates: draft/release rules + master switch stand (§4).
 - Private-calendar boundary (§6).
 - One-registry model (§1); surfaces read, never copy.
+- Program + funnel-job filters on pages, blocks, and feeds, with
+  per-program shareable views (Brian, 2026-11-28 — §3A).
 
 **Open (dependencies, not design choices):**
 - **Domain registration:** `successbrian.com` is not yet registered

@@ -33,6 +33,27 @@ carry the event at all. This system is the ONE place an event is entered; every
 blog, website, and tool points at that single record; and the system prepares
 the shares that put the event in front of each audience.
 
+## Constraint — no platform machinery is assumed; Brian's systems do everything (Brian, 2026-11-28 15:19 CST)
+
+> "remember, I don't use zoom, so I won't be getting any zoom tools. my
+> systems need to do everything zoom would normally do for me. we are still
+> researching our exact webinar tool"
+
+**The constraint in this system's terms.** Brian does not use Zoom and will
+not have any webinar host's native tooling. No design in this spec may assume
+platform-provided registration, reminders, attendance records, or follow-up
+emails from a webinar host — none of that exists for him. **Brian's own
+systems supply everything a webinar platform would normally supply:**
+registration capture (§7), the ruled reminder sequence (email T-2d / T-1d /
+T-1h — 15:10 addendum), **attendance capture** (attendance is a first-class
+record this system takes itself; this closes part of the known G-1
+no-attendance-truth gap), replay handling, and segmented follow-up
+(attendee / no-show / partial). **The exact webinar tool is STILL BEING
+RESEARCHED — an open item, unruled; every design in this spec stays
+tool-agnostic until Brian picks one.** Note for the record: the Tuesday
+event's name in Brian's materials is "Dr. Jerry Zoom" — that is an event
+NAME, not a tooling fact, and it stays as-is in the record.
+
 ## 1. The model: ONE registry
 
 An event is entered **once** in a single registry (new schema `events` in

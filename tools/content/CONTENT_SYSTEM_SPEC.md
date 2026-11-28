@@ -562,3 +562,9 @@ Medium and Substack are **FREE-content surfaces only**. There is no Medium Partn
 - **Medium (R3):** the research's paywall rule — AI-generated writing may not be paywalled — is a **NON-ISSUE for Brian's use**: nothing goes behind Medium's paywall, so the rule never binds. The AI **disclosure** rule still governs in full, because it sets the distribution tier (undisclosed AI-generated or AI-assisted text is limited to Network-Only distribution), paywall or no paywall. R3's "Partner Program is a sideline" note is superseded in one respect: the Partner Program is not a sideline — it is **out of scope entirely**.
 - **Substack (R4):** Substack metrics are **free subscriber growth + nurture flow, never paid conversion**. Of the network-share figure in R4 (50% of new subscriptions / 25% of new paid subscriptions — Substack's own figure, February 2024), the paid half is **irrelevant to Brian's model** and is marked so; the free-subscription half remains the growth evidence. The restart playbook in R4 targets free growth only.
 - **Build scope removed:** s4 (14314) carries no Partner Program or paywall work; s5 (14315) carries no paid-tier work. Recorded as PM decisions on both steps the same day.
+
+### C3. The objective — maximize free growth and readership
+
+**Brian's objective (2026-11-28 13:44 CST, verbatim):** "yes, I'm trying to maximize free growth and readership through medium and substack"
+
+The success measure for both surfaces is **maximized free growth and readership** — free subscribers, readers, and reach. The growth machinery in this spec is aimed at that measure and judged by it: the Substack restart playbook and recommendations engine (R4), the Notes cadence, and the platform-native rendition design on both surfaces. No metric from a paid model (Partner Program earnings, paid subscription conversion) counts toward success on either surface.

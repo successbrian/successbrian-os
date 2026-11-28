@@ -306,6 +306,7 @@ never a second ledger.
    Substack stay publish-only with all capture routed to systeme.io
    surfaces? The record does not settle it; s5 designs for the assumption
    and flags the divergence until he rules.
+   **SETTLED 2026-11-28 13:24 CST by Brian's ruling — see the Addendum at the end of this spec.**
 2. **Medium legacy token.** If Brian's Medium account holds a pre-2025
    integration token (checkable only in his own account settings), Medium
    posting upgrades from assisted to API draft creation. If not, assisted
@@ -335,3 +336,32 @@ s3 `content-system-s3-prioritization-scheduling` → s4
 `content-system-s4-medium-readiness` → s5
 `content-system-s5-substack-readiness` → s6 `content-system-s6-posting-paths`
 → s7 `content-system-s7-analytics-joins` → s8 `content-system-s8-qa`.
+
+---
+
+## Addendum — 2026-11-28 13:24 CST: Substack email is part of campaigns and nurture; a unified subscription registry is required (Brian's ruling)
+
+**Brian's ruling (2026-11-28 13:24 CST, verbatim):** "substack's email features are part of the email campaigns and nurture. we should know who is subscribed to what through both substack, systeme.io, and others, so that we still go get the important things out to everyone"
+
+Where this addendum conflicts with the sections above, this addendum governs. The earlier text stands as history.
+
+### B1. §9 item 1 — SETTLED
+
+§9 item 1 asked whether the Substack list stands as its own opt-in door feeding the one nurture phase (this spec's working assumption) or stays publish-only. **Brian's ruling settles it, and goes further than the assumption:** Substack's email features are part of the email campaigns and nurture system — Substack is an email surface of that system beside systeme.io, not publish-only and not a silo. The "own opt-in door" framing is superseded: the question is no longer which side of a wall Substack's list sits on, but one subscription picture across all the email surfaces (B3). Recorded as PM decisions on the umbrella step (14309) and on s5 (14315); s5 designs to this ruling, and the "flagged until Brian rules" clause in its title is discharged.
+
+### B2. What this changes in the sections above (by reference)
+
+- **§1 (Substack readiness):** the "email-doctrine question (flagged, not settled — §9)" is settled by this ruling. Substack's list is a campaign/nurture email list.
+- **§5 (Posting):** a Substack rendition is an **email-capable campaign/nurture rendition** — publishing a Substack post IS an email send to its subscribers, inside the campaign/nurture system. The honest automation level is unchanged (draft-prep + assisted; editor scheduling), and the desks' release gates are unchanged.
+- **§6 (Analytics):** Substack subscriber state joins the analytics picture through the registry (B3) — who is subscribed is a denominator beside reactions/comments/restacks.
+- **§7 (Campaigns):** the nurture phase's email legs are systeme.io AND Substack (Hiro and Adilo remain the audio/video legs). The campaign-system design record (CAMPAIGN-SYSTEM-DESIGN.md) carries the same ruling in its nurture-phase section, added the same day.
+
+### B3. Required component — the unified subscription registry
+
+The requirement is Brian's ruling; the shape below is design, labeled as such.
+
+- **What it is:** per-person × per-surface subscription state — who is subscribed to what, on which surface — across Substack, systeme.io, and others (Medium followers, Hiro, and future surfaces as they come).
+- **Sources:** each surface's own subscriber/contact list — the Substack subscriber list, systeme.io contacts, and each further surface's list through its own route.
+- **Purpose (Brian's words):** "so that we still go get the important things out to everyone" — routing reads the registry so an important message reaches each person through a surface they are subscribed on, without duplicates and without misses.
+- **Honest note:** per-surface subscription export/API availability is verified in the registry build step, not assumed in this spec. Substack and systeme.io both expose subscriber/contact lists through their own routes; the exact routes are build-time verification, and nothing here invents them.
+- **Build home:** PM step `content-system-s2b-subscription-registry`, added 2026-11-28 — inserted after s2 (data model) and before s3, so the people-side data foundation lands with the content-side one, ahead of the steps that consume it (s5 Substack readiness, s6 posting paths, s7 analytics joins). The placement rationale is recorded with the step.

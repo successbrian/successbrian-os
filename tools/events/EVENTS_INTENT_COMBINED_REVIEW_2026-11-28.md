@@ -43,7 +43,7 @@
 - Item 14 (G-5, ContactFlowCRM signal intake) — filed as a documented design question in the CRM's own build chain; nothing built now.
 
 **BRIAN-LEVEL — presented to Brian one at a time, in this order:**
-- Item 5 — Signal arithmetic: decay and caps vs. his accumulate-and-strengthen design, and the Qwen-3.6 scores caveat.
+- Item 5 — Signal arithmetic: decay and caps vs. his accumulate-and-strengthen design, and the Qwen-3.6 scores caveat. **RULED 2026-11-28 (see Item 5).**
 - Item 6 — Absence questions: lookup first, Resolution System route, or annotation only.
 - Item 7 — The help-deciding flag: what conditions raise it, and whether a visible "help me choose" path joins it.
 - Item 8 — Reminders: which gate reminder messages pass through, and whether the text-message and replay legs get built.
@@ -157,6 +157,8 @@
 ## Item 5 — Signal arithmetic: does strength decay, and is a strength number a "score"? (external verdict 7 + dig C-5)
 
 **Triage: BRIAN-LEVEL.** Brian's design says strength only grows; documented scoring practice says strength that never fades goes stale and wrong. Whether his accumulate-forever design gains decay is a change to *his* intent design, and whether a stored strength number falls under his Qwen-3.6 scores caveat is a reading of *his* ruling. Only he settles either.
+
+**RULED (Brian, 2026-11-28).** Brian settled this item the same evening, in his own words: (18:32 CST) "if someone clicks once returns again a second day, I don't think that signal should fade"; (18:33 CST) "one visit after a year... then a slow fade ... if they aren't opening emails, clicking other links, inactive everywhere we watch"; final clarification (18:38 CST): "the signal fades ONLY when it's a single visit and then, only after a year". The rule: **a signal built on repeated activity never fades** — returns keep it alive and growing. **Fading applies only to a signal resting on a single visit, and only after a year has passed since that visit,** the person inactive everywhere watched in the meantime; the fade is **slow** (exact arithmetic is s1/s6 build-step work, bounded by "slow" and the one-year gate). Strength stays a **plain count + recency measurement, not a graded score** — so it is not a "score" under the Qwen-3.6 caveat. Encoded: EVENTS_SYSTEM_SPEC.md commit `fa252b1` (correcting the earlier same-day reading in commit `83552e0` at Brian's direction) and PM decision `270759` on events-system-s6-measurement-join (superseding the contested sentences in decision `270758`). The options below are superseded by this ruling.
 
 **The question in one sentence:** Your design has intent strength grow with every repeat selection and never shrink — should strength also fade when selections stop, be capped, and count as a "score" under your rule that scores are irrelevant unless graded by Qwen 3.6?
 

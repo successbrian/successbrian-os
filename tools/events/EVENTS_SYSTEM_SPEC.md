@@ -400,3 +400,13 @@ Brian ruled in another chat (2026-11-29 14:03 CST, verbatim): "one dashnex busin
 ## Addendum — 2026-11-29 (16:51): email tracking endpoints join the face-layer business
 
 Brian (2026-11-29 16:51 CST): "email tracking, endpoints can all go into the blog account if that works" — the public tracking endpoints for the alpha-run email campaigns (the open-pixel endpoint and the click-redirect endpoints of the tracked sender) are placed in the SAME DashNex business as the face layer (events / search / join / go — the business Brian calls the blog account). Placement checked against the record before filing: these endpoints are public capture doors, the same family as the go system — they serve anonymous recipient requests, record the open/click, and forward home to alpha; no campaign data, no sending, and no private data lives at the edge. Scope limits: SENDING never moves (alpha senders, master switch, draft gate untouched); the endpoints only serve and forward. Feasibility: the mechanism is the standard one (1x1 pixel + redirect-with-recording — the same mechanism DashNexs own email docs describe), exposed as module API routes in the face app, queue-forwarded to alpha.
+
+## Addendum — 2026-11-29 (16:52): three more offloads filed into the face-layer business; project hosting as a per-project gate
+
+Brian (2026-11-29 16:52 CST), approving the webhook-receiver candidate and the remaining offload list: "yes put these where needed." Filed into the SAME face-layer DashNex business (events / search / join / go / email tracking endpoints), each placement checked as public serve-or-capture work with no private data at rest at the edge:
+
+1. WEBHOOK RECEIVERS — outside services (payment providers, delivery/status sources) call receiver routes in the face app; each call is signature-verified, queued, and forwarded home to alpha, which does all the acting. Alpha stops holding an always-open public door for rare callbacks.
+2. PUBLIC FILE AND MEDIA SERVING — blog images, lead-magnet downloads, and public documents are served from the face apps storage at the edge instead of alphas disk and bandwidth. Private files never enter this store (separation by construction, as with the published-articles store).
+3. INTAKE FRONT HALVES — the capture widgets on Brians sites (opt-in forms, support intake, surveys) land at the edge, queue, and drain into the clerk on alpha. The door moves; classification and filing stay home.
+
+PROJECT HOSTING (different treatment, per the placement rule): DashNex is recorded as the CANDIDATE hosting home for small public web projects that currently have none (the launch laws hosting gate) — evaluated project by project at each projects own gate, never as a sweep. No specific project is placed by this addendum.

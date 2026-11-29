@@ -195,3 +195,9 @@ home; nothing in the build chain spends money or registers anything.
   `blog-search-index-current` (the index covers every published post on
   every registered blog) and `blog-search-zero-results-reviewed`
   (zero-result queries are captured and filed as content-gap intel).
+
+## Addendum — 2026-11-29: DashNex face layer + published-only store (Brian, via Spencer)
+
+Brian (2026-11-29): the search face is built on the DashNex Business Platform, as one module of ONE DashNex business that serves the public face layer — blog events, blog search, his business sign-up (join) page, and the go link system (the go system entered as Brians maybe; under the MAYBE RULE Spencer assessed it 98% like and it is built in — see the events spec addendum for the guardrail).
+
+Brians design for the index (2026-11-29, his words in substance): published articles are stored in the DashNex apps SQLite database — a record is created at publish time only, carrying title, blog ref (into campaignsdesk.publications), the URL where the article is published, excerpt, topics, and date. Articles in planning or waiting to be published are NEVER written to this store, so the search tool cannot confuse published with planned — separation by construction, not by a status flag. The alpha publications registry stays the canonical record; this store is the published-only index, reconciled against the registry (the 26 live wix-sbos posts seed it). The related-articles service reads this same store (it can never surface a draft), and the events pages recent-posts block pulls from it too. Searches stay local to the DashNex app (no per-query hop to alpha); zero-result searches still flow back to alpha as the content-gap list.

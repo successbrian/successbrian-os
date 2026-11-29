@@ -609,3 +609,15 @@ Brian has **not** ruled on how the Substack deep pieces relate to the Wix blog f
 - **The hedge is the scope.** "If possible" governs: a cold anonymous visit with no signal stays anonymous. No identification is promised without a signal, and no cross-site fingerprinting or similar tricks are used to manufacture one. Identification is signal-based only.
 - **New people enter by the ruled doors only** (the opt-in and system-enrolled doors, ruled 2026-11-18) — never as silently-created records from a bare page view.
 - **Known join, not resolved here.** The identity machinery's documented anchor is `people.identity_people` (social-profile resolution). How visitor signals enter that machinery, and how `identity_people` relates to `people.people`, is design work for s2/s7 — labeled so no build step presumes it.
+
+---
+
+## Addendum — 2026-11-29 12:45 CST: Content Review Item 1 answered — many articles on Substack; the selection is fluid (Brian's answer)
+
+**Brian's answer (2026-11-29 12:45 CST, verbatim):** "many articles will be on substack. and what goes there may change over time."
+
+This answers Item 1 of the combined discrepancy review (Substack library/search hub vs owned-site search hub). Recorded in its own shape — it is **not** a hub ruling:
+
+- **Settled:** many articles will live on Substack — it is a real home for a large part of the collection, not merely a newsletter copy of the owned site. s5 designs the Substack publication as that home (deep pieces first, interlinked, per the 2026-11-28 13:48 ruling), at real scale.
+- **Settled:** what goes there is NOT fixed — the assignment of articles to Substack may change over time (fluid, revisable; the system manages the selection as things evolve). No step may freeze a permanent article-to-Substack assignment rule from this answer.
+- **Not ruled:** an exclusive search-hub designation for either Substack or the owned site. The binary framing is superseded by this answer. The **open join in §D3** (how Substack deep pieces relate to the Wix blog fleet) remains open, but in this fluid sense — a selection the system manages and revises — not as a pending binary awaiting a hub verdict. Nothing in this addendum, and no build step under it, may presume an exclusive-hub resolution in either direction.

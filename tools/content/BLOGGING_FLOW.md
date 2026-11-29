@@ -52,7 +52,7 @@
 - Substack's queue feeds the CampaignsDesk master planner; it is not a second system of record (2026-11-12).
 - **Free only** (§7) — success on Substack = **maximized free growth and readership** (2026-11-28 13:44 CST).
 - Cadence: **~3 articles/week target** (2026-11-11; the master planner's Substack row is the governing number).
-- ⚠ **OPEN — Review Item 1 (Appendix A):** whether Substack is the library of record and SEO/AEO hub, or the owned site is the search hub with Substack as newsletter + discovery engine, is **IN REVIEW and UNRULED**. Brian's documented position stated above is the standing position; the external evidence against the SEO-hub role is on the review table. **No design, step, or seat may treat Item 1 as decided in either direction.**
+- **Review Item 1 — ANSWERED (Brian, 2026-11-29 12:45 CST):** "many articles will be on substack. and what goes there may change over time." Many articles live on Substack — a real home for a large part of the collection, not merely a newsletter copy of the owned site — and the selection of what goes there is **fluid and revisable**, managed as things evolve. Brian did **not** designate an exclusive search hub for either Substack or the owned site; the binary question is superseded by this answer, and the Wix↔Substack seam stays open in that fluid sense. **No design, step, or seat may harden this into a hub ruling he did not give.**
 
 ## 6. Medium — the teaser layer
 
@@ -114,7 +114,7 @@
 
 From the combined discrepancy/suggestion review (2026-11-28). Each closes only by Brian's ruling, one at a time; after the review, the plan stage begins. Brian's documented positions (stated in the body above) stand until he changes them.
 
-1. **Where the library / search hub lives** — Substack as library of record + SEO/AEO hub vs owned site as search hub with Substack as newsletter + discovery engine. **IN REVIEW, UNRULED.** (Flagged in place at §5.)
+1. **Where the library / search hub lives** — **ANSWERED 2026-11-29 in fluid form** (§5): many articles live on Substack; what goes there may change over time; no exclusive search-hub designation was ruled for either side.
 2. **Medium's form** — teaser-only (ruled role) vs full adapted syndication vs parked; plus the suspension appeal that precedes any of them. **IN REVIEW** (the blocker at §6 is fact, not review).
 3. **The scale aim** — 100+ blogs at 50,000 visits each, and never killing a blog. **IN REVIEW.**
 4. **The production floor at empire scale** — 1 article/blog/week and ~3 Substack pieces/week. **IN REVIEW.**

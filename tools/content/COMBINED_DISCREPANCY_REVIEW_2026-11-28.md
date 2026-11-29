@@ -43,6 +43,11 @@
 - **B. Split the hub job** — Substack stays the deep home and nurture hub (his circulation unchanged), but the *canonical search copy* of each deep piece lives on an owned domain, Substack carries the piece for its subscribers and network, and Substack gets a custom domain so nothing is stranded.
 - **C. Invert fully to the external model** — owned site becomes the library of record and search hub; Substack becomes newsletter + discovery only; blog pages point to the owned canonical asset and signup, with Substack as one capture surface.
 
+**ANSWERED — Brian, 2026-11-29 12:45 CST (verbatim): "many articles will be on substack. and what goes there may change over time."**
+- **Settled:** many articles will live on Substack — it is a real home for a large part of the collection, not merely a newsletter copy of the owned site.
+- **Settled:** what goes there is NOT fixed — the assignment of articles to Substack may change over time (fluid, revisable; the system manages the selection as things evolve).
+- **Not ruled:** an exclusive search-hub designation for either Substack or the owned site. The binary framing of this item (Substack hub vs owned-site hub, options A/B/C as stated) is superseded by Brian's answer in this form; the Wix↔Substack seam remains open in the fluid sense above, not as a pending binary.
+
 ---
 
 ## Item 2 — Medium: a suspended account, a never-promoted record, and a new teaser job that external evidence doesn't support in teaser-only form

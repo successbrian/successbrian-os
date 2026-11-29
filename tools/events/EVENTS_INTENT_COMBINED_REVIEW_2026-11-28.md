@@ -44,7 +44,7 @@
 
 **BRIAN-LEVEL — presented to Brian one at a time, in this order:**
 - Item 5 — Signal arithmetic: decay and caps vs. his accumulate-and-strengthen design, and the Qwen-3.6 scores caveat. **RULED 2026-11-28 (see Item 5).**
-- Item 6 — Absence questions: lookup first, Resolution System route, or annotation only.
+- Item 6 — Absence questions: lookup first, Resolution System route, or annotation only. **RULED 2026-11-28 (see Item 6).**
 - Item 7 — The help-deciding flag: what conditions raise it, and whether a visible "help me choose" path joins it.
 - Item 8 — Reminders: which gate reminder messages pass through, and whether the text-message and replay legs get built.
 
@@ -190,6 +190,8 @@
 ---
 
 ## Item 6 — Absence questions: look it up, file it, or just note it? (external verdict 8 + dig path 4)
+
+**RULED — Brian, 2026-11-28 18:56 CST:** "we have to find ways to figure out if someone is in got backup or not.." — Brian's answer goes further than any single option below: the system actively FINDS WAYS to establish membership status (per program; GotBackup named). The ways, in order of trust: (1) Brian's own records — enrollment/downline data for people he sponsored, enrollment records through his links and join pages, the people record's own fields and tags; (2) asking directly at capture points — registration and join forms simply carry the question ("already a member?"); self-identification is the most reliable source; (3) documented public signals the person themselves publishes (their own posts/profiles), gathered by enrichment. Status is recorded as CONFIRMED (with its source) or UNKNOWN — absence of a record is UNKNOWN, never "not a member," and clicking behavior, including never selecting a program, is NEVER evidence of membership either way. What these ways still cannot settle routes to the Resolution System as a filed question — not to Brian, not to a guess. Encoded: events spec commit 3daad99; PM decisions 270766 (s6, membership resolution + Resolution routing) and 270767 (s1, membership status + source as first-class record fields).
 
 **Triage: BRIAN-LEVEL.** Brian's design already rules that absence raises questions and never answers — what is unsettled is what the system *does* with the question, and that handling is part of his intent design ("we should now wonder..."). The route options below are his to pick; the lookup mechanics themselves are system work under whichever route he rules.
 

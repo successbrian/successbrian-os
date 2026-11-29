@@ -12,16 +12,16 @@
 |---|---|---|---|
 | k11-alpha | Ryzen-class, NVMe, 2.5GbE | exporter + source | Main node: PostgreSQL (ecosystem_central), 150B weight source of truth, agent home |
 | k11-bravo | 2.5GbE | exporter | Second k11 node |
-| Mantis-1 | X79 dual E5-2650 v2, 64GB DDR3, NVMe RAID0 | exporter | Image-first / video-capable factory |
-| Mantis-2 | X79 dual E5-2650 v2, 64GB DDR3, NVMe RAID0 | exporter | Text factory (Shakespeare 70B lives here, dual M40) |
-| Mantis-3 | X79 dual E5-2650 v2, 64GB DDR3, NVMe RAID0, dual Tesla V100 32GB | exporter | Analysis / strategy box (Sonic-class local) |
-| Mantis-4 | X79 dual E5-2650 v2, 64GB DDR3, NVMe RAID0, dual Tesla V100 32GB | exporter | Training machine (35B QLoRA) |
+| Mantis-1 | X79 dual E5-2650 v2, 0GB RAM installed today (4 DIMM slots per board - Brian, 2026-11-21), NVMe RAID0 | exporter | Image-first / video-capable factory |
+| Mantis-2 | X79 dual E5-2650 v2, 0GB RAM installed today (4 DIMM slots per board - Brian, 2026-11-21), NVMe RAID0 | exporter | Text factory (Shakespeare 70B lives here, dual M40) |
+| Mantis-3 | X79 dual E5-2650 v2, 0GB RAM installed today (4 DIMM slots per board - Brian, 2026-11-21), NVMe RAID0, dual Tesla V100 32GB | exporter | Analysis / strategy box (Sonic-class local) |
+| Mantis-4 | X79 dual E5-2650 v2, 0GB RAM installed today (4 DIMM slots per board - Brian, 2026-11-21), NVMe RAID0, dual Tesla V100 32GB | exporter | Training machine (35B QLoRA) |
 | Mantis-5 | dual-LGA2011 build | future exporter | MSV scraping + Vera/enrichment |
 | Mantis-6 | dual-LGA2011 build | future exporter | SearXNG workers + AI analysis |
 | Mantis-7 | dual-LGA2011 build | future exporter | Scraper-fleet overflow (proposed) |
 | Mantis-8 | dual-LGA2011 build | future exporter | Scraper-fleet overflow (proposed) |
-| Mantis-9 (DL380 #1) | 2x E5-2670 v2, 128GB DDR3, 4x 1GbE | consumer (+pinch exporter) | Proxmox: 2x 150B inference slices + people.people PostgreSQL slice |
-| Mantis-10 (DL380 #2) | 2x E5-2670 v2, 128GB DDR3, 4x 1GbE | consumer (+pinch exporter) | Proxmox: 2x 150B inference slices + blog app tier slice |
+| Mantis-9 (DL380 #1) | 2x E5-2670 v2, 128GB DDR3, 4x 1GbE | consumer (+pinch exporter) | Proxmox: 2x 150B inference slices + people.people PostgreSQL slice — future Kimi K2.7 Code seat at full RAM fill (idea 10) |
+| Mantis-10 (DL380 #2) | 2x E5-2670 v2, 128GB DDR3, 4x 1GbE | consumer (+pinch exporter) | Proxmox: 2x 150B inference slices + blog app tier slice — future Kimi K2.7 Code seat at full RAM fill (idea 10) |
 | Aoostar x2 | 24GB, NVMe, 2.5GbE | exporter | General utility (6 more planned for 4U rack) |
 | MS-02 | Core Ultra 5 235HX, 128GB DDR5, Arc Pro B50 | future | 70B-and-up inference node; 150B low-cost on-ramp |
 | EVO-X5 ×1 | Ryzen AI Max+ PRO 495, 192GB LPDDR5X, dual 10GbE, DASH | future | 150B long-term home (Phase 9; becomes cluster node 1) |
@@ -106,6 +106,15 @@ in this fleet — 1L/SFF already cover CPU-only nodes. Build note: these
 server cards are passive — a tower build needs directed airflow over the
 card.
 **Amendment (2026-11-09, P40 cleanup - capture #1091):** Brian blocked the Tesla P40 on 2026-10-25. Despite the Oct 20 doctrine text above, the P40 is NOT a tower GPU class for Brian's builds; the tower classes are V100 32 GB, M40 24 GB, and 3090-class, and the fleet GPU standard is dual Tesla V100 32GB PCIe.
+
+### 10. Kimi K2.7 Code seat — Mantis-9/10 (Brian, 2026-11-21)
+This assignment lives in the database, not in this file (Brian, 2026-11-21):
+table successbrian_os.model_seats in ecosystem_central — rows for
+Mantis-9 and Mantis-10, model 'Kimi K2.7 Code', status 'design',
+required_ram_gb 768, decided_on 2026-11-21, with role / requirements /
+limits recorded per row. Query the table for the current truth.
+RAM CLARITY (Brian, 2026-11-21): current installed RAM in each DL380p is
+128GB. 768GB is a FUTURE PLANNING GOAL for this seat - not installed.
 
 ## Priority order (Spencer's read — Brian decides)
 1. Get the current fleet UP AND RUNNING (below) — everything else waits

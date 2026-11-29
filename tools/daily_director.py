@@ -120,6 +120,18 @@ def main():
         buckets.append((day, WEEKDAY_CAPACITY.get(wd, 1)))
     plan_lines = []
 
+    # close past plan fossils (2026-11-08): rows this director slotted
+    # that stayed 'scheduled' into the past are dated instances, not
+    # open items — the task lives on in the todo view and re-slots on
+    # its own merits. Mark them superseded so the carry-forward report
+    # stops counting them as missed forever.
+    cur.execute(
+        "UPDATE successbrian_os.life_calendar "
+        "SET status = 'superseded' "
+        "WHERE notes LIKE %s AND event_date::date < %s "
+        "AND status = 'scheduled'",
+        (TAG + "%", today))
+
     # clear yesterday's plan
     cur.execute(
         "DELETE FROM successbrian_os.life_calendar "

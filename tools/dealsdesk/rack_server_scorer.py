@@ -81,6 +81,12 @@ def cpu_floor_ok(c):
     gen = c.get("generation")
     ver = str(c.get("cpu_version") or "").lower()
     cores = int(c.get("cores", 0) or 0)
+    if not ver and not cores:
+        # Nothing was parsed - e.g. a Xeon Scalable, which the E5-shaped
+        # extractor does not read. Unknown is UNJUDGED, never a failure
+        # (fix 2026-10-31: every Gold 62xx listing scored -1 because
+        # unparsed cores defaulted to 0 against this E5 floor).
+        return True, ""
     if gen == 8:
         ok = cores >= 16 and (not ver or ver == "v2")
         return ok, "Gen8 floor: 2650v2+ (dual 8C+)"

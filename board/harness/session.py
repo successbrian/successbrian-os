@@ -39,6 +39,7 @@ NOTES:
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -54,6 +55,98 @@ from .gate import GatedCall, apply_gate
 from .seats import Seat, load_config
 from .sinks import Decision, DecisionSink, JsonlSink, SecondBrainSink
 from .worker import ModelWorker, SeatResult
+
+
+# -- first-read echo filter (Brian 2026-10-31, Intel Bridge capture #710)
+# SSB packets carry the clerk's own EASY_QUESTIONS ("QUESTIONS FOR THE
+# JUDGES" - scatter_clerk.py) inside the packet text the readers see.
+# In first-read mode the seats were handing those questions back as
+# their ASKs, so the clerk's deepening intake filled with its own
+# questions (~4 in 10 ssb asks were echoes; zero on non-ssb items).
+# This filter drops, deterministically: (a) ECHOES - asks too similar
+# to a question the packet itself asks, or to the clerk's canonical
+# list (loaded from scatter_clerk.py so the list has ONE home); and
+# (b) DUPLICATES - asks too similar to one already recorded for the
+# same item (an earlier seat this session, or an earlier run in the
+# same day's questions file). Only new questions reach the clerk.
+
+_Q_STOP = set(
+    "the a an and or of to for in on with is are it its this that from "
+    "by at as be was were will would can could does do did what which "
+    "who when where why how should shall may might must if then than".split())
+
+ECHO_SIM = 0.55
+
+
+def _q_words(q):
+    return {w for w in re.findall(r"[a-z0-9']+", (q or "").lower())
+            if w not in _Q_STOP and len(w) > 1}
+
+
+def _q_sim(a, b):
+    wa, wb = _q_words(a), _q_words(b)
+    if not wa or not wb:
+        return 0.0
+    return len(wa & wb) / len(wa | wb)
+
+
+def packet_questions(text):
+    """Questions the packet itself asks (numbered question lines)."""
+    out = []
+    for line in (text or "").splitlines():
+        m = re.match(r"^\s*\d+[.)]\s*(.+\?)\s*$", line.strip())
+        if m and m.group(1) not in out:
+            out.append(m.group(1))
+    return out
+
+
+_CANONICAL_EASY = None
+
+
+def canonical_easy_questions():
+    """The clerk's EASY_QUESTIONS, loaded from scatter_clerk.py (the
+    one home for the list); [] when that module cannot be loaded."""
+    global _CANONICAL_EASY
+    if _CANONICAL_EASY is None:
+        _CANONICAL_EASY = []
+        try:
+            import importlib.util
+            p = os.path.normpath(os.path.join(
+                os.path.dirname(__file__), "..", "scatter_clerk.py"))
+            spec = importlib.util.spec_from_file_location(
+                "sbos_scatter_clerk", p)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            _CANONICAL_EASY = list(getattr(mod, "EASY_QUESTIONS", []) or [])
+        except Exception:
+            _CANONICAL_EASY = []
+    return _CANONICAL_EASY
+
+
+def filter_first_read_asks(questions, packet_text, already_asked,
+                           resolved_questions=()):
+    """Split a reader's asks into (kept, n_echo, n_duplicate, n_answered).
+
+    Brian's ruling (2026-10-31): a question the house record already
+    answers does not go back to the board — the clerk resolved it and
+    wrote the answer into the item's record. Asks matching a resolved
+    question are dropped as ANSWERED."""
+    packet_qs = packet_questions(packet_text) + canonical_easy_questions()
+    kept, n_echo, n_dup, n_ans = [], 0, 0, 0
+    seen = list(already_asked)
+    for q in questions:
+        if any(_q_sim(q, p) >= ECHO_SIM for p in packet_qs):
+            n_echo += 1
+            continue
+        if any(_q_sim(q, r) >= ECHO_SIM for r in resolved_questions):
+            n_ans += 1
+            continue
+        if any(_q_sim(q, s) >= ECHO_SIM for s in seen):
+            n_dup += 1
+            continue
+        kept.append(q)
+        seen.append(q)
+    return kept, n_echo, n_dup, n_ans
 
 
 @dataclass
@@ -150,7 +243,12 @@ class BoardSession:
         brief = self.briefer.build(brief_keys)
 
         agenda_cfg = self.cfg.get("agenda", {})
-        deadline_s = float(agenda_cfg.get("deadline_s", 3600))
+        _dl = agenda_cfg.get("deadline_s", 3600)
+        # Brian 2026-10-31: NO SESSION CAP ("no 2 hour cap... just let
+        # it run") - deadline_s 0 or null in config means the board
+        # runs until the agenda queue empties.
+        deadline_s = float("inf") if _dl is None or float(_dl) <= 0 else float(_dl)
+        print(f"[session] tag={self.tag} deadline_s={deadline_s}", flush=True)
         fallback_seat = agenda_cfg.get(
             "fallback_seat", "Chief Ecosystem Build Officer")
         minutes_dir = os.path.expanduser(
@@ -545,6 +643,14 @@ class BoardSession:
         from .panel import best_four
         store = QuestionsStore(os.path.join(
             minutes_dir, f"board-questions-{self.tag}.jsonl"))
+        prior_asked = {}
+        try:
+            for _k, _evs in store.by_item().items():
+                prior_asked[_k] = [q for _e in _evs
+                                   for q in _e.get("questions", [])]
+        except Exception:
+            prior_asked = {}
+        echoes_filtered = 0
         res.mode = "initial_read"
         res.health_notes.append(
             "INITIAL READ SESSION (Brian 2026-10-25): the board reads "
@@ -561,6 +667,7 @@ class BoardSession:
                     "read (flow, not a pile).")
                 break
             readers = [s for s, _sc, _why in best_four(item, self.seats)]  # flowv2 fix: best_four yields (seat, score, reason)
+            item_seen = list(prior_asked.get(item.key, []))
             item_questions = 0
             for seat in readers:
                 if len(latencies) >= 3:
@@ -579,6 +686,18 @@ class BoardSession:
                     continue
                 latencies.append(sr.latency_s)
                 questions = [q for q, _ in sr.calls]
+                questions, n_echo, n_dup, n_ans = \
+                    filter_first_read_asks(
+                        questions, item.text, item_seen,
+                        getattr(item, "resolved_questions", ()) or ())
+                if n_echo or n_dup or n_ans:
+                    echoes_filtered += n_echo + n_dup + n_ans
+                    print(f"[echo-filter] {item.key}: {seat.title}: "
+                          f"dropped {n_echo} echo / {n_dup} duplicate / "
+                          f"{n_ans} already-answered ask(s)", flush=True)
+                if not questions:
+                    continue
+                item_seen.extend(questions)
                 item_questions += len(questions)
                 ev = {"item_key": item.key, "kind": item.kind,
                       "title": item.title, "seat": seat.title,
@@ -592,6 +711,11 @@ class BoardSession:
             print(f"[first-read {idx + 1}/{len(queue)}] {item.key}: "
                   f"{item_questions} question(s) from "
                   f"{len(readers)} reader(s)", flush=True)
+        if echoes_filtered:
+            res.health_notes.append(
+                f"ECHO FILTER (2026-10-31): {echoes_filtered} seat ask(s) "
+                "dropped as packet-template echoes or duplicates; only "
+                "new questions were recorded for the clerk.")
         path = os.path.join(minutes_dir,
                             f"board-first-read-{self.tag}.md")
         lines = [f"# Board first read — {self.tag}", "",

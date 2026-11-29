@@ -424,32 +424,37 @@ NVDA,tsmc,1,4,1,0.25,4
 NVDA,tsmc/taiwan semiconductor manufacturing company,1,1,0,0.0,1
 NVDA,vr / virtual reality,1,3,0,0.0,3
 ORCL,ai forecast,1,1,0,0.0,1
-ORCL,air force,1,3,0,0.0,3
-ORCL,automation,1,3,1,0.333,3
-ORCL,backlog,1,3,2,0.667,3
+ORCL,air force,1,4,0,0.0,4
+ORCL,amd,1,1,0,0.0,1
+ORCL,automation,1,4,2,0.5,4
+ORCL,backlog,1,4,2,0.5,4
 ORCL,capital expenditure,1,1,0,0.0,1
 ORCL,cloud backlog,1,1,0,0.0,1
 ORCL,cloud guidance,1,1,0,0.0,1
 ORCL,cloud infrastructure,1,1,1,1.0,1
-ORCL,debt,1,3,3,1.0,3
+ORCL,debt,1,4,3,0.75,4
 ORCL,debt level,1,1,0,0.0,1
 ORCL,earnings surprise,1,1,0,0.0,1
+ORCL,google,1,1,1,1.0,1
 ORCL,health,1,3,3,1.0,3
 ORCL,healthcare ai,1,1,0,0.0,1
 ORCL,hyperscaler,1,3,1,0.333,3
-ORCL,java,1,1,0,0.0,1
-ORCL,multicloud,1,4,4,1.0,4
-ORCL,openai,1,3,1,0.333,3
+ORCL,java,1,2,0,0.0,2
+ORCL,multicloud,1,5,5,1.0,5
+ORCL,nvidia,1,1,1,1.0,1
+ORCL,openai,1,4,2,0.5,4
 ORCL,openai deal,1,1,0,0.0,1
 ORCL,partner,1,3,3,1.0,3
 ORCL,partner ecosystem,1,1,0,0.0,1
 ORCL,red bull,1,2,0,0.0,2
 ORCL,rpo /  remaining performance obligation,1,1,1,1.0,1
 ORCL,saas momentum,1,1,0,0.0,1
-ORCL,sovereign,1,3,1,0.333,3
-ORCL,stargate,1,4,0,0.0,4
+ORCL,sovereign,1,4,2,0.5,4
+ORCL,stargate,1,5,0,0.0,5
 ORCL,tariff,1,3,0,0.0,3
+ORCL,tiktok,1,1,0,0.0,1
 ORCL,valuation concern,1,1,0,0.0,1
+ORCL,xai,1,1,0,0.0,1
 PLTR,ai agent,1,1,0,0.0,1
 PLTR,ai growth,1,3,0,0.0,3
 PLTR,ai platform,1,2,0,0.0,2

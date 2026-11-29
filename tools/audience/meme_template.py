@@ -770,7 +770,7 @@ def render_meme(content, photo_path=None, out_path="meme.png", brand=None):
     while size > 40:
         f_big = font(FB, size)
         tw = _tmp.textlength(content["headline"], font=f_big)
-        if tw + 2 * 24 + 7 + 14 + 24 <= W - 24:
+        if tw + 2 * 24 + 7 + 14 + 64 <= W - 24:
             break
         size -= 2
     colors = content.get("grad_colors", ["#22d3ee", "#3b82f6", "#8b5cf6", "#e879f9"])
@@ -818,23 +818,26 @@ def render_meme(content, photo_path=None, out_path="meme.png", brand=None):
     y = div_y + 20
     hero = content.get("hero")
     if hero:
-        _centered(d, y + 4, hero["label"], font(FB, 17), FAINT)
+        th = hero.get("height", 104)
+        _off = 0
+        if hero.get("label"):
+            _centered(d, y + 4, hero["label"], font(FB, 17), FAINT)
+            _off = 26
         him = Image.open(hero["image"]).convert("RGBA")
-        th = 104
         sc = th / him.height
         nw = max(1, int(him.width * sc))
         him = him.resize((nw, th), Image.LANCZOS)
-        img.paste(him, (int((W - nw) / 2), y + 26), him)
-        _centered(d, y + 136, hero["caption"], font(FB, 20), INK)
+        img.paste(him, (int((W - nw) / 2), y + _off), him)
+        _centered(d, y + _off + th + 10, hero["caption"], font(FB, 20), INK)
         d = ImageDraw.Draw(img)
-        y += 170
+        y += _off + th + 10 + 30
 
     # cards: tinted, soft shadow, gradient bars; internals scale with ch
     cards = content["cards"]
     n = len(cards)
     gap, margin = 32, 48
     cw = (W - 2*margin - gap*(n-1)) / n
-    ch = min(300, max(130, 700 - 12 - y))
+    ch = min(300, max(130, 784 - 12 - y))
     cy0 = y
     s = ch / 252
     for i, c in enumerate(cards):
@@ -870,7 +873,7 @@ def render_meme(content, photo_path=None, out_path="meme.png", brand=None):
             tw = d.textlength(txt, font=fnt)
             d.text((cx-tw/2, yy), txt, font=fnt, fill=col)
         t = c["sub"]
-        sf = font(FR, max(11, int(22*s)))
+        sf = font(FR, max(16, int(22*s)))
         tw = d.textlength(t, font=sf)
         d.text((cx-tw/2, cy0+178*s), t, font=sf, fill=GRAY)
         bx, bw, bh, by = x+36, cw-72, max(10, int(24*s)), cy0+214*s

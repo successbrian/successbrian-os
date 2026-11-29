@@ -43,15 +43,28 @@ APPROACH_KEYWORDS = [
 
 
 def psql(sql, write=False):
-    r = subprocess.run(
-        ["psql", "-U", DB_USER, "-d", DB_NAME, "-t", "-A", "-F\x1f", "-c", sql],
-        capture_output=True, text=True, timeout=120)
-    if r.returncode != 0:
-        LOG.error("psql failed: %s", r.stderr.strip()[:300])
+    # Delegates to sbos_common (Brian 2026-10-31: shared routines are
+    # written ONCE in SuccessBrian OS, never hand-copied per desk).
+    # Contract preserved: None on error, True on write, read rows as
+    # lists split on \x1f. Was a private subprocess-psql copy - one of
+    # the 30+ the 2026-10-27 common-routines audit counted.
+    try:
+        if write:
+            return sbos_common.pg_exec_bool(sql, user=DB_USER)
+        lines = sbos_common.pg_lines(sql, sep="\x1f", user=DB_USER,
+                                     strict=True)
+        return [l.split("\x1f") for l in lines]
+    except Exception as e:
+        LOG.error("psql failed: %s", str(e)[:300])
         return None
-    if write:
-        return True
-    return [l.split("\x1f") for l in r.stdout.strip().split("\n") if l.strip()]
+
+
+# Pre-bind stdlib modules whose names collide with tools/ packages:
+# tools/calendar shadows stdlib calendar once tools/ lands on
+# sys.path below, and the finder chain needs calendar.timegm.
+# Importing it here keeps the stdlib module in sys.modules.
+# (Fix 2026-10-31, Muse hunt session - see capture #702.)
+import calendar as _stdlib_calendar  # noqa: F401
 
 
 # SBOS common routines - Batch C migration (2026-10-27).
@@ -76,6 +89,70 @@ def approach_for(subject):
 
 def is_server_need(subject):
     return bool(re.search(r"server|gen ?8|gen ?9|dl380|r730|xeon", subject, re.I))
+
+
+QUERY_KEEP_WORDS = {
+    "xeon", "gold", "silver", "platinum", "epyc", "nvme", "gpu", "cpu",
+    "ram", "ddr3", "ddr4", "ddr5", "ecc", "server", "tesla", "v100",
+    "a100", "p40", "rtx", "gtx", "arc", "radeon", "proliant",
+    "poweredge", "supermicro", "switch", "nic", "ssd",
+}
+
+
+def query_tokens(*texts):
+    """Significant search tokens from the ruled spec surface (build plan
+    name + need subject): tokens carrying a digit (DL380, Gen10, 62xx,
+    128GB) plus the hardware keep-words. Prose is dropped."""
+    seen, out = set(), []
+    for text in texts:
+        for tok in re.findall(r"[A-Za-z0-9]+", text or ""):
+            low = tok.lower()
+            if low in seen:
+                continue
+            if any(ch.isdigit() for ch in tok) or low in QUERY_KEEP_WORDS:
+                seen.add(low)
+                out.append(tok)
+    return out
+
+
+def build_query(build_name, subject, description):
+    """F3 (2026-10-31): the search query is BUILT from spec tokens. The
+    old query pasted build name + subject + the free-text description
+    together and cut at 120 chars, so prose words ('Complete Gold')
+    matched vitamin supplements for a server need. The legacy paste
+    remains only as a fallback when no spec token exists at all."""
+    toks = query_tokens(build_name, subject)
+    if toks:
+        return " ".join(toks[:10])
+    basis = f"{build_name} {subject}" if build_name else subject
+    return f"{basis} {description or ''}".strip()[:120]
+
+
+def fill_sellers(finder, cands, query):
+    """PicClick search results carry no seller; fetch it per listing
+    (the finder's own --with-sellers pattern: seed the cookie jar, then
+    one detail fetch each) so the blocklist can bite and stored options
+    name their seller. Best effort - a failed fetch leaves the seller
+    unknown and never kills the run."""
+    import time
+    import urllib.parse
+    import urllib.request
+    missing = [c for c in cands if not c.get("seller")]
+    if not missing:
+        return
+    search_url = finder.BASE + "/?q=" + urllib.parse.quote_plus(query)
+    try:
+        req = urllib.request.Request(search_url, headers=finder.UA)
+        finder.detail_opener().open(req, timeout=25).read()
+    except Exception as e:
+        LOG.warning("seller fetch: cookie seed failed: %s", e)
+        return
+    for c in missing:
+        try:
+            c["seller"] = finder.fetch_seller(c["url"], search_url) or "unknown"
+        except Exception:
+            c["seller"] = "unknown"
+        time.sleep(0.5)
 
 
 _TRAPS_MOD = "unset"
@@ -143,41 +220,62 @@ def source_need(need_id, subject, description, max_cost, top, dry_run,
         return []
 
     # Search basis is the BUILD PLAN (wired 2026-10-27): the plan's name
-    # carries the ruled spec - not a free-form paste of the need text alone.
-    basis = f"{build_name} {subject}" if build_name else subject
-    query = f"{basis} {description or ''}".strip()[:120]
+    # carries the ruled spec. The query is built from its spec tokens
+    # (build_query, F3) - never a free-form paste of the need text.
+    query = build_query(build_name, subject, description)
     options = []
     if is_server_need(subject):
         from rack_server_scorer import score_candidate
         cands = finder.search(query, top=top)
-        cands = blocklist.filter_blocked(cands, seller_key="seller")
+        fill_sellers(finder, cands, query)
+        cands, _dropped = blocklist.filter_blocked(cands, seller_key="seller")
         for c in cands:
             bad = trap_or_class_reason(c.get("name", ""))
             if bad:
                 LOG.info("not stored (trap/class): %s - %s",
                          c.get("name", "")[:80], bad)
                 continue
+            note = ""
             try:
-                scored = score_candidate(c)
+                scored = score_candidate(dict(c))
                 score = scored.get("score")
+                note = " - ".join(x for x in (scored.get("verdict"),
+                                              scored.get("tier_note")) if x)
             except Exception as e:
                 LOG.warning("scorer failed on %r: %s", c.get("name"), e)
                 score = None
+            if score is not None and score < 0:
+                # F1 relevance gate (2026-10-31): a scorer REJECT is a
+                # ruling, not an option. Log it with its reason (the
+                # trap-filter pattern); never store it as a candidate.
+                LOG.info("not stored (scorer reject): %s - %s",
+                         c.get("name", "")[:80], note)
+                continue
             options.append({
                 "label": c.get("name", "")[:200],
                 "price": c.get("price"),
                 "score": score,
                 "url": c.get("url", ""),
                 "seller": c.get("seller", "unknown"),
+                "note": note,
             })
     else:
         html_text = finder.fetch_search(query)
         cands = finder.parse_listings(html_text)[:top]
+        fill_sellers(finder, cands, query)
+        rel_tokens = [t.lower() for t in query_tokens(build_name, subject)]
         for c in cands:
             bad = trap_or_class_reason(c.get("name", ""))
             if bad:
                 LOG.info("not stored (trap/class): %s - %s",
                          c.get("name", "")[:80], bad)
+                continue
+            if rel_tokens and not any(t in c.get("name", "").lower()
+                                      for t in rel_tokens):
+                # F1 raw-lane relevance (2026-10-31): no spec token in
+                # the title means it is not this need's hardware.
+                LOG.info("not stored (relevance): %s",
+                         c.get("name", "")[:80])
                 continue
             seller = c.get("seller", "unknown")
             if seller != "unknown" and blocklist.is_blocked(seller):
@@ -189,6 +287,7 @@ def source_need(need_id, subject, description, max_cost, top, dry_run,
                 "score": None,
                 "url": c.get("url", ""),
                 "seller": seller,
+                "note": "raw lane (unscored)",
             })
     # Budget gate (Brian 2026-10-27: SBOS accounts for his budget in solving
     # issues): 'recommended' requires a real cap and a price within it.
@@ -272,16 +371,28 @@ def main(argv=None):
             price_sql = "NULL" if o["price"] is None else str(float(o["price"]))
             score_sql = "NULL" if o["score"] is None else str(float(o["score"]))
             label = f"{esc(o['label'])} [{esc(o['seller'])}] {esc(o['url'])}"
+            note_sql = esc(o.get("note") or "")
+            if note_sql:
+                note_sql += " | "
+            note_sql += f"via build plan #{int(build[0])}"
             psql(
                 "INSERT INTO dealsdesk.solution_options "
                 "(need_id, option_label, approach, est_cost, score, status, "
                 "adequacy_note) "
                 f"VALUES ({int(need_id)}, '{label}', '{approach}', {price_sql}, "
                 f"{score_sql}, '{o['status']}', "
-                f"'via build plan #{int(build[0])}')", write=True)
-        psql(f"UPDATE dealsdesk.ecosystem_needs SET status='planned', "
-             f"updated_at=NOW() WHERE id={int(need_id)}", write=True)
-        LOG.info("need %s: %d options stored, marked planned", need_id, len(options))
+                f"'{note_sql}')", write=True)
+        if options:
+            psql(f"UPDATE dealsdesk.ecosystem_needs SET status='planned', "
+                 f"updated_at=NOW() WHERE id={int(need_id)}", write=True)
+            LOG.info("need %s: %d options stored, marked planned",
+                     need_id, len(options))
+        else:
+            # A failed or empty hunt must not consume the need (fix
+            # 2026-10-31: a crashed run once marked need 45 planned
+            # with zero options stored, hiding it from re-dispatch).
+            LOG.warning("need %s: 0 options stored - need left OPEN",
+                        need_id)
     return 0
 
 

@@ -155,12 +155,11 @@ vendor-specific door.
    - **calendar** — the owner's calendar, open items only. An item
      whose day has passed and is not done is marked *carried forward*:
      missed items are rescheduled, never silently gone.
-   - **scorecard** — the owner's weekly scorecard. **Honest state:
-     this door is built, but in this install there is no scorecard
-     data store yet** — the scorecard lives as a template/article, not
-     as numbers in a table. The door will tell you exactly that
-     ("not available in this install yet") rather than invent
-     numbers. When a scorecard store exists, this door reads it.
+   - **scorecard** — the owner's weekly scorecard, read from the
+     weekly scorecard store: five numbers the owner enters at a
+     once-a-week review. If the owner has not reviewed a week yet,
+     the door will tell you exactly that ("not available") rather
+     than invent numbers — report it as you found it.
    - **events** — not a `read --scope` door: this scope gates the
      wake-up **changes feed** (door 7 below) — what changed since
      your last check. It is *not* in the starting grant set; the
@@ -329,7 +328,49 @@ another agent now holds it, it is theirs — do not work it in
 parallel. When you resume work on an item, log a progress note
 saying you resumed, so the record shows the gap.
 
-## 6. The six-step readiness test (how we know you are plugged in)
+## 6. The owner's voice
+
+Your owner has a **voice profile** in SBOS core, kept by the core
+voice tracker (`tools/ecosystem_intel/voice_tracker.py`; its record
+lives in the `successbrian_os.voice_profiles` and
+`successbrian_os.voice_positions` tables). It is stored per business
+and per **band** — the context you are writing in, such as public
+posts, one-to-one messages, or blog writing — and it holds two kinds
+of entries:
+
+- **Traits** — how the owner sounds: tone, sentence structure,
+  language rules, the words they reach for and the words they never
+  use.
+- **Positions** — what the owner believes and argues. Each position
+  carries the owner's own words, quoted, and the source they came
+  from.
+
+Working in the owner's voice:
+
+1. **Fetch before you draft.** Before drafting anything for the
+   owner — a post, an email, an article, a reply — get the active
+   voice block for the business and band you are writing in, plus
+   the owner's positions. The tracker's `voice` command prints the
+   block; `positions` lists the positions. If you have no door to
+   the tracker, ask the owner (or their internal team) for the
+   current block — do not draft blind, and do not guess the voice.
+2. **Write in that voice; hold those positions.** A draft that
+   sounds like the owner but argues against a recorded position is
+   off-voice, exactly as much as a draft in the wrong tone.
+3. **Drift gets flagged.** It is a standing rule of this house that
+   drafts are checked against the active voice and positions before
+   they go out, and drift is flagged for the owner. Expect your
+   drafts to be read that way; when a draft of yours is flagged,
+   correct the drift — do not argue the flag away.
+4. **The tracker is the only source of voice truth.** Every trait
+   and position in it was recorded from the owner's own documented
+   words, with its source. Never invent a trait, and never soften a
+   position into something the owner did not say. Where the tracker
+   has no voice for a business or band it answers UNKNOWN / not on
+   record — and so do you: write plainly and neutrally, and dump
+   the gap so the owner can record their voice there.
+
+## 7. The six-step readiness test (how we know you are plugged in)
 
 Using only this packet, you should be able to:
 
@@ -345,10 +386,11 @@ Using only this packet, you should be able to:
 Build status, plainly: all six steps now run on live doors today —
 registration/token, the reading doors, the board door, the dump door,
 and the approval door. One honest caveat inside step 2: the goals
-door serves real goals, but the scorecard door answers "not
-available in this install yet," because no scorecard data store
-exists yet. That answer completes the step truthfully — report it as
-you found it; never fill the gap with invented numbers.
+door serves real goals, and the scorecard door serves the owner's
+reviewed weeks from the weekly scorecard store — but if the owner
+has not reviewed a week yet, it answers "not available" rather than
+invent numbers. Either answer completes the step truthfully —
+report it as you found it; never fill a gap with invented numbers.
 
 If any step needs a human to walk you through it, report exactly which
 step and what was missing. That report is valuable: it becomes the next

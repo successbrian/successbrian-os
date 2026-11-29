@@ -170,6 +170,18 @@ def extract_ram_gb(t):
     return best or None
 
 
+# Xeon Scalable per-CPU core counts for the SKUs the desk actually meets
+# (extraction only - Brian's class rules still decide what may be sourced).
+SCALABLE_CORES = {
+    "6130": 16, "6148": 20, "5218": 16, "5220": 18,
+    "6226": 12, "6226R": 16, "6230": 20, "6230R": 26, "6240": 18,
+    "6242": 16, "6242R": 24, "6246R": 16, "6248": 20, "6248R": 24,
+    "6252": 24, "6254": 18, "6256": 28, "6258R": 28,
+    "6326": 16, "6330": 28, "6338": 32, "6342": 24, "6348": 28,
+    "6354": 18,
+}
+
+
 def extract_specs(title):
     """Best-effort spec extraction from a listing title. Unknowns stay None."""
     t = title
@@ -203,6 +215,26 @@ def extract_specs(title):
             spec["cores"] = total
     if spec["cores"]:
         spec["threads"] = spec["cores"] * 2
+
+    # Xeon Scalable CPUs ("2x Xeon Gold 6248", "Gold 6248R"): the E5
+    # patterns above never match these, which used to leave cores None
+    # and every Scalable listing unparsed (fix 2026-10-31).
+    if not spec["cores"]:
+        _m = re.search(r"(\d)\s*x\s*Xeon\s+(Gold|Silver|Platinum|Bronze)\s+(\d{4})([A-Z]?)\b", t, re.I)
+        _mult = 1
+        if _m:
+            _mult = int(_m.group(1))
+            _metal, _sku = _m.group(2), _m.group(3) + _m.group(4).upper()
+        else:
+            _m = re.search(r"Xeon\s+(Gold|Silver|Platinum|Bronze)\s+(\d{4})([A-Z]?)\b", t, re.I)
+            if _m:
+                _metal, _sku = _m.group(1), _m.group(2) + _m.group(3).upper()
+        if _m:
+            spec["cpu_model"] = "Xeon %s %s" % (_metal.capitalize(), _sku)
+            _per = SCALABLE_CORES.get(_sku)
+            if _per:
+                spec["cores"] = _mult * _per
+                spec["threads"] = spec["cores"] * 2
 
     # CPU model + version for the floor check ("2x E5-2680 v3" -> v3)
     m = re.search(r"E5[-\s]?(\d{4})\s*v\s?(3|4)", t, re.I)

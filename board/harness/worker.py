@@ -141,12 +141,13 @@ class ModelWorker:
         an item into a list. Same blocking-retry discipline as run_seat.
         `item` is a harness.agenda.AgendaItem (duck-typed: key/kind/title/
         text/theme)."""
+        item_text = (item.decide_text() if hasattr(item, "decide_text")
+                     else item.text)
         user = (
             f"BRIEF:\n{brief_text}\n\n"
             f"AGENDA ITEM [{item.kind}: {item.key}]\n"
-            f"Title: {item.title}\n"
             + (f"Theme: {item.theme}\n" if getattr(item, "theme", "") else "")
-            + f"Item: {item.text}\n\n"
+            + f"Item: {item_text}\n\n"
             "Your ONE call on this item:"
         )
         result = self._run_blocking(
@@ -167,7 +168,6 @@ class ModelWorker:
         user = (
             f"BRIEF:\n{brief_text}\n\n"
             f"AGENDA ITEM [{item.kind}: {item.key}]\n"
-            f"Title: {item.title}\n"
             + (f"Theme: {item.theme}\n" if getattr(item, "theme", "") else "")
             + f"Item: {item.text}\n\n"
             "Your questions (ASK: lines only):"

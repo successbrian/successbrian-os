@@ -88,3 +88,19 @@ credentials (129), PhraseAccessToken (60), Postgres/JDBC connection strings (34)
 fixtures, not Brian's credentials, unless a file says otherwise.
 Full list: `SELECT repo, file_path, credential_type FROM successbrian_os.secret_findings
 WHERE NOT verified_live ORDER BY credential_type;`
+
+## Addendum 2026-11-11 — AnythingLLM API key (missed by the 2026-10-27 scan)
+- ALLM-KEY-ROTATED-20261028
+- The AnythingLLM API key that shipped in the public repo .env (commit 7326dca,
+  2026-10-24) was ROTATED 2026-10-28 under Brian's go, create-before-revoke via
+  the app's own ApiKey model (new key store id 6, name rotation-2026-10-28):
+  new key verified HTTP 200 on /api/v1/auth before the swap, old key deleted
+  from the store and verified HTTP 403 after. Canonical ~/successbrian-os/.env
+  updated (mode 600); consumer smoke allm_workspaces.py list exit 0 on the
+  new key. Re-verified 2026-11-11 (Spencer cycle 49): old key from commit
+  7326dca returns 403, current key returns 200, keys differ. No secret
+  values are recorded in this file.
+- The 2026-10-27 TruffleHog verified scan missed this key — unknown-detector
+  blind spot, as QA check 277 records. This addendum closes that gap in the
+  checklist record. The old value still sits in git history (commit 7326dca)
+  but is dead because rotated; a history purge remains a separate Brian gate.

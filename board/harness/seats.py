@@ -74,6 +74,11 @@ class Seat:
                 "standing rules that might touch this. One to five "
                 "questions. If the packet belongs squarely to another "
                 "seat, ask that ('ASK: should this go to ...?').",
+                "The packet may carry its own 'QUESTIONS FOR THE "
+                "JUDGES' list - those are the clerk's questions TO the "
+                "board, already on record. Do NOT hand them back as "
+                "your asks; ask only what you need that is not already "
+                "asked there.",
             ]
         elif agenda_item:
             # Agenda mode (Brian 2026-10-21): the board loops the agenda

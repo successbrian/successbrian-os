@@ -58,6 +58,56 @@
 
 - Register the work as a project when it will outlive the conversation, so the system can track and re-test it. A result left only in the transcript is a storage failure.
 
+## Register the finding (SuccessBrian OS)
+
+- Write the findings on the standard template, FINDINGS_TEMPLATE.md beside this skill. One shape for every teardown is what makes the findings searchable later.
+
+- Register every completed teardown in the findings registry: one ecosystem_intel fact per artifact, key `re.<artifact-slug>`, category `reverse-engineering` — artifact, class, the question, the verdict in words, where the full findings live, and how many unknowns remain open. An unregistered teardown did not happen: no agent can learn from work it cannot find.
+
+- Queue the work in Atlas as `task:re-<artifact-slug>` under `proj:reverse-engineering` when an investigation identifies an artifact it cannot yet explain, instead of relying on anyone remembering Rule 24 in the moment.
+
+- Graduate verified findings to the second brain as a pointer entry — artifact, where the map lives, verdict, expiry — through the owning writer. The brain holds the map's address and verdict, never a second copy of the map.
+
+## Playbook: binary and firmware
+
+- Start with identity, not disassembly. Hash the file, run `file`, `strings`, `rabin2 -I` and record architecture, format, linked libraries and entropy before opening a decompiler.
+
+- Use the ladder in order. binwalk for firmware images and embedded filesystems; radare2 (`r2`) for triage, cross-references and quick function maps; Ghidra headless (`analyzeHeadless`, in ~/tools/re/bin on alpha) when the question needs real decompilation. Escalating early wastes hours; escalating late wastes none.
+
+- For firmware, extract to a working copy and map the filesystem first — init scripts, web server routes, hardcoded credentials and update mechanisms answer most questions before any binary is opened.
+
+- Work on copies, on an isolated working directory. Never execute an unknown binary to see what it does outside a sandbox you would throw away.
+
+## Playbook: web page and funnel
+
+- Capture the page as the browser sees it, not as curl sees it. Scripts, redirects, third-party calls and the network log are the artifact; the visible copy is only its surface.
+
+- Trace one unit of data end to end. A form submission, a click, a lead: where it is sent, in what shape, what fires afterward (pixels, webhooks, email triggers), and what the visitor is never shown.
+
+- Separate the asset from the program. A page named after a business is a marketing asset with edges to the program, never the program itself — map what the page does, and name the program's workings unknown until the program itself is examined.
+
+- Record tracker and endpoint inventories verbatim. A funnel's real structure is its outbound calls, and those change silently; date every capture.
+
+## Playbook: API and protocol
+
+- Start from traffic or a client, not from documentation. Docs describe the intended protocol; the wire shows the real one. Where they differ, the wire is the evidence and the doc is a claim.
+
+- Map the handshake, the auth material, and one full request-response pair per operation before enumerating endpoints. Error responses are boundary evidence — send the malformed probe and keep what comes back.
+
+- Version and rate behavior are part of the map. Record limits, pagination shape, and what the service does at the edge, not only the happy path.
+
+- Keep credentials and tokens out of the findings file. Name their role and where they are carried; never write a live value into a research note.
+
+## Playbook: model file
+
+- Identify the container before the content. GGUF, safetensors, ONNX and pickle each carry different metadata and different risks; read the header and metadata block first, and treat pickle-based files as code, not data.
+
+- Extract the declared facts: architecture, parameter count, quantization, context length, tokenizer and chat template — from the file's own metadata, labeled source-stated until a load test measures them.
+
+- A load test is the measurement. Load the model in its intended runtime on a copy, record memory footprint and a fixed probe prompt's behavior, and compare against the declared facts. Gaps between declared and measured are the finding.
+
+- Note the provenance chain. Who published the file, what base model it claims, and whether hashes match the publisher's — an unprovenanced model file is an unknown, however familiar its name.
+
 ## Available connectors
 
 - Use `muse.connector_search` to find other connectors and `muse.skill_search` to find related skills.

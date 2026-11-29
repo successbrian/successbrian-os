@@ -75,12 +75,56 @@ _STOP = {
 }
 
 
+
+# ---------------------------------------------------------------- packet split
+# SPLIT PACKET (Brian 2026-10-31): a packet travels in two parts. The
+# FIRST-READ PAGE (AgendaItem.text) carries what the item is, why it
+# matters, the dilemma, and the facts. The clerk's groundwork questions
+# (AgendaItem.easy_questions) are delivered ONLY at the answer/decide
+# stage, via AgendaItem.decide_text(). Clerk packets used to print the
+# groundwork on the read page, and first-read seats handed the printed
+# questions back as their own.
+EASY_BLOCK_HEADER = "QUESTIONS FOR THE JUDGES:"
+_NUMBERED_Q_RE = re.compile(r"^\s*\d+[.)]\s+(.*\S)\s*$")
+
+
+def split_easy_block(text: str):
+    """Split a legacy packet text into (read page, groundwork questions).
+
+    Finds the QUESTIONS FOR THE JUDGES block, removes it from the page,
+    and returns its numbered questions. Text without the block (or with
+    a header but no numbered questions) is returned unchanged with [].
+    """
+    lines = (text or "").splitlines()
+    try:
+        start = next(i for i, ln in enumerate(lines)
+                     if ln.strip() == EASY_BLOCK_HEADER)
+    except StopIteration:
+        return text, []
+    questions, end = [], start + 1
+    while end < len(lines):
+        m = _NUMBERED_Q_RE.match(lines[end])
+        if m:
+            questions.append(m.group(1).strip())
+            end += 1
+        elif not lines[end].strip() and questions:
+            end += 1
+            break
+        else:
+            break
+    if not questions:
+        return text, []
+    page = "\n".join(lines[:start] + lines[end:]).strip()
+    page = re.sub(r"\n{3,}", "\n\n", page)
+    return page, questions
+
+
 @dataclass
 class AgendaItem:
     key: str            # Atlas node_key (or file-queue key)
     kind: str           # "gate" | "task"
     title: str
-    text: str           # full question / item text the seat rules on
+    text: str           # the first-read page (no groundwork questions)
     theme: str = ""
     status: str = ""
     seat_title: str = ""        # filled by route()
@@ -88,6 +132,17 @@ class AgendaItem:
     meta: dict = field(default_factory=dict)  # filled by enrich (Atlas row data)
     priority_score: float = 0.0               # filled by priority.score_item
     priority_reasons: list = field(default_factory=list)
+    easy_questions: list = field(default_factory=list)
+    resolved_questions: list = field(default_factory=list)
+
+    def decide_text(self) -> str:
+        """The packet as delivered at the answer/decide stage:
+        the read page plus the clerk's groundwork questions."""
+        if not self.easy_questions:
+            return self.text
+        qs = "\n".join(
+            f"{i}. {q}" for i, q in enumerate(self.easy_questions, 1))
+        return (self.text.rstrip() + f"\n\n{EASY_BLOCK_HEADER}\n{qs}")
 
 
 def _words(text: str) -> set[str]:
@@ -268,6 +323,17 @@ def _parse_atlas_rows(out: str) -> list[AgendaItem]:
             details = {}
         text = (details.get("question") or details.get("about")
                 or name or "").strip()
+        easy = [str(q).strip()
+                for q in (details.get("easy_questions") or [])
+                if str(q).strip()]
+        resolved_qs = [str(e.get("question")).strip()
+                       for e in (details.get("clerk_resolved") or [])
+                       if isinstance(e, dict) and e.get("question")]
+        if EASY_BLOCK_HEADER in text:
+            page, parsed = split_easy_block(text)
+            if parsed:
+                text = page
+                easy = easy or parsed
         items.append(AgendaItem(
             key=key.strip(),
             kind="gate" if ntype == "gate" else "task",
@@ -275,6 +341,8 @@ def _parse_atlas_rows(out: str) -> list[AgendaItem]:
             text=text,
             theme=(details.get("theme") or "").strip(),
             status=status.strip(),
+            easy_questions=easy,
+            resolved_questions=resolved_qs,
         ))
     return items
 
@@ -323,11 +391,28 @@ class JsonlAgenda:
                 if not line:
                     continue
                 d = json.loads(line)
+                jtext = d.get("text", d.get("title", ""))
+                jeasy = [str(q).strip()
+                         for q in (d.get("easy_questions") or [])
+                         if str(q).strip()]
+                jres = (d.get("clerk_resolved")
+                        or (d.get("details") or {}).get("clerk_resolved")
+                        or [])
+                jresolved = [str(e.get("question")).strip()
+                             for e in jres
+                             if isinstance(e, dict) and e.get("question")]
+                if EASY_BLOCK_HEADER in jtext:
+                    jpage, jparsed = split_easy_block(jtext)
+                    if jparsed:
+                        jtext = jpage
+                        jeasy = jeasy or jparsed
                 items.append(AgendaItem(
                     key=d["key"], kind=d.get("kind", "task"),
                     title=d.get("title", d["key"]),
-                    text=d.get("text", d.get("title", "")),
-                    theme=d.get("theme", ""), status=d.get("status", "")))
+                    text=jtext,
+                    theme=d.get("theme", ""), status=d.get("status", ""),
+                    easy_questions=jeasy,
+                    resolved_questions=jresolved))
         # Gates first, then file order (the file is the queue).
         items.sort(key=lambda i: 0 if i.kind == "gate" else 1)
         return items

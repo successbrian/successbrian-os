@@ -1,37 +1,35 @@
 # Deadline Radar — ahead of your goals
 
-Generated 2026-10-29. The machine carries the remembering.
+Generated 2026-11-29. The machine carries the remembering.
 
 ## Coming deadlines
-- **NOW — Locus AI last-call webinar (2026-10-31, 2 days)** [standing goal record]
-  Goal: Locus AI page-one-traffic offer
-  Get ahead: 8:00 PM PDT / 10:00 PM CDT, GoTo ID 336-102-555. Registered 2026-10-20. Checkout code LOCVIP ($5 off) if buying.
-- **THIS WEEK — Medium SBOS slot — week 2026-W44 UNFILLED (2026-11-01, 3 days)** [campaignsdesk.article_slots]
+- **NOW — Medium SBOS slot — week 2026-W48 UNFILLED (2026-11-29, 0 days)** [campaignsdesk.article_slots]
   Goal: One successbrian-os article per week on Medium
   Get ahead: Idea #9 (MZ32-AR0 / EPYC 7002 hunt) is the system's recommendation and has been waiting since Oct 22. Assign it, or pick another SBOS idea.
-- **ON RADAR — Chicago TARDIS train trip (annual) (2026-11-27, 29 days)** [standing goal record]
-  Goal: Chicago trip + SBOS travel kit acceptance
-  Get ahead: Travel-kit acceptance test runs on the two Dell road laptops — neither is powered on or tailnet-enrolled yet. That test must pass BEFORE the trip, not at the station.
-- **ON RADAR — GotBackup sponsorship month closes (2026-11-28, 30 days)** [standing goal record]
+- **ON RADAR — GotBackup sponsorship month closes (2026-12-28, 29 days)** [standing goal record]
   Goal: 40 sponsorships/month
   Get ahead: Count this month's sponsorships against 40. The laydown tree is still a draft — nothing live until Brian approves it.
 
 ## On your calendar (next 7 days)
-- 2026-10-29 — Crew 2 (Thursday)
-- 2026-10-29 — Idemia Shift (Thursday)
-- 2026-10-30 — Crew 2 (Friday)
-- 2026-10-30 — Idemia Shift (Friday)
-- 2026-10-30 — Sheriff Country S2 E4
-- 2026-10-30 — Fire Country S5 E4
-- 2026-10-31 — Crew 2 (Saturday)
-- 2026-11-01 — Big Finish November releases (exact days TBA)
-- 2026-11-01 — Idemia Shift (Sunday)
-- 2026-11-02 — Crew 2 (Monday)
-- 2026-11-03 — Crew 2 (Tuesday)
-- 2026-11-04 — Idemia Shift (Wednesday)
-- 2026-11-04 — Survivor S51 E7
-- 2026-11-05 — Crew 2 (Thursday)
-- 2026-11-05 — Idemia Shift (Thursday)
+- 2026-11-29 — Idemia Shift (Sunday)
+- 2026-11-29 — Breakfast — eggs + toast (Sun)
+- 2026-11-29 — Chicago TARDIS — Sunday autographs + photographs
+- 2026-11-29 — Rest and food — leftovers (Sun 4-6 PM)
+- 2026-11-29 — Dinner + pack (Sun evening)
+- 2026-11-30 — Crew 2 (Monday)
+- 2026-11-30 — Breakfast — finish oatmeal + eggs (Mon)
+- 2026-12-01 — Big Finish December releases (exact days TBA)
+- 2026-12-01 — Crew 2 (Tuesday)
+- 2026-12-02 — Idemia Shift (Wednesday)
+- 2026-12-02 — Survivor S51 E11
+- 2026-12-03 — 📅 Trip Window Opens — Philippines
+- 2026-12-03 — Crew 2 (Thursday)
+- 2026-12-03 — Idemia Shift (Thursday)
+- 2026-12-04 — 🇵🇭 Philippines — Visit Gina
+- 2026-12-04 — Crew 2 (Friday)
+- 2026-12-04 — Idemia Shift (Friday)
+- 2026-12-05 — Crew 2 (Saturday)
+- 2026-12-06 — Idemia Shift (Sunday)
 
 ## INVISIBLE — goals with no date
 No date = no radar, no reminder. Set a date or these stay invisible:

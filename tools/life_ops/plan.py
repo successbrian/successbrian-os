@@ -60,19 +60,23 @@ def pg_exec(sql, db=None):
 # event_type -> [(task, lead_days_before_event)]
 TEMPLATES = {
     "travel": [
-        ("Tickets/passes confirmed", 56),
-        ("Hotel booked", 42),
+        # Task-form names (2026-11-08): a checklist title must never
+        # assert a fact ("Tickets confirmed", "Hotel booked") that the
+        # record has not verified — Brian's ruling on the TARDIS pile
+        # was that nothing was booked. Titles are work to do.
+        ("Confirm tickets/passes", 56),
+        ("Book hotel", 42),
         ("Ride/transport planned", 14),
         ("Packing list ready", 3),
         ("Confirm all bookings", 1),
     ],
     "medical": [
-        ("Ride confirmed", 7),
+        ("Confirm ride", 7),
         ("Documents/ID ready", 3),
         ("Confirm appointment", 1),
     ],
     "deadline": [
-        ("Draft done", 3),
+        ("Finish draft", 3),
         ("Brian review", 1),
         ("Post/publish", 0),
     ],

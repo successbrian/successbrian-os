@@ -21,6 +21,23 @@ import sys
 GAMMA = "root@100.118.196.66"
 LOGS = ["/var/log/nginx/sbos-clicks.log", "/var/log/nginx/sbos-clicks.log.1"]
 
+# Brian's ruling (2026-11-08): clicks the ecosystem makes on its own
+# blogs are NOT traffic and must never be counted as audience clicks.
+# Ecosystem probes identify themselves with this User-Agent marker;
+# the canary/prooftest slugs are test endpoints by definition. Raw
+# clicks are still stored for QA/audit — analytics filter them out.
+SELF_UA_MARKER = "SBOS-LinkTrack-Check"
+TEST_SLUGS = {"linktrack-canary", "linktrack-prooftest"}
+
+
+def self_click(slug, ua):
+    """(is_ecosystem_self, reason) for one incoming click."""
+    if slug in TEST_SLUGS:
+        return True, "test slug (%s) — never audience traffic" % slug
+    if SELF_UA_MARKER in (ua or ""):
+        return True, "ecosystem self-check User-Agent (%s)" % SELF_UA_MARKER
+    return False, None
+
 
 def fetch_lines():
     out = []
@@ -65,18 +82,20 @@ def main():
         if slug not in known:
             skipped += 1
             continue
+        is_self, reason = self_click(slug, rec.get("ua"))
         rows.append((slug, rec.get("t"), rec.get("ref") or None,
                      ua_class(rec.get("ua")),
                      hashlib.sha256(line.encode()).hexdigest(),
-                     "gamma-sbos-clicks-log"))
+                     "gamma-sbos-clicks-log", is_self, reason))
     inserted = 0
     if rows and not dry:
         with conn.cursor() as cur:
             for r in rows:
                 cur.execute(
                     "insert into campaignsdesk.outbound_clicks "
-                    "(slug, clicked_at, referrer, ua_class, raw_hash, source) "
-                    "values (%s, %s, %s, %s, %s, %s) "
+                    "(slug, clicked_at, referrer, ua_class, raw_hash, source, "
+                    " is_ecosystem_self, self_click_reason) "
+                    "values (%s, %s, %s, %s, %s, %s, %s, %s) "
                     "on conflict (raw_hash) do nothing", r)
                 inserted += cur.rowcount
         conn.commit()

@@ -165,6 +165,31 @@ grant is normal, not a contradiction. An ungranted scope refuses
   it in front of a calendar app is a hosting question for later,
   stated honestly, not improvised.
 
+## The owner's voice
+
+Your owner has a voice profile in SBOS core, kept by the core voice
+tracker (`tools/ecosystem_intel/voice_tracker.py`): **traits** — how
+the owner sounds — and **positions** — what the owner believes and
+argues, each with the owner's own words quoted and its source —
+stored per business and per band (the context you are writing in:
+public posts, one-to-one messages, blog writing, and so on).
+
+- **Fetch before you draft.** Before drafting anything for the
+  owner, get the active voice block for that business and band, plus
+  the positions (the tracker's `voice` and `positions` commands). If
+  you have no door to the tracker, ask the owner for the current
+  block — never draft blind, never guess the voice.
+- **Write in that voice; hold those positions.** Right tone arguing
+  against a recorded position is still off-voice.
+- **Drift gets flagged.** Drafts are checked against the active
+  voice and positions before they go out, and drift is flagged for
+  the owner — a standing rule of this house. Correct flagged drift.
+- **The tracker is the only source of voice truth.** Every entry
+  came from the owner's documented words, with its source. Never
+  invent a trait; never soften a position. No voice recorded for a
+  business or band means UNKNOWN / not on record: write plainly and
+  neutrally, and dump the gap so the owner can record it.
+
 ## Readiness test
 
 Packet-only, you must be able to: (1) register + get name tag/token,

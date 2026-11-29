@@ -26,6 +26,14 @@ Usage:
   carry_forward.py --report   ledger report: carried items, missed hard
                               dates, pile-ups (carried 3+ times), and
                               superseded candidates among missed items
+  carry_forward.py --close-superseded [--apply]
+                              close past instances whose title is still
+                              live (a current/future instance exists):
+                              ledger kind 'superseded' + status set to
+                              'superseded'. Dry run without --apply.
+                              (2026-11-08: implements the 2026-10-27
+                              recommendation — superseded is NOT handled:
+                              the live instance stays open and untouched.)
   carry_forward.py selftest   offline checks of the decision logic
 
 Idempotency: a carried item's event_date becomes today, so it no
@@ -49,6 +57,10 @@ DB = "ecosystem_central"
 TERMINAL_STATUSES = {
     "done", "completed", "complete", "cancelled", "canceled",
     "closed", "resolved", "dropped", "archived",
+    # 'superseded' (added 2026-11-08): a past dated instance of a title
+    # that is still live. Closed as an instance — the live instance is
+    # NOT thereby handled; it remains open on its own date.
+    "superseded",
 }
 
 PILEUP_THRESHOLD = 3
@@ -58,7 +70,7 @@ CREATE TABLE IF NOT EXISTS successbrian_os.calendar_carry_forward (
     id              serial PRIMARY KEY,
     item_id         integer NOT NULL,
     item_title      text,
-    kind            text NOT NULL,  -- 'carried' | 'missed_hard_date'
+    kind            text NOT NULL,  -- 'carried' | 'missed_hard_date' | 'superseded'
     original_date   date NOT NULL,
     carried_to_date date,
     carry_count     integer NOT NULL DEFAULT 0,
@@ -194,6 +206,53 @@ def apply_carries(today, items):
     return carried, flagged
 
 
+def close_superseded(today, items, apply=False):
+    """Close missed instances whose title is still live.
+
+    A past instance is a fossil of a recurring/lived item (yesterday's
+    copy of a checklist step, a re-slotted director row): carrying it
+    would resurrect a duplicate onto today and falsify its date. The
+    honest close is 'superseded' — recorded in the ledger, status set,
+    live instance untouched. Returns the candidate list."""
+    cands = [it for it in items
+             if it["superseded_candidate"] and not it["hard"]]
+    if not apply:
+        return cands
+    conn = sbos_common.connect(user="postgres", dbname=DB)
+    try:
+        cur = conn.cursor()
+        for it in cands:
+            orig_date = it["event_date"].astimezone(CHI).date()
+            cur.execute(
+                """
+                INSERT INTO successbrian_os.calendar_carry_forward
+                    (item_id, item_title, kind, original_date,
+                     carried_to_date, carry_count, reason)
+                VALUES (%s, %s, 'superseded', %s, NULL, %s, %s)
+                ON CONFLICT (item_id, original_date, kind) DO NOTHING
+                """,
+                (it["id"], it["title"], orig_date, it["prior_carries"],
+                 "past instance of a live title — closed as superseded; "
+                 "the current instance remains open"))
+            stamp = (f"[carry-forward {today.isoformat()}: closed as "
+                     f"superseded — a current instance of this title is "
+                     f"live; this past instance is a fossil, not a "
+                     f"handled item]")
+            cur.execute(
+                """
+                UPDATE successbrian_os.life_calendar
+                SET status = 'superseded',
+                    notes = CASE WHEN notes IS NULL OR notes = ''
+                                 THEN %s ELSE notes || E'\\n' || %s END
+                WHERE id = %s
+                """,
+                (stamp, stamp, it["id"]))
+        conn.commit()
+    finally:
+        conn.close()
+    return cands
+
+
 def fmt_item(it):
     d = it["event_date"].astimezone(CHI).date().isoformat()
     tags = []
@@ -258,6 +317,8 @@ def selftest():
     check("empty status is open", is_open(None) and is_open(""))
     check("done is closed", not is_open("done"))
     check("Cancelled (any case) is closed", not is_open("Cancelled"))
+    check("superseded is closed (instance, not the item)",
+          not is_open("superseded"))
     sample = datetime(2026, 10, 24, 19, 30, tzinfo=CHI)
     tgt = carry_target(sample, today_chicago())
     check("carry target keeps time-of-day",
@@ -273,6 +334,16 @@ def main(argv):
         return selftest()
     ensure_ledger()
     items = plan(today)
+    if "--close-superseded" in argv:
+        apply = "--apply" in argv
+        cands = close_superseded(today, items, apply=apply)
+        verb = "CLOSED" if apply else "WOULD CLOSE (dry run)"
+        print(f"{verb}: {len(cands)} superseded instance(s):")
+        for it in cands:
+            print(f"  {fmt_item(it).strip()}")
+        if apply:
+            report(today, plan(today))
+        return 0
     if "--apply" in argv:
         carried, flagged = apply_carries(today, items)
         print(f"APPLIED: {carried} carried to {today.isoformat()}, "

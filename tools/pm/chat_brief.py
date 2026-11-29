@@ -128,6 +128,27 @@ def build(cur, conn):
         return head + rule
     lines.append("- " + section(route, conn))
 
+    def subagents():
+        import json as _json
+        parts = []
+        for name, port in (("penny", 11438), ("morpheus", 11437),
+                           ("sonic", 11439)):
+            try:
+                with urllib.request.urlopen(
+                        f"http://127.0.0.1:{port}/slots", timeout=4) as r:
+                    slots = _json.loads(r.read().decode())
+                idle = sum(1 for s in slots if not s.get("is_processing"))
+                parts.append(f"{name} {idle}/{len(slots)} idle")
+            except Exception:
+                parts.append(f"{name} down")
+        return ("SUBAGENTS: " + ", ".join(parts) +
+                " - spin self-contained pieces off with python3 "
+                "~/successbrian-os/tools/subagent_launch.py --task "
+                "'<piece>' [--tier penny|morpheus|sonic] [--size "
+                "small|medium|large]; collect with --result <job-id>. "
+                "Do not grind pieces in chat while a tier sits idle.")
+    lines.append("- " + section(subagents, conn))
+
     def capacity():
         # Brian 2026-10-29: need is judged on MEASURED production.
         # Demonstrated ceiling = busiest measured hour x 24.

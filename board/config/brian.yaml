@@ -6,7 +6,7 @@
 model:
   base_url: http://127.0.0.1:11437   # Morpheus on k11-alpha (llama-server, localhost-only there)
   name: morpheus
-  timeout_s: 180                     # measured ~75s/chief on the 780M iGPU, 2026-09-27
+  timeout_s: 600                     # was 180 in the 780M-iGPU era (~75s/chief, 2026-09-27); Morpheus is CPU-only now and healthy calls were being aborted at 180s (119 transport errors, board-20261101 run5). Recalibrated 2026-11-03 on Brian’s fix order.
   max_tokens: 400
   temperature: 0.7
   via: kssh                          # harness runs on the VM; reach k11 via ~/workspace/bin/kssh
@@ -28,13 +28,11 @@ agenda:
   # each seat picking 2-3 calls. Source: Atlas open gates + tasks.
   source: atlas                 # atlas (bent) | jsonl (generic, uses path below)
   via: kssh                     # DB lives on k11-alpha; harness reaches it via kssh
-  deadline_s: 7200              # TWO-HOUR CAP (Brian delegated the call, Muse set 2h,
-                                # 2026-10-21): 02:30 start Mon-Fri (rule 14 quiet window) ->
-                                # 04:30 cap, ahead of the 04:42 context-bundle
-                                # refresh. HARD END: the session wraps at the cap even if the
-                                # queue is unfinished - chipping at it morning by
-                                # morning is the design; unprocessed
-                                # items stay queued and lead the next session
+  deadline_s: 0                 # NO CAP (Brian 2026-10-31: "no 2 hour cap... just
+                                # let it run"). 0 = unlimited in the harness: the
+                                # session ends when the agenda queue empties,
+                                # however long that takes. Supersedes the 2026-10-21
+                                # two-hour cap Muse set when Brian delegated the call.
   fallback_seat: Chief Ecosystem Build Officer
   # ledger_path defaults to <minutes_dir>/board-agenda-ledger.jsonl —
   # an item leaves the queue only when the board has ruled on it.

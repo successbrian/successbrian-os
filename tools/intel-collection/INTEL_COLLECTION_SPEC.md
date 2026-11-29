@@ -29,3 +29,18 @@ Status: DESIGN IN PROGRESS with Brian, 2026-11-29. Requirements below are Brians
 - Absence raises questions, never answers (intent doctrine): a gap is filed as a question, not filled by inference.
 - The clerk keeps all judgment; the edge collects, holds, and mechanically cleans.
 - Collection targets are private machinery knowledge — this system never lives in the public face-layer business, and it is not part of RoadChat.
+
+## The needs door — other systems push research needs to Intel (Brian, 2026-11-29 17:13)
+
+Brian (2026-11-29 17:13 CST): "intel needs a function where other systems can push needs to it that it wants researched."
+
+The collection system is not only standing sweeps. Any system in the ecosystem can PUSH A NEED — a research request — and Intel works it. A capture pushes material IN; a need pulls research OUT. Both doors exist.
+
+A need carries: the requesting system, what it needs to know, what decision or work the answer feeds, and its priority. Lifecycle:
+
+1. RECEIVED — the need lands in the needs register (a queue with states, not a pile).
+2. INTERNAL CHECK FIRST — the internal-first pipeline applies per-need: the record is swept for an existing answer before anything looks outward. An answer the ecosystem already holds is delivered, not re-researched.
+3. COLLECTING — unanswered needs aim the collectors (a page watch, a search, a price check, a sweep) at the specific question.
+4. DELIVERED — the result returns to the requesting system AND is filed into the record, so the next internal sweep finds it: research once, reuse from then on.
+
+Priorities ride the existing bus discipline (the intake pipeline tier map); Brians open ranking question (money first / named goals first / most certain first — simple-questions list Q9) governs ties between systems needs until he rules it. The needs register is also where INTEL GAPS (catalog item 1) become actionable: a gap the system cannot fill internally is a need Intel files against itself.

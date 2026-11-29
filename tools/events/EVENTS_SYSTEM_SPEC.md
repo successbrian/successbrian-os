@@ -410,3 +410,7 @@ Brian (2026-11-29 16:52 CST), approving the webhook-receiver candidate and the r
 3. INTAKE FRONT HALVES — the capture widgets on Brians sites (opt-in forms, support intake, surveys) land at the edge, queue, and drain into the clerk on alpha. The door moves; classification and filing stay home.
 
 PROJECT HOSTING (different treatment, per the placement rule): DashNex is recorded as the CANDIDATE hosting home for small public web projects that currently have none (the launch laws hosting gate) — evaluated project by project at each projects own gate, never as a sweep. No specific project is placed by this addendum.
+
+## Addendum — 2026-11-29 (16:58): Oliabo events are part of the events system
+
+Brian (2026-11-29 16:58 CST), resolving discrepancy 1 of the alpha offload deep dig (~/workspace/builds/alpha-offload-deep-dig-2026-11-29.md on the Muse side): "Oliabo events would be part of the events system." Oliabo events carry program=Oliabo (people.companies) like any other program — no separate Oliabo event surface. Consequence for existing artifacts: the standalone event landing page currently served from alpha (Docker fresno-landing, public port 8081, "Dream Big Fresno - August 15, 2026 | Joe Morton COO") is EVENTS-SYSTEM CONTENT served early by hand; when the events system builds (s1/s2), that event is absorbed into the events registry and served by the events face — the standalone container is a pre-system artifact, not a parallel surface to maintain.

@@ -46,8 +46,17 @@ PATTERNS = [
     ("env fallback value",
      re.compile(r"os\.environ\.get\(\s*['\"][^'\"]+['\"]\s*,"
                 r"\s*['\"][^'\"]{8,}['\"]")),
+    # PGPASSWORD: shell-style assignment only, anchored to the line
+    # start (2026-11-30: the unanchored form flagged code that merely
+    # MENTIONS the name, e.g. ln.startswith("PGPASSWORD=") in
+    # file_m40_platform_intel.py — a string comparison, no value —
+    # and held the public push for days). The env-dict literal form
+    # stays covered by the next pattern.
     ("PGPASSWORD assignment",
-     re.compile(r"PGPASSWORD\s*=\s*\S+")),
+     re.compile(r"^\s*(export\s+)?PGPASSWORD\s*=\s*\S+")),
+    ("PGPASSWORD env assignment",
+     re.compile(r"os\.environ\[['\"]PGPASSWORD['\"]\]\s*=\s*"
+                r"['\"][^'\"]{8,}['\"]")),
     ("eBay PRD app id",
      re.compile(r"PRD-[A-Za-z0-9]{4,}-[A-Za-z0-9-]{6,}")),
     ("GitHub token",
@@ -203,6 +212,23 @@ def selftest():
     check("prose token ignored", "token assignment" in kinds, False)
     check("context line ignored", len(hits), 3)
     check("clean diff passes", scan_diff("+++ b/a.py\n+x = 1\n"), [])
+    # PGPASSWORD shapes (2026-11-30): shell and env-dict assignments
+    # are caught; code that merely mentions the name is not a hit.
+    pg_sample = "\n".join([
+        "+++ b/tools/y.py",
+        "+" + "export PGP" + "ASSWORD=hunter2hunter2",
+        "+" + "PG" + "PASSWORD = hunter2hunter2",
+        "+" + "os.environ[" + "\"PG" + "PASSWORD\"] = \"hunter2hunter2\"",
+        "+" + "if ln.startswith(" + "\"PG" + "PASSWORD=\"):",
+        "+" + "x = os.environ.get(" + "\"PG" + "PASSWORD\")",
+    ]) + "\n"
+    pg_hits = scan_diff(pg_sample)
+    pg_kinds = sorted(k for _, k in pg_hits)
+    check("pg shell assignment caught",
+          pg_kinds.count("PGPASSWORD assignment"), 2)
+    check("pg env assignment caught",
+          "PGPASSWORD env assignment" in pg_kinds, True)
+    check("pg mention ignored", len(pg_hits), 3)
     print("PUBLIC PUSH SELFTEST:", "OK" if not failures
           else f"FAILED: {failures}")
     return 0 if not failures else 1

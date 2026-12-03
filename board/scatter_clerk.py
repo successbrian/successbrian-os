@@ -2400,11 +2400,38 @@ def orphaned_kept_count():
     return len(fetch_orphaned_kept(limit=100000))
 
 
+def _orphan_route(cap):
+    """The orphan pass's sort. The clerk's own classify() governs
+    — with one exception, learned on the 2026-12-02 audit of the
+    175 healed captures: a substantial orphan (body at or above
+    SUBSTANCE_MIN_CHARS) was judged wf3-kept by the reap leg and
+    then re-judged into the board queue by the declaration gate
+    alone, because its producer never stamped a marker the gate
+    recognizes (TradesDesk intel, DealsDesk price watches,
+    REAP DEEP reports). For a substantial orphan the reap
+    verdict stands as its declaration: the clerk's job is to
+    HOME it, not to re-judge it. Short orphans — the feed
+    snippets — still take the clerk's sort exactly as the main
+    sweep would give it."""
+    route, reasons = classify(cap)
+    if route == "wf3":
+        return route, reasons
+    body = len((cap.get("raw") or "").strip())
+    if body >= SUBSTANCE_MIN_CHARS:
+        return "wf3", reasons + [
+            "orphan pass: the reap classify leg judged this "
+            "capture wf3-kept and its body is substantial "
+            f"({body} chars) — the verdict stands as its "
+            "declaration; the clerk homes it instead of "
+            "re-judging it into the board queue"]
+    return route, reasons
+
+
 def process_orphans(dry_run=False, limit=50):
     orphans = fetch_orphaned_kept(limit=limit)
     filed, packeted = [], []
     for cap in orphans:
-        cap["_sort"] = classify(cap)
+        cap["_sort"] = _orphan_route(cap)
         if cap["_sort"][0] == "wf3":
             res = file_wf3(cap, dry_run=dry_run,
                            sort_info=cap["_sort"])

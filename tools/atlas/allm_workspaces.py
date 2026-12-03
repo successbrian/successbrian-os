@@ -1391,7 +1391,7 @@ SEGMENTS = {
                      "stay in the business bodies.",
         "bodies": ["africa", "asia", "europe",
                    "north-america", "south-america",
-                   "oceania", "united-states",
+                   "oceania", "united-states", "us-politics",
                    "philippines", "nigeria"],
     },
     "companies": {
@@ -1616,6 +1616,16 @@ RELATIONSHIPS = [
      "Stance entry (R24): one of the people Brian likes."),
     ("north-america", "united-states", "contains",
      "Continent contains country (R26)."),
+    ("united-states", "us-politics", "contains",
+     "The country body contains its politics body: Congress, "
+     "federal legislation, elections (Brian's ruling "
+     "2026-12-02)."),
+    ("us-politics", "business-goals", "supports",
+     "Policy intel is kept for its bearing on Brian's goals: "
+     "energy and data-center policy moves fleet power costs, "
+     "blog topics and public writing (Brian, 2026-12-02: "
+     "integrate intel so the ecosystem can analyze our goals "
+     "and make us more money)."),
     ("asia", "philippines", "contains",
      "Continent contains country (R26)."),
     ("africa", "nigeria", "contains",
@@ -2110,6 +2120,22 @@ REGISTRY = [
      "Designated by Brian 2026-10-23: 'Dead MLMs "
      "(sipology is a dead mlm)'. Created in AnythingLLM "
      "2026-10-23 via the API."),
+    ("us-politics", "domain",
+     "US Congress \u2014 bills, votes, ballots, voter reaction, elections and federal "
+     "policy", None,
+     "US politics and federal policy: Congress, the Senate "
+     "and the House, legislation and bill votes, lame-duck "
+     "sessions, elections, energy and permitting policy, "
+     "data-center and grid policy \u2014 the policy weather that "
+     "bears on Brian's fleet power costs, his AI blogs, his "
+     "public writing and his goals.",
+     "US politics / Congress / legislation intel lands here "
+     "(Brian's ruling 2026-12-02: political intel does NOT go "
+     "in the donald-trump dossier).",
+     "live",
+     "Created 2026-12-02 via the API under Brian's order in "
+     "the clerk deep-dig session: the home for BAAJA-class "
+     "intel (captures #4166-#4168)."),
     ("donald-trump", "domain",
      "Tracked public figure — Donald Trump", None,
      "Dossier: Donald Trump (President of the United "

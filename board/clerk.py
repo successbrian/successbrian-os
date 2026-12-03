@@ -1628,7 +1628,10 @@ def job_serves(args=None):
         return
     cur.execute(
         "SELECT s.capture_id, f.workspace_slug, "
-        "left(cap.title, 90), s.created_at::date "
+        "left(cap.title, 90), s.created_at::date, "
+        "(SELECT max(p.valid_until)::date FROM "
+        "successbrian_os.price_intel p "
+        "WHERE p.capture_id = s.capture_id) "
         "FROM successbrian_os.wf3_serves s "
         "JOIN successbrian_os.wf3_filings f "
         "  ON f.capture_id = s.capture_id "
@@ -1640,8 +1643,20 @@ def job_serves(args=None):
     rows = cur.fetchall()
     print(f"{len(rows)} most recent filings serving "
           f"'{purpose}':")
-    for cid, slug, title, d in rows:
-        print(f"  #{cid} [{slug}] {d} — {title}")
+    from datetime import date as _date
+    for cid, slug, title, d, price_fresh_until in rows:
+        flag = ""
+        if purpose == "pricing":
+            # FIX #4a (2026-12-02 dig): a stale price is
+            # never served as fresh — the pull shows its age.
+            if price_fresh_until is None:
+                flag = " [no price rows]"
+            elif price_fresh_until < _date.today():
+                flag = (f" [STALE — freshest price died "
+                        f"{price_fresh_until}]")
+            else:
+                flag = f" [fresh until {price_fresh_until}]"
+        print(f"  #{cid} [{slug}] {d} — {title}{flag}")
     c.close()
 
 

@@ -1616,8 +1616,75 @@ def file_packet(members, dry_run=False):
          "--status", "queued", "--details", json.dumps(details)],
         capture_output=True, text=True)
     if r.returncode != 0:
-        raise RuntimeError(f"add-node failed: {r.stderr[:300]}")
+        # FIX #7 (2026-12-02 clerk dig): the kick-aside law —
+        # a failed packet filing never aborts the sweep and
+        # never loses the group. The CLI's usual failure
+        # ('no results to fetch', 48 historical occurrences)
+        # is a packet that already exists: then the filing
+        # already happened and the key is the answer. Failing
+        # that, insert the node directly. Failing even that,
+        # record the failure and return None — the captures
+        # stay raw-below-watermark, which clerk status counts
+        # as undispositioned: visible, never silently dropped.
+        if _packet_node_exists(key):
+            return key
+        if _insert_packet_node(key, title, details):
+            print(f"packet {key}: add-node CLI failed "
+                  f"({r.stderr[:120]!r}); filed by direct "
+                  f"insert fallback")
+            return key
+        try:
+            c = pm_core.conn()
+            cur = c.cursor()
+            pm_core.decide(
+                cur, "scatter-clerk",
+                f"Packet filing FAILED for {key} (captures "
+                f"{[m['id'] for m in members]}): add-node CLI "
+                f"error {r.stderr[:200]!r} and the direct "
+                f"insert fallback failed too. The captures "
+                f"remain undispositioned and visible in clerk "
+                f"status until a sweep files them.",
+                origin="system")
+            c.commit()
+            c.close()
+        except Exception:
+            pass
+        print(f"packet {key}: FILING FAILED — recorded; "
+              f"captures remain undispositioned")
+        return None
     return key
+
+
+def _packet_node_exists(key):
+    try:
+        c = pm_core.conn()
+        cur = c.cursor()
+        cur.execute("SELECT 1 FROM atlas.nodes WHERE "
+                    "node_key=%s", (key,))
+        ok = cur.fetchone() is not None
+        c.close()
+        return ok
+    except Exception:
+        return False
+
+
+def _insert_packet_node(key, title, details):
+    try:
+        c = pm_core.conn()
+        cur = c.cursor()
+        cur.execute("SELECT 1 FROM atlas.nodes WHERE "
+                    "node_key=%s", (key,))
+        if cur.fetchone() is None:
+            cur.execute(
+                "INSERT INTO atlas.nodes (node_key, node_type, "
+                "name, status, details) VALUES (%s, "
+                "'atlas_task', %s, 'queued', %s::jsonb)",
+                (key, title, json.dumps(details)))
+            c.commit()
+        c.close()
+        return True
+    except Exception:
+        return False
 
 
 def is_wf3(cap):

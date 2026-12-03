@@ -99,6 +99,16 @@ HELD_LIST = os.path.expanduser(
 # judgment is the safe default.
 INTEL_MARKER = "INTEL dump"
 
+# FIGURES DECLARATION (Brian, 2026-12-02): a producer filing
+# research intel stamps FIGURES-NOT-PRICES in the capture context
+# (bridge_dump --kind intel does this). It declares: the dollar
+# amounts in this filing are reported FIGURES (a bill's cost, a
+# company's sales), not price observations. A declared filing is
+# reference intel, full stop — the price scan never runs on it.
+# The one override is the producer's own positive declaration the
+# other way: a PRICE: title outranks the stamp.
+FIGURES_MARKER = "FIGURES-NOT-PRICES"
+
 # Shelf-life windows in days, by intel kind. The PRINCIPLE is
 # Brian's (assess only how long the info is valuable; prices get
 # rechecked). The NUMBERS are operating defaults, tunable in one
@@ -659,6 +669,58 @@ def _checked_on(cap):
 # the framing that makes the amount a price, and the hit text
 # travels into the clerk's stated basis so the sort stays
 # auditable. Words and reasons, no scores (Brian's clerk law).
+# FIGURE GUARD (2026-12-02): even undeclared, some dollar
+# amounts are figures, not prices, and must never mint price
+# intel. Two named signals, checked on the text right after an
+# amount: a SCALE word (B / bn / billion — no shelf item costs
+# billions; M stays a price suffix on purpose, capture #1834) and,
+# for titles, an AGGREGATE word within the next three words
+# (sales, revenue, a deal, a contract — the amount is the size
+# of a business event, not the price of a thing).
+_FIGURE_SCALE_AFTER = re.compile(r"(?i)^\s*(?:b|bn|billion)\b")
+_FIGURE_WORDS = {
+    "sales", "revenue", "earnings", "profit", "profits", "loss",
+    "losses", "deal", "contract", "funding", "valuation",
+    "budget", "damages", "settlement", "fine", "fines",
+}
+
+
+def _after_is_figure(after, aggregate=False):
+    if _FIGURE_SCALE_AFTER.match(after or ""):
+        return True
+    if aggregate:
+        words = re.findall(r"[a-z]+", (after or "").lower())[:3]
+        if any(w in _FIGURE_WORDS for w in words):
+            return True
+        if "market" in words and "cap" in words:
+            return True
+    return False
+
+
+def _title_has_price_amount(title):
+    """True when the title carries at least one dollar amount
+    that is not a figure (the title '$' price rule, guarded)."""
+    for m in re.finditer(
+            r"\$([\d,]+(?:\.\d{1,2})?)([kKmM])?", title or ""):
+        if not _after_is_figure(title[m.end():], aggregate=True):
+            return True
+    return False
+
+
+def _declared_reference(cap):
+    """The producer's FIGURES-NOT-PRICES declaration, read from
+    the capture context (the provenance line the filing tool
+    writes — never the body, so quoted text cannot spoof it).
+    A PRICE: title is the producer's stronger declaration the
+    other way and outranks the stamp."""
+    if FIGURES_MARKER not in (cap.get("context") or ""):
+        return False
+    t = (cap.get("title") or "").lstrip()
+    if re.match(r"(?i)^(INTEL\s*[—-]\s*)?PRICE\b", t):
+        return False
+    return True
+
+
 _BODY_PRICE_PATTERNS = [
     ("amount after a price verb",
      re.compile(r"(?i)\b(?:costs?|priced(?:\s+at)?|lists?\s+at|"
@@ -692,8 +754,9 @@ def _body_price_hit(cap):
     if "$" not in body:
         return None
     for name, rx in _BODY_PRICE_PATTERNS:
-        m = rx.search(body)
-        if m:
+        for m in rx.finditer(body):
+            if _FIGURE_SCALE_AFTER.match(body[m.end(1):]):
+                continue
             return name, " ".join(m.group(0).split())
     return None
 
@@ -1025,9 +1088,10 @@ def assess_shelf_life(cap):
     from the checked date when the filing states one, else from
     the filing date."""
     title = cap.get("title") or ""
-    if re.match(r"(?i)^(INTEL\s*[—-]\s*)?PRICE\b", title) \
+    if (re.match(r"(?i)^(INTEL\s*[—-]\s*)?PRICE\b", title) \
             or re.search(r"(?i)\bprice\b", title) \
-            or "$" in title:
+            or _title_has_price_amount(title)) \
+            and not _declared_reference(cap):
         kind = "price"
     elif re.match(r"(?i)^(INTEL\s*[—-]\s*)?VIDEO\b", title):
         kind = "video"
@@ -1043,7 +1107,8 @@ def assess_shelf_life(cap):
         # below names the pattern that hit. Producer-tagged
         # titles (price/video/page) never reach this branch —
         # their declared kind stands.
-        body_hit = _body_price_hit(cap)
+        body_hit = (None if _declared_reference(cap)
+                    else _body_price_hit(cap))
         if body_hit:
             kind = "price"
     days = SHELF_LIFE_DAYS[kind]
@@ -1053,6 +1118,12 @@ def assess_shelf_life(cap):
         basis += (f"; price found in the capture body, not "
                   f"the title — {body_hit[0]}: "
                   f"'{body_hit[1]}'")
+    if _declared_reference(cap) and kind == "reference":
+        basis = ("producer-declared reference intel "
+                 "(FIGURES-NOT-PRICES): dollar amounts are "
+                 "reported figures, not price observations "
+                 "— the price scan does not run on a "
+                 "declared filing; " + basis)
     return kind, days, basis
 
 EASY_QUESTIONS = [
@@ -1690,23 +1761,33 @@ def _price_points(cap):
     """Headline price points from the capture's title:
     '$999.59 at Walmart' pairs first; bare $ amounts otherwise.
     A pairing is only recorded when the title states it — the
-    clerk never invents which price belongs to which source."""
+    clerk never invents which price belongs to which source.
+    Figure amounts (the figure guard: scale words, aggregate
+    words) are skipped — '$800M chip sales' is a business
+    figure, not a price point."""
     title = cap.get("title") or ""
     points = []
-    for amt, suffix, label in re.findall(
+    for m in re.finditer(
             r"\$([\d,]+(?:\.\d{1,2})?)([kKmM])?\s*"
             r"(?:at|from)\s*([^,;·—–(-]+)",
             title):
+        if _after_is_figure(title[m.end(1):], aggregate=True):
+            continue
         try:
-            points.append((_price_amount(amt, suffix),
-                           label.strip() or None))
+            points.append((_price_amount(m.group(1),
+                                         m.group(2)),
+                           m.group(3).strip() or None))
         except ValueError:
             pass
     if not points:
-        for amt, suffix in re.findall(
+        for m in re.finditer(
                 r"\$([\d,]+(?:\.\d{1,2})?)([kKmM])?", title):
+            if _after_is_figure(title[m.end(1):],
+                                aggregate=True):
+                continue
             try:
-                points.append((_price_amount(amt, suffix), None))
+                points.append((_price_amount(m.group(1),
+                                             m.group(2)), None))
             except ValueError:
                 pass
     return points
@@ -2565,6 +2646,37 @@ def price_body_selftest():
                     "costs $2,700 to build, one line in an "
                     "hour of talk about local models."),
         }, "video", None),
+        ("declared-figures-not-prices", {
+            "id": None,
+            "title": "BAAJA costs tally — $35B in grid figures",
+            "context": ("Filed by Muse (chat INTEL dump). "
+                        "FIGURES-NOT-PRICES: producer-declared "
+                        "reference intel."),
+            "raw": ("The bill's costs; one provision cited as "
+                    "~$35B over ten years, and the debate "
+                    "around it ran for weeks in Washington."),
+        }, "reference", "producer-declared"),
+        ("scale-guard-body", {
+            "id": None,
+            "title": "Settlement coverage, evening check",
+            "context": "",
+            "raw": ("The settlement closed at $2.5B after the "
+                    "hearing, and the coverage moved on to "
+                    "other news of the day in Washington and "
+                    "beyond the beltway press pool."),
+        }, "reference", None),
+        ("title-figure-guard", {
+            "id": None,
+            "title": "Megaspeed's $800M chip sales to Nvidia",
+            "context": "",
+            "raw": "Short filed note on the reporting.",
+        }, "reference", None),
+        ("title-price-1834-control", {
+            "id": None,
+            "title": "Rack server quoted at $1.4M for the build",
+            "context": "",
+            "raw": "Short filed note.",
+        }, "price", None),
     ]
     failures = 0
     for label, cap, expected_kind, expected_pattern in samples:

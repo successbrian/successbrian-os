@@ -603,6 +603,8 @@ def job_file(args=None):
 def job_status(_args=None):
     """Watermark, packets filed today, board queue depth. Read-only."""
     wm = scatter_clerk.load_state().get("last_capture_id", 0)
+    print(f"orphaned wf3-kept captures (reap-verdict seam, "
+          f"2026-12-02): {scatter_clerk.orphaned_kept_count()}")
     con = scatter_clerk.pm_core.conn()
     cur = con.cursor()
     cur.execute(

@@ -2263,8 +2263,99 @@ def send_due_rechecks(dry_run=False):
     return keys
 
 
+# ------------------------------------------------------------------
+# ORPHANED KEPT INTEL (found 2026-12-02, capture #4165): the gamma
+# reap_infer classify leg can stamp a capture wf3-kept (status
+# triaged) without the Workflow #3 filing ever happening \u2014 no
+# document, no workspace, no filing row. The sweep's fetch_new
+# reads only status='raw', so such a capture is invisible to the
+# clerk forever: 175 captures were stranded this way, #1246
+# through #4165. This pass is the self-healing counterpart: any
+# wf3-kept capture with no filing row and no board packet is
+# picked up here and given the disposition it was promised \u2014
+# filed as intel when the clerk's own sort agrees, packeted for
+# the board when it does not.
+# ------------------------------------------------------------------
+
+def _packeted_capture_ids():
+    """Capture ids already holding a board packet (packet node
+    keys embed their member ids, singles and groups alike)."""
+    ids = set()
+    c = pm_core.conn()
+    try:
+        cur = c.cursor()
+        cur.execute(
+            "SELECT node_key FROM atlas.nodes "
+            "WHERE node_key LIKE 'task:ssb-packet-%'")
+        for (k,) in cur.fetchall():
+            for n in re.findall(r"\d+", k):
+                ids.add(int(n))
+    finally:
+        c.close()
+    return ids
+
+
+def fetch_orphaned_kept(limit=50):
+    c = pm_core.conn()
+    cur = c.cursor()
+    cur.execute(
+        "SELECT sc.id FROM atlas.scattered_captures sc "
+        "WHERE sc.recommendation = 'wf3-kept' "
+        "AND sc.workspace_slug IS NULL "
+        "AND NOT EXISTS (SELECT 1 FROM "
+        "successbrian_os.wf3_filings f "
+        "WHERE f.capture_id = sc.id) ORDER BY sc.id")
+    ids = [r[0] for r in cur.fetchall()]
+    c.close()
+    packeted = _packeted_capture_ids()
+    ids = [i for i in ids if i not in packeted]
+    return [fetch_capture(i) for i in ids[:limit]]
+
+
+def orphaned_kept_count():
+    """The standing seam count: wf3-kept verdicts with no filing
+    and no packet. Zero is healthy; anything else is the leak
+    regrowing."""
+    return len(fetch_orphaned_kept(limit=100000))
+
+
+def process_orphans(dry_run=False, limit=50):
+    orphans = fetch_orphaned_kept(limit=limit)
+    filed, packeted = [], []
+    for cap in orphans:
+        cap["_sort"] = classify(cap)
+        if cap["_sort"][0] == "wf3":
+            res = file_wf3(cap, dry_run=dry_run,
+                           sort_info=cap["_sort"])
+            filed.append(res)
+            print(f"orphan wf3 {res['outcome']} capture "
+                  f"#{res['id']} -> {res['workspace'] or 'wf2'} "
+                  f"({res['detail']})")
+        else:
+            key = file_packet([cap], dry_run=dry_run)
+            packeted.append(key)
+            print(f"orphan packet for capture #{cap['id']} "
+                  f"-> {key}")
+    print(f"orphan pass: {len(orphans)} found, "
+          f"{len(filed)} filed, {len(packeted)} packeted")
+    if orphans and not dry_run:
+        c = pm_core.conn()
+        cur = c.cursor()
+        pm_core.decide(
+            cur, "scatter-clerk",
+            f"Orphan pass healed {len(orphans)} capture(s) the "
+            f"reap classify leg had marked wf3-kept without a "
+            f"filing: {len(filed)} filed to their knowledge "
+            f"homes, {len(packeted)} packeted for the board.",
+            origin="system")
+        c.commit()
+        c.close()
+    return filed, packeted
+
+
 def run(dry_run=False):
     rechecks = send_due_rechecks(dry_run=dry_run)
+    process_orphans(dry_run=dry_run)
     state = load_state()
     caps = fetch_new(state["last_capture_id"])
     if not caps:

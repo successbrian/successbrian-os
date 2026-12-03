@@ -2818,6 +2818,207 @@ def price_body_selftest():
     print("PRICE_BODY_SELFTEST_" + ("FAILED" if failures else "OK"))
     return 1 if failures else 0
 
+# LOOSE-ENDS LAW (Brian, 2026-12-02: build the system that
+# makes sure unfinished ends don't get created): an end doesn't
+# get created unless its ending is created with it. Every open
+# loop in the clerk's world registers here with an OWNER (who
+# finishes it), a DONE-DEFINITION (what finished looks like),
+# and an AGE BUDGET (how long an item may sit before the loop
+# is flagged). The auditor (run_loop_audit, surfaced as
+# `clerk.py loose-ends` and a line in `clerk.py status`) counts
+# every registered loop, ages its oldest item, and flags
+# over-budget loops — so a stack announces itself the week it
+# starts instead of surfacing in a dig months later. The
+# auditor also detects UNREGISTERED verdicts: any
+# recommendation value present in the capture stream with no
+# registry row is reported as a loose end by definition —
+# a verdict with no named executor.
+LOOP_REGISTRY_DDL = """
+CREATE TABLE IF NOT EXISTS successbrian_os.loop_registry (
+    loop_key text PRIMARY KEY,
+    title text NOT NULL,
+    owner text NOT NULL,
+    done_definition text NOT NULL,
+    age_budget_days integer NOT NULL,
+    count_sql text NOT NULL,
+    oldest_sql text NOT NULL,
+    enabled boolean NOT NULL DEFAULT true,
+    created_at timestamptz NOT NULL DEFAULT now()
+)"""
+LOOP_AUDIT_DDL = """
+CREATE TABLE IF NOT EXISTS successbrian_os.loop_audit_runs (
+    id bigserial PRIMARY KEY,
+    run_at timestamptz NOT NULL DEFAULT now(),
+    loop_key text NOT NULL,
+    open_count integer NOT NULL,
+    oldest_age_days numeric,
+    over_budget boolean NOT NULL
+)"""
+
+_V = ("FROM atlas.scattered_captures WHERE status='triaged' "
+      "AND recommendation=")
+LOOPS = [
+    ("board-packets-queued", "Board packets awaiting judgment",
+     "board stage2 + decider loop",
+     "packet status leaves 'queued'", 14,
+     "SELECT count(*) FROM atlas.nodes WHERE node_key LIKE "
+     "'task:ssb-packet-%' AND status='queued'",
+     "SELECT min(created_at) FROM atlas.nodes WHERE node_key "
+     "LIKE 'task:ssb-packet-%' AND status='queued'"),
+    ("decider-packages-open", "Decider packages undecided",
+     "decider loop (Altair/Meghan)",
+     "package status = 'decided'", 7,
+     "SELECT count(*) FROM successbrian_os.decider_packages "
+     "WHERE status <> 'decided'",
+     "SELECT min(created_at) FROM "
+     "successbrian_os.decider_packages WHERE status <> 'decided'"),
+    ("decider-escalated", "Decider packages escalated, no landing",
+     "Brian residue (grouped, via Spencer)",
+     "escalation surfaced to Brian and ruled", 7,
+     "SELECT count(*) FROM successbrian_os.decider_packages "
+     "WHERE status = 'escalated'",
+     "SELECT min(created_at) FROM "
+     "successbrian_os.decider_packages WHERE status = 'escalated'"),
+    ("verdict-discard-candidate", "Discard verdicts unexecuted",
+     "verdict healing pass",
+     "capture ruled: discarded or kept on purpose", 30,
+     "SELECT count(*) " + _V + "'discard-candidate'",
+     "SELECT min(triaged_at) " + _V + "'discard-candidate'"),
+    ("verdict-promote-candidate", "Promote verdicts unexecuted",
+     "passup lane + verdict healing pass",
+     "capture promoted to a planning body or ruled", 30,
+     "SELECT count(*) " + _V + "'promote-candidate'",
+     "SELECT min(triaged_at) " + _V + "'promote-candidate'"),
+    ("verdict-refine", "Refine verdicts unexecuted",
+     "passup lane + verdict healing pass",
+     "capture refined into a decider package or ruled", 30,
+     "SELECT count(*) " + _V + "'refine'",
+     "SELECT min(triaged_at) " + _V + "'refine'"),
+    ("verdict-park", "Park verdicts not booked as parked",
+     "clerk bookkeeping",
+     "capture status set to 'parked' with a reason", 30,
+     "SELECT count(*) " + _V + "'park'",
+     "SELECT min(triaged_at) " + _V + "'park'"),
+    ("verdict-wf3-kept-orphans", "WF3-kept verdicts unfiled",
+     "clerk sweep orphan pass",
+     "capture filed (WF3) or packeted", 1,
+     "python:orphaned_kept_count",
+     "SELECT min(triaged_at) " + _V + "'wf3-kept'"),
+    ("unsorted-filings", "Filings sitting in the unsorted tray",
+     "tray loop (Monday resort)",
+     "filing homed to a determined workspace or ruled", 30,
+     "SELECT count(*) FROM successbrian_os.wf3_filings WHERE "
+     "workspace_slug='unsorted' AND superseded_by IS NULL AND "
+     "archived_at IS NULL",
+     "SELECT min(filed_at) FROM successbrian_os.wf3_filings "
+     "WHERE workspace_slug='unsorted' AND superseded_by IS NULL "
+     "AND archived_at IS NULL"),
+    ("price-rows-expired", "Price rows past their shelf life",
+     "recheck lane",
+     "price re-checked (fresh row) or retired", 7,
+     "SELECT count(*) FROM successbrian_os.price_intel WHERE "
+     "valid_until < now()",
+     "SELECT min(valid_until) FROM successbrian_os.price_intel "
+     "WHERE valid_until < now()"),
+    ("filings-expired-unrechecked",
+     "Expired filings with no recheck requested",
+     "clerk sweep recheck pass",
+     "recheck requested (resurfaces to Altair)", 1,
+     "SELECT count(*) FROM successbrian_os.wf3_filings WHERE "
+     "valid_until < now() AND recheck_requested_at IS NULL AND "
+     "superseded_by IS NULL AND archived_at IS NULL",
+     "SELECT min(valid_until) FROM successbrian_os.wf3_filings "
+     "WHERE valid_until < now() AND recheck_requested_at IS "
+     "NULL AND superseded_by IS NULL AND archived_at IS NULL"),
+]
+
+
+def seed_loop_registry(cur):
+    cur.execute(LOOP_REGISTRY_DDL)
+    cur.execute(LOOP_AUDIT_DDL)
+    for row in LOOPS:
+        cur.execute(
+            "INSERT INTO successbrian_os.loop_registry "
+            "(loop_key, title, owner, done_definition, "
+            "age_budget_days, count_sql, oldest_sql) VALUES "
+            "(%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (loop_key) "
+            "DO NOTHING", row)
+
+
+def run_loop_audit(record=True):
+    """Count every registered loop, age its oldest item, flag
+    the over-budget ones, and detect unregistered verdicts.
+    Returns (lines, results) and prints the lines."""
+    from datetime import datetime as _dt, timezone as _tz
+    c = pm_core.conn()
+    cur = c.cursor()
+    seed_loop_registry(cur)
+    c.commit()
+    cur.execute(
+        "SELECT loop_key, title, owner, age_budget_days, "
+        "count_sql, oldest_sql FROM successbrian_os.loop_registry "
+        "WHERE enabled ORDER BY loop_key")
+    loops = cur.fetchall()
+    now = _dt.now(_tz.utc)
+    lines, results = [], []
+    for key, title, owner, budget, count_sql, oldest_sql in loops:
+        if count_sql.startswith("python:"):
+            n = orphaned_kept_count()
+        else:
+            cur.execute(count_sql)
+            n = cur.fetchone()[0]
+        age = None
+        if n:
+            cur.execute(oldest_sql)
+            row = cur.fetchone()
+            if row and row[0] is not None:
+                age = round((now - row[0]).total_seconds()
+                            / 86400.0, 1)
+        over = bool(n) and (age is not None and age > budget)
+        results.append({"loop": key, "open": n, "age_days": age,
+                        "budget": budget, "over": over})
+        lines.append(
+            f"{key}: open={n} oldest={age}d "
+            f"budget={budget}d {'OVER' if over else 'ok'} "
+            f"(owner: {owner})")
+        if record:
+            cur.execute(
+                "INSERT INTO successbrian_os.loop_audit_runs "
+                "(loop_key, open_count, oldest_age_days, "
+                "over_budget) VALUES (%s,%s,%s,%s)",
+                (key, n, age, over))
+    cur.execute(
+        "SELECT DISTINCT recommendation FROM "
+        "atlas.scattered_captures WHERE recommendation IS NOT "
+        "NULL AND recommendation <> ''")
+    seen = {r[0] for r in cur.fetchall()}
+    registered = {"discard-candidate", "promote-candidate",
+                  "refine", "park", "wf3-kept"}
+    for rec in sorted(seen - registered):
+        cur.execute(
+            "SELECT count(*) FROM atlas.scattered_captures "
+            "WHERE recommendation=%s AND status='triaged'",
+            (rec,))
+        n = cur.fetchone()[0]
+        results.append({"loop": f"UNREGISTERED:{rec}", "open": n,
+                        "age_days": None, "budget": 0, "over": True})
+        lines.append(
+            f"UNREGISTERED verdict '{rec}': open={n} — a "
+            f"verdict with no registered executor (owner: NONE)")
+        if record:
+            cur.execute(
+                "INSERT INTO successbrian_os.loop_audit_runs "
+                "(loop_key, open_count, oldest_age_days, "
+                "over_budget) VALUES (%s,%s,%s,%s)",
+                (f"UNREGISTERED:{rec}", n, None, True))
+    if record:
+        c.commit()
+    c.close()
+    for line in lines:
+        print(line)
+    return lines, results
+
+
 def main(argv=None):
     argv = argv or sys.argv
     if "--blog-selftest" in argv:

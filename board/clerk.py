@@ -653,6 +653,16 @@ def job_status(_args=None):
           f"raw below watermark (packeted, awaiting daily triage): {raw_below}; "
           f"raw below watermark with NO disposition: {raw_undispositioned}; "
           f"packets filed today: {packets_today}; packets queued for the board: {packets_queued}")
+    try:
+        _l, _res = scatter_clerk.run_loop_audit(record=False)
+        _over = [r for r in _res if r["over"]]
+        print(f"loose ends: {len(_res)} loops watched, "
+              f"{len(_over)} over budget"
+              + (": " + ", ".join(
+                  f"{r['loop']} (open {r['open']})"
+                  for r in _over) if _over else ""))
+    except Exception as e:
+        print(f"loose ends: audit failed ({e})")
 
 
 # ---------------------------------------------------------------------
@@ -1635,6 +1645,15 @@ def job_serves(args=None):
     c.close()
 
 
+def job_loose_ends(_args=None):
+    """Loose-ends audit (Brian's law, 2026-12-02: an end
+    doesn't get created unless its ending is created with
+    it). Every registered open loop, counted and aged against
+    its budget; unregistered verdicts flagged. Read-only
+    except the audit-history rows it records."""
+    scatter_clerk.run_loop_audit(record=True)
+
+
 JOBS = {
     "sweep": job_sweep,
     "file": job_file,
@@ -1656,6 +1675,7 @@ JOBS = {
     "next": job_next,
     "passup": job_passup,
     "serves": job_serves,
+    "loose-ends": job_loose_ends,
 }
 
 

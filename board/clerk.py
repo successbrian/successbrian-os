@@ -1598,6 +1598,43 @@ def job_next(args=None):
 
 
 
+def job_serves(args=None):
+    """Desk pull for the serves links (Brian, 2026-12-02:
+    intel is stored once and serves many purposes). With no
+    argument: the count per purpose. With a purpose: the most
+    recent filings serving it, newest first."""
+    import pm_core
+    purpose = args[0] if args else None
+    c = pm_core.conn()
+    cur = c.cursor()
+    if not purpose:
+        cur.execute(
+            "SELECT purpose, count(*) FROM "
+            "successbrian_os.wf3_serves GROUP BY purpose "
+            "ORDER BY count(*) DESC")
+        for p, n in cur.fetchall():
+            print(f"serves {p}: {n}")
+        c.close()
+        return
+    cur.execute(
+        "SELECT s.capture_id, f.workspace_slug, "
+        "left(cap.title, 90), s.created_at::date "
+        "FROM successbrian_os.wf3_serves s "
+        "JOIN successbrian_os.wf3_filings f "
+        "  ON f.capture_id = s.capture_id "
+        "JOIN atlas.scattered_captures cap "
+        "  ON cap.id = s.capture_id "
+        "WHERE s.purpose = %s "
+        "ORDER BY s.created_at DESC LIMIT 15",
+        (purpose,))
+    rows = cur.fetchall()
+    print(f"{len(rows)} most recent filings serving "
+          f"'{purpose}':")
+    for cid, slug, title, d in rows:
+        print(f"  #{cid} [{slug}] {d} — {title}")
+    c.close()
+
+
 JOBS = {
     "sweep": job_sweep,
     "file": job_file,
@@ -1618,6 +1655,7 @@ JOBS = {
     "prio": job_prio,
     "next": job_next,
     "passup": job_passup,
+    "serves": job_serves,
 }
 
 

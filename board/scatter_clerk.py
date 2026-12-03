@@ -1997,6 +1997,90 @@ def _kindex_register(cap, kind, slug=None, filename=None, doc_text=None):
         return None
 
 
+# SERVES LINKS (Brian, 2026-12-02: "I don't want restrictive
+# storing of the data — any piece of intel can serve multiple
+# pieces: content ideas, pricing ideas, trade ideas, all in a
+# single piece of intel"). A filing is STORED ONCE, in its one
+# canonical home — and at filing time the clerk records every
+# purpose it serves in successbrian_os.wf3_serves, each with
+# the signal that earned it, so any desk can pull everything
+# that serves it. Signals are the clerk's usual kind: named,
+# deterministic, and stated in the basis — the home itself, the
+# filing's branches, the graph's own supports edges, and title
+# words. A serves failure never fails a filing.
+SERVES_DDL = """
+CREATE TABLE IF NOT EXISTS successbrian_os.wf3_serves (
+    capture_id integer NOT NULL,
+    purpose text NOT NULL,
+    basis text,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (capture_id, purpose)
+)"""
+
+_CONTENT_TITLE = re.compile(
+    r"(?i)\b(blog|video|episode|article|podcast|newsletter|reel)\b")
+
+
+def serves_for(cap, slug, kind):
+    """The purposes one filing serves, as (purpose, basis)."""
+    out = []
+    title = cap.get("title") or ""
+    hay = (title + " " + (cap.get("context") or "")).lower()
+    if slug and slug != "db:price_intel":
+        out.append(("reference",
+                    f"filed document in {slug}"))
+    if kind == "price" or _price_points(cap):
+        out.append(("pricing",
+                    "price branch: price points on the shelf"
+                    if kind == "price" else
+                    "title carries price points"))
+    if (slug and "blog" in slug) or _CONTENT_TITLE.search(title):
+        out.append(("content",
+                    "content home or content signal in the "
+                    "title (blog/video/episode/article/podcast/"
+                    "newsletter/reel)"))
+    if slug == "tradesdesk" or "tradesdesk" in hay:
+        out.append(("trades",
+                    "TradesDesk home or named in the filing"))
+    goals_hit = slug == "business-goals"
+    if slug and not goals_hit:
+        try:
+            c = pm_core.conn()
+            cur = c.cursor()
+            cur.execute(
+                "SELECT 1 FROM atlas.edges WHERE "
+                "from_node=%s AND to_node=%s AND "
+                "edge_type='supports'",
+                (f"allm:{slug}", "allm:business-goals"))
+            goals_hit = cur.fetchone() is not None
+            c.close()
+        except Exception:
+            goals_hit = False
+    if goals_hit:
+        out.append(("goals",
+                    "the filing's home supports goal analysis "
+                    "in the graph"))
+    return out
+
+
+def _record_serves(cap, slug, kind):
+    try:
+        c = pm_core.conn()
+        cur = c.cursor()
+        cur.execute(SERVES_DDL)
+        for purpose, basis in serves_for(cap, slug, kind):
+            cur.execute(
+                "INSERT INTO successbrian_os.wf3_serves "
+                "(capture_id, purpose, basis) VALUES (%s,%s,%s) "
+                "ON CONFLICT DO NOTHING",
+                (cap["id"], purpose, basis))
+        c.commit()
+        c.close()
+    except Exception as e:
+        print(f"serves recording failed for capture "
+              f"#{cap.get('id')} (filing stands): {e}")
+
+
 def file_price_intel(cap, kind, checked, valid_until,
                      dry_run=False):
     """The price branch of Workflow #3: facts to the database,
@@ -2016,6 +2100,7 @@ def file_price_intel(cap, kind, checked, valid_until,
     _wf3_mark(cap["id"], "wf3-kept", slug="db:price_intel")
     _record_filing(cap["id"], "db:price_intel", "price_intel",
                    kind, checked, valid_until)
+    _record_serves(cap, "db:price_intel", kind)
     return {"id": cap["id"], "outcome": "kept",
             "workspace": "db:price_intel",
             "detail": f"{n} price row(s) in "
@@ -2268,6 +2353,7 @@ def file_wf3(cap, dry_run=False, sort_info=None):
     _wf3_mark(cap["id"], "wf3-kept", slug=slug)
     _record_filing(cap["id"], slug, filename, kind, checked,
                    valid_until)
+    _record_serves(cap, slug, kind)
     return {"id": cap["id"], "outcome": "kept",
             "workspace": slug, "detail": loc,
             "kind": kind,

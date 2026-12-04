@@ -1037,6 +1037,78 @@ if __name__ == "__main__":
     print(__doc__)
 
 
+# ------------------------------------------------- gamma channels
+# Built 2026-12-03 on Brian's direction ("we need more channels
+# that alpha and you can communicate into gamma"). Two lanes:
+# (1) a MESSAGE lane on the bus - plain messages, not work
+# orders, with a reply convention; (2) a named INBOX in the
+# shared record, so an ask to a gamma agent lands in one place
+# their sweeps can poll instead of the general stream.
+# Protocol: docs/gamma-channels-2026-12-03.md
+
+def bus_message(to_agent, subject, body, target="gamma"):
+    """Send a plain message to a gamma agent over the bus.
+    Returns the bus event id. The reply convention is an outbox
+    row, message_type 'agent_message_reply', body JSON carrying
+    {"in_reply_to": <event id>, "from": <agent>, "body": ...}."""
+    return pg_one(
+        "INSERT INTO bus.events (event_type, source, target, "
+        "payload, priority, status) VALUES ('agent_message', "
+        "'spencer', %s, %s, 4, 'pending') RETURNING id",
+        (target, json.dumps({
+            "to": to_agent, "subject": subject, "body": body,
+            "reply_via": "outbox:agent_message_reply"})))
+
+
+def gamma_messages_pending():
+    """Unanswered outbound bus messages (oldest first)."""
+    return pg_rows(
+        "SELECT id, payload, created_at FROM bus.events WHERE "
+        "event_type = 'agent_message' AND status = 'pending' "
+        "ORDER BY created_at")
+
+
+def file_for_gamma(agent, title, body, kind="discovery"):
+    """File a capture into a named gamma agent's inbox and
+    return (capture_id, created). The inbox marker rides the
+    capture's context line ('INBOX: <agent>; ...'), which the
+    agent's sweeps poll. The fingerprint door applies, exactly
+    as at the shared capture() door."""
+    conn = connect()
+    try:
+        hit = fp_find_existing(conn, body)
+        if hit is not None:
+            return (hit[0], False)
+        import re as _re
+        cluster = _re.sub(r"[^a-z0-9]+", "-",
+                          title.lower()).strip("-")[:80]
+        with conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO atlas.scattered_captures "
+                "(title, raw_text, context, cluster_key) "
+                "VALUES (%s, %s, %s, %s) RETURNING id",
+                (title, body,
+                 f"INBOX: {agent}; filed by Spencer via the "
+                 f"gamma inbox channel, 2026-12-03.",
+                 cluster))
+            cid = cur.fetchone()[0]
+        fp_store(conn, cid, body)
+        conn.commit()
+        return (cid, True)
+    finally:
+        conn.close()
+
+
+def gamma_inbox_pending(agent):
+    """Open filings addressed to a gamma agent's inbox."""
+    return pg_rows(
+        "SELECT id, title, created_at FROM "
+        "atlas.scattered_captures WHERE context LIKE %s AND "
+        "status <> 'discarded' "
+        "ORDER BY created_at",
+        (f"INBOX: {agent};%",))
+
+
 # ------------------------------------------------------- morpheus queue
 # ONE common Morpheus work queue (Brian, 2026-11-08: "everything
 # in the ecosystem that is making all these 'morpheus' jobs...

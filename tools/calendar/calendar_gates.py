@@ -677,14 +677,32 @@ TZ = ZoneInfo("America/Chicago")
 SLEEP_ANCHORS = [(4, "16:00", "19:00"), (6, "02:30", "06:30")]  # weekday Mon=0
 
 
-def _sleep_spans(day0, days):
-    """Concrete (start, end) sleep-anchor spans across the window."""
+def _sleep_spans(day0, days, shifts=()):
+    """Concrete (start, end) sleep-anchor spans across the window.
+
+    The anchors hang off the SHIFTS they serve, not the weekday alone
+    (Brian, 2026-12-04: days off and holidays shift sleep and work times
+    around). Friday's block applies only when the Friday-evening shift is
+    actually on the calendar; Sunday's only when an overnight shift
+    actually ends early Sunday. No shift -> no anchor -> the time is his.
+    """
     out = []
     d0 = day0.astimezone(TZ).date()
+    local_shifts = [(a.astimezone(TZ), b.astimezone(TZ)) for a, b in shifts]
     for i in range(days + 1):
         d = d0 + dt.timedelta(days=i)
         for wd, t0, t1 in SLEEP_ANCHORS:
             if d.weekday() != wd:
+                continue
+            if wd == 4:  # Friday block serves the Friday-evening shift
+                served = any(a.date() == d and 17 <= a.hour <= 21
+                             for a, b in local_shifts)
+            elif wd == 6:  # Sunday block serves the overnight shift's end
+                served = any(b.date() == d and b.hour <= 5
+                             for a, b in local_shifts)
+            else:
+                served = True
+            if not served:
                 continue
             h0, m0 = (int(x) for x in t0.split(":"))
             h1, m1 = (int(x) for x in t1.split(":"))
@@ -711,7 +729,7 @@ def run_gaps(conn, days=14):
         busy.append((s, e))
         if etype == "shift":
             shifts.append((s, e))
-    busy.extend(_sleep_spans(start, days))
+    busy.extend(_sleep_spans(start, days, shifts))
     for s, e, note in usable_gaps(busy, shifts, start, end):
         hrs = (e - s).total_seconds() / 3600
         print("%s %s → %s  %.1fh  %s"

@@ -2671,8 +2671,120 @@ def _earlier_identical(cap, batch_keys):
         (cap["id"], key), fetch=True)
 
 
-def front_gate(cap, batch_keys):
-    """-> (kind, detail) or None. kind in duplicate/settled/stream."""
+# Near-copy stage (Brian approved 2026-12-03 21:10, after the
+# external look: exact hashing alone catches ~0% of edited
+# copies; the industry pattern is fingerprint -> shortlist ->
+# verify). MinHash over word 5-shingles, 64 permutations,
+# deterministic seed; candidates at estimated overlap >= 0.65
+# are verified with the true shingle overlap; >= 0.80 verified
+# is a duplicate. Thresholds calibrated on this system's real
+# pairs 2026-12-03: true copies 0.89-1.00, everything else 0.0.
+import random as _random
+
+_MH_P = (1 << 61) - 1
+_MH_RNG = _random.Random(20261203)
+_MH_A = [_MH_RNG.randrange(1, _MH_P) for _ in range(64)]
+_MH_B = [_MH_RNG.randrange(0, _MH_P) for _ in range(64)]
+FUZZY_MIN_SHINGLES = 8
+FUZZY_EST = 0.65
+FUZZY_VERIFY = 0.80
+
+
+def _shingles(text, k=5):
+    words = _body_key(text).split()
+    if not words:
+        return set()
+    if len(words) < k:
+        return {" ".join(words)}
+    return {" ".join(words[i:i + k])
+            for i in range(len(words) - k + 1)}
+
+
+def _shingle_hash(shingle):
+    import hashlib
+    return int.from_bytes(
+        hashlib.md5(shingle.encode()).digest()[:8], "little")
+
+
+def _minhash(text):
+    sh = _shingles(text)
+    if len(sh) < FUZZY_MIN_SHINGLES:
+        return None, len(sh)
+    hs = [_shingle_hash(x) for x in sh]
+    sig = [min((_MH_A[i] * h + _MH_B[i]) % _MH_P for h in hs)
+           for i in range(64)]
+    return sig, len(sh)
+
+
+def _sig_est(a, b):
+    if not a or not b:
+        return 0.0
+    return sum(1 for x, y in zip(a, b) if x == y) / 64.0
+
+
+def _true_jaccard(text_a, text_b):
+    A, B = _shingles(text_a), _shingles(text_b)
+    if not A or not B:
+        return 0.0
+    return len(A & B) / len(A | B)
+
+
+def load_sig_index(before_id=None):
+    sql = ("SELECT capture_id, sig FROM "
+           "successbrian_os.capture_fingerprints")
+    params = ()
+    if before_id:
+        sql += " WHERE capture_id < %s"
+        params = (before_id,)
+    c = pm_core.conn()
+    cur = c.cursor()
+    cur.execute(sql, params)
+    rows = [(r[0], list(r[1])) for r in cur.fetchall()]
+    c.close()
+    return rows
+
+
+def store_signature(capture_id, sig, n_shingles):
+    if sig is None or not capture_id:
+        return
+    _gate_pg(
+        "INSERT INTO successbrian_os.capture_fingerprints "
+        "(capture_id, sig, n_shingles) VALUES (%s,%s,%s) "
+        "ON CONFLICT (capture_id) DO NOTHING",
+        (capture_id, sig, n_shingles))
+
+
+def _fuzzy_duplicate(cap, sig_index):
+    """(earlier_id, verified_score) or None."""
+    body = cap.get("raw_text") or cap.get("raw") or ""
+    sig, _n = _minhash(body)
+    if sig is None:
+        return None
+    best = None
+    for cid, osig in sig_index:
+        if cap.get("id") and cid >= cap["id"]:
+            continue
+        est = _sig_est(sig, osig)
+        if est >= FUZZY_EST and (best is None or est > best[1]):
+            best = (cid, est)
+    if best is None:
+        return None
+    row = _gate_pg(
+        "SELECT raw_text FROM atlas.scattered_captures "
+        "WHERE id=%s", (best[0],), fetch=True)
+    if row is None:
+        return None
+    score = _true_jaccard(body, row)
+    if score >= FUZZY_VERIFY:
+        return (best[0], round(score, 2))
+    return None
+
+
+def front_gate(cap, batch_keys, sig_index=None):
+    """-> (kind, detail) or None. kind in duplicate/settled/stream.
+    Order: exact copy (certain) -> settled title -> stream title
+    -> near-copy fingerprint (survivors only, so same-template
+    stream items never reach the fuzzy stage)."""
     title = cap.get("title") or ""
     dup = _earlier_identical(cap, batch_keys)
     if dup is not None:
@@ -2683,6 +2795,12 @@ def front_gate(cap, batch_keys):
             x in title.lower() for x in _STREAM_SUBSTR):
         return ("stream", "stream/system item - capture is the "
                           "record")
+    if sig_index is not None:
+        fz = _fuzzy_duplicate(cap, sig_index)
+        if fz is not None:
+            return ("duplicate",
+                    f"near-copy of capture #{fz[0]} "
+                    f"(verified overlap {fz[1]})")
     return None
 
 
@@ -2748,6 +2866,47 @@ def gate_selftest():
                               "at $115?",
            "raw_text": "A genuine either/or for the board."},
           {}, None)
+    base = (" ".join(
+        f"word{i} token{i} item{i} detail{i}" for i in range(40)))
+    edited = base.replace("word7", "changed7").replace(
+        "word23", "altered23") + " one appended closing sentence"
+    other = (" ".join(
+        f"gpu{i} price{i} listing{i} seller{i}" for i in range(40)))
+    sig_b, _n_b = _minhash(base)
+    sig_e, _n_e = _minhash(edited)
+    est = _sig_est(sig_e, sig_b)
+    ver = _true_jaccard(edited, base)
+    ok = est >= FUZZY_EST and ver >= FUZZY_VERIFY
+    failures += 0 if ok else 1
+    print(f"GATE fuzzy-scores: est {est:.2f} verified {ver:.2f} "
+          f"(need >={FUZZY_EST}/{FUZZY_VERIFY}) "
+          f"{'PASS' if ok else 'FAIL'}")
+    real_pg = _gate_pg
+    try:
+        globals()["_gate_pg"] = (
+            lambda sql, params=(), fetch=False:
+            None if "md5" in sql else base)
+        got = front_gate({"id": 99999901,
+                          "title": "A field report on the fleet",
+                          "raw_text": edited}, {},
+                         sig_index=[(900001, sig_b)])
+        kind = got[0] if got else None
+        ok = kind == "duplicate"
+        failures += 0 if ok else 1
+        print(f"GATE edited-copy-with-index: {kind} "
+              f"(expected duplicate) {'PASS' if ok else 'FAIL'} "
+              f"[{got[1] if got else ''}]")
+        got = front_gate({"id": 99999902,
+                          "title": "A different report on prices",
+                          "raw_text": other}, {},
+                         sig_index=[(900001, sig_b)])
+        kind = got[0] if got else None
+        ok = kind is None
+        failures += 0 if ok else 1
+        print(f"GATE same-topic-different-text: {kind} "
+              f"(expected None) {'PASS' if ok else 'FAIL'}")
+    finally:
+        globals()["_gate_pg"] = real_pg
     print("GATE_" + ("FAILED" if failures else "OK"))
     return 1 if failures else 0
 
@@ -2761,10 +2920,16 @@ def run(dry_run=False):
         print("scatter clerk: no new raw captures")
         return [], [], rechecks
     batch_keys = {}
+    sig_index = load_sig_index()
     gated = []
     survivors = []
     for cap in caps:
-        verdict = front_gate(cap, batch_keys)
+        verdict = front_gate(cap, batch_keys, sig_index)
+        _sig, _nsh = _minhash(cap.get("raw") or "")
+        if not dry_run:
+            store_signature(cap.get("id"), _sig, _nsh)
+        if _sig is not None and cap.get("id"):
+            sig_index.append((cap["id"], _sig))
         key = _body_key(cap.get("raw_text") or cap.get("raw"))
         if key and cap.get("id"):
             batch_keys.setdefault(key, cap["id"])

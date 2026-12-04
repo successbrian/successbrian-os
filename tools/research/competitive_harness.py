@@ -506,7 +506,7 @@ def _route_outputs(cur, qrow, parsed, capture_id):
                 "INSERT INTO campaignsdesk.article_ideas "
                 "(raw_idea, serves_kind, serves_ref, stage, origin, "
                 "angle, evidence, reasoning) VALUES "
-                "(%s,'blog',%s,'idea',%s,%s,%s,%s) RETURNING id",
+                "(%s,'blog',%s,'candidate',%s,%s,%s,%s) RETURNING id",
                 (title, qrow[5] or "ai-services", SOURCE, why,
                  json.dumps({"study": f"question #{qid} "
                              f"({subject})",

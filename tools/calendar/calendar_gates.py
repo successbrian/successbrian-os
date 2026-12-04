@@ -203,6 +203,58 @@ def usable_gaps(busy, shifts, window_start, window_end,
     return out
 
 
+# ---------- pile-up assessment (pure, selftested) ----------
+
+def assess_pileup(firm_start, today, prep_dues, pred_ends,
+                  other_firm_starts):
+    """Everything that must land BEFORE a firm date can
+    stack up in front of it. Three failure shapes, each
+    measurable (Brian 2026-12-04: warning mechanisms if too
+    many pile-ups stack in front of a must-hit event):
+      slippage    — planned items already past due while
+                    the firm date approaches;
+      convergence — must-finish items from 2+ different
+                    sources landing in the same final week;
+      buffer loss — a predecessor finishes with under 2
+                    days to spare before the firm start.
+    A healthy front (a prep plan unfolding on schedule, one
+    source in the final week) warns about NOTHING — a
+    warning that fires on the designed shape is noise.
+    Returns a list of warning strings."""
+    warnings = []
+    final7 = [d for d in prep_dues
+              if firm_start - dt.timedelta(days=7) <= d
+              <= firm_start]
+    overdue = [d for d in prep_dues if d < today]
+    if overdue and (firm_start - today).days <= 45:
+        warnings.append(
+            "%d planned item(s) already past due in front "
+            "of it" % len(overdue))
+    sources = set()
+    if final7:
+        sources.add("prep")
+    if any(firm_start - dt.timedelta(days=7) <= d <= firm_start
+           for d in pred_ends):
+        sources.add("predecessor")
+    if other_firm_starts:
+        sources.add("other firm dates")
+    total_final7 = len(final7) + len(
+        [d for d in pred_ends
+         if firm_start - dt.timedelta(days=7) <= d
+         <= firm_start]) + len(other_firm_starts)
+    if total_final7 >= 3 and len(sources) >= 2:
+        warnings.append(
+            "%d must-finish items from %s land in its final "
+            "week" % (total_final7, " + ".join(sorted(sources))))
+    for d in pred_ends:
+        buffer_days = (firm_start - d).days
+        if 0 <= buffer_days < 2:
+            warnings.append(
+                "a predecessor finishes %dd before it — the "
+                "buffer is gone" % buffer_days)
+    return warnings
+
+
 # ---------- db shell ----------
 
 def slide(conn, event_id, delta_days, cause, dry_run=False,
@@ -382,6 +434,44 @@ def collect_flags(conn):
                 "'%s' is a firm date starting %s with no prep "
                 "checklist — firm dates are planned backward, "
                 "or they are missed" % (title, estart.date())))
+        # pile-ups in front of firm (must-hit) dates
+        cur.execute(
+            "SELECT id, title, start_at FROM "
+            "life_calendar.events WHERE is_firm AND "
+            "start_at > now() AND start_at < now() + "
+            "interval '90 days'")
+        for fid, ftitle, fstart in cur.fetchall():
+            fday = fstart.date()
+            cur.execute(
+                "SELECT i.due_date FROM "
+                "successbrian_os.prep_items i JOIN "
+                "successbrian_os.prep_checklists c ON c.id = "
+                "i.checklist_id WHERE c.event_id = %s AND "
+                "c.status = 'open' AND NOT i.done",
+                (fid,))
+            prep_dues = [r[0] for r in cur.fetchall()]
+            cur.execute(
+                "SELECT COALESCE(a.end_at, a.start_at) "
+                "FROM life_calendar.event_links l JOIN "
+                "life_calendar.events a ON a.id = "
+                "l.from_event_id WHERE l.to_event_id = %s "
+                "AND l.kind = 'gated_by'", (fid,))
+            pred_ends = [r[0].date() for r in cur.fetchall()]
+            cur.execute(
+                "SELECT start_at FROM life_calendar.events "
+                "WHERE is_firm AND id <> %s AND start_at >= "
+                "%s - interval '7 days' AND start_at < %s "
+                "AND title NOT ILIKE %s",
+                (fid, fstart, fstart, ftitle[:12] + "%"))
+            other_firm = [r[0].date() for r in cur.fetchall()]
+            warns = assess_pileup(fday, dt.date.today(),
+                                  prep_dues, pred_ends,
+                                  other_firm)
+            if warns:
+                flags.append((
+                    "pileup:%d" % fid,
+                    "pile-up in front of firm date '%s' (%s): "
+                    "%s" % (ftitle, fday, "; ".join(warns))))
         # the second store: dated items sitting stale
         cur.execute(
             "SELECT count(*) FROM successbrian_os.life_calendar "
@@ -489,6 +579,33 @@ def selftest():
                        t0 + dt.timedelta(hours=24))
     check(all("protected" in n for _s, _e, n in gaps),
           "an 8h gap between shifts is rest, never usable time")
+    fs = dt.date(2027, 1, 22)
+    healthy = assess_pileup(
+        fs, dt.date(2026, 12, 20),
+        [dt.date(2026, 12, 25), dt.date(2027, 1, 12),
+         dt.date(2027, 1, 18), dt.date(2027, 1, 20)], [], [])
+    check(healthy == [],
+          "a prep plan unfolding on schedule warns about "
+          "nothing")
+    slipped = assess_pileup(
+        fs, dt.date(2026, 12, 20),
+        [dt.date(2026, 12, 15), dt.date(2027, 1, 20)], [], [])
+    check(any("past due" in w for w in slipped),
+          "past-due planned items in front of a firm date "
+          "warn")
+    converged = assess_pileup(
+        fs, dt.date(2026, 12, 20),
+        [dt.date(2027, 1, 20), dt.date(2027, 1, 21)],
+        [dt.date(2027, 1, 19)], [dt.date(2027, 1, 21)])
+    check(any("final week" in w for w in converged),
+          "must-finish items from several sources in the "
+          "final week warn")
+    buffered = assess_pileup(
+        fs, dt.date(2026, 12, 20), [], [dt.date(2027, 1, 21)],
+        [])
+    check(any("buffer is gone" in w for w in buffered),
+          "a predecessor finishing 1 day before a firm date "
+          "warns")
     print("SELFTEST %s: %d failure(s)"
           % ("FAILED" if fails else "OK", len(fails)))
     return 1 if fails else 0

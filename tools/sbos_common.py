@@ -1487,3 +1487,117 @@ def lyra_stats() -> dict:
     return dict(pg_rows(
         "SELECT source, count(*) FROM "
         "successbrian_os.clerk_checkins GROUP BY source"))
+
+
+# ------------------------------------------------- capture fingerprints
+# Canonical near-copy fingerprints for the Intel Bridge, shared by
+# the front gate (board/scatter_clerk.py) and the front door
+# (tools/atlas/scattered_brain.py capture()). One implementation,
+# one seed: signatures are comparable across every producer.
+# Method (industry standard, calibrated on this system's real
+# pairs 2026-12-03): MinHash over word 5-shingles, 64 perms;
+# shortlist at estimated overlap >= FP_EST, verify with the true
+# shingle overlap; >= FP_VERIFY is a copy. True copies measured
+# 0.86-1.00 here; unrelated and same-template items 0.0.
+import hashlib as _fp_hashlib
+import random as _fp_random
+import re as _fp_re
+
+FP_P = (1 << 61) - 1
+_fp_rng = _fp_random.Random(20261203)
+FP_A = [_fp_rng.randrange(1, FP_P) for _ in range(64)]
+FP_B = [_fp_rng.randrange(0, FP_P) for _ in range(64)]
+FP_MIN_SHINGLES = 8
+FP_EST = 0.65
+FP_VERIFY = 0.80
+
+
+def fp_body_key(text):
+    return _fp_re.sub(r"\s+", " ", (text or "").strip().lower())
+
+
+def fp_shingles(text, k=5):
+    words = fp_body_key(text).split()
+    if not words:
+        return set()
+    if len(words) < k:
+        return {" ".join(words)}
+    return {" ".join(words[i:i + k])
+            for i in range(len(words) - k + 1)}
+
+
+def fp_minhash(text):
+    sh = fp_shingles(text)
+    if len(sh) < FP_MIN_SHINGLES:
+        return None, len(sh)
+    hs = [int.from_bytes(
+        _fp_hashlib.md5(x.encode()).digest()[:8], "little")
+        for x in sh]
+    sig = [min((FP_A[i] * h + FP_B[i]) % FP_P for h in hs)
+           for i in range(64)]
+    return sig, len(sh)
+
+
+def fp_sig_est(a, b):
+    if not a or not b:
+        return 0.0
+    return sum(1 for x, y in zip(a, b) if x == y) / 64.0
+
+
+def fp_true_jaccard(text_a, text_b):
+    A, B = fp_shingles(text_a), fp_shingles(text_b)
+    if not A or not B:
+        return 0.0
+    return len(A & B) / len(A | B)
+
+
+def fp_find_existing(conn, raw):
+    """(capture_id, how) if raw exactly or near matches an earlier
+    capture, else None. Read-only; caller owns the transaction."""
+    key = fp_body_key(raw)
+    if not key:
+        return None
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT id FROM atlas.scattered_captures WHERE "
+            "md5(lower(regexp_replace(raw_text, '\\s+', ' ', "
+            "'g'))) = md5(%s) ORDER BY id LIMIT 1", (key,))
+        row = cur.fetchone()
+        if row:
+            return (row[0], "exact copy")
+        sig, _n = fp_minhash(raw)
+        if sig is None:
+            return None
+        cur.execute(
+            "SELECT capture_id, sig FROM "
+            "successbrian_os.capture_fingerprints")
+        best = None
+        for cid, osig in cur.fetchall():
+            est = fp_sig_est(sig, list(osig))
+            if est >= FP_EST and (best is None or est > best[1]):
+                best = (cid, est)
+        if best is None:
+            return None
+        cur.execute(
+            "SELECT raw_text FROM atlas.scattered_captures "
+            "WHERE id=%s", (best[0],))
+        row = cur.fetchone()
+        if not row:
+            return None
+        score = fp_true_jaccard(raw, row[0])
+        if score >= FP_VERIFY:
+            return (best[0], f"near-copy (overlap {score:.2f})")
+    return None
+
+
+def fp_store(conn, capture_id, raw):
+    sig, n = fp_minhash(raw or "")
+    if sig is None or not capture_id:
+        return
+    with conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO successbrian_os.capture_fingerprints "
+            "(capture_id, sig, n_shingles) VALUES (%s,%s,%s) "
+            "ON CONFLICT (capture_id) DO NOTHING",
+            (capture_id, sig, n))
+

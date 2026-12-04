@@ -51,6 +51,23 @@ def seen(conn, source, ext_id):
         return cur.fetchone() is not None
 
 
+def seen_hash(conn, source, chash):
+    """Capture id if this exact article (title+URL hash) was
+    already filed under ANY entry id, else None. Entry ids are
+    per-import, not per-article: Miniflux re-creates entries
+    (feed re-add, GUID churn) and the same article returns with
+    a new id - the 2026-12-03 THORChain pair (#4091/#4186) is
+    the case that proved entry-id dedupe alone leaks."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT capture_id FROM "
+                    "successbrian_os.collector_seen "
+                    "WHERE source=%s AND content_hash=%s AND "
+                    "capture_id IS NOT NULL ORDER BY capture_id "
+                    "LIMIT 1", (source, chash))
+        row = cur.fetchone()
+        return row[0] if row else None
+
+
 def mark(conn, source, ext_id, chash, capture_id, note):
     with conn.cursor() as cur:
         cur.execute("INSERT INTO successbrian_os.collector_seen "
@@ -82,6 +99,11 @@ def poll_miniflux(conn, baseline=False):
         feed = (e.get("feed") or {}).get("title", "Miniflux feed")
         chash = hashlib.sha256(((e.get("title") or "") +
                                 (e.get("url") or "")).encode()).hexdigest()
+        prior = seen_hash(conn, "miniflux", chash)
+        if prior is not None:
+            mark(conn, "miniflux", ext, chash, prior,
+                 "same article, new entry id")
+            continue
         if baseline:
             mark(conn, "miniflux", ext, chash, None, "baseline")
             continue

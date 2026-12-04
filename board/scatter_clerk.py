@@ -60,9 +60,11 @@ import subprocess
 import sys
 import urllib.request
 
+sys.path.insert(0, os.path.expanduser("~/successbrian-os/tools"))
 sys.path.insert(0, os.path.expanduser("~/successbrian-os/tools/pm"))
 sys.path.insert(0, os.path.expanduser("~/successbrian-os/tools/atlas"))
 import pm_core  # noqa: E402
+import sbos_common  # noqa: E402
 import allm_embed  # noqa: E402
 import allm_workspaces as allm  # noqa: E402
 
@@ -2679,54 +2681,13 @@ def _earlier_identical(cap, batch_keys):
 # are verified with the true shingle overlap; >= 0.80 verified
 # is a duplicate. Thresholds calibrated on this system's real
 # pairs 2026-12-03: true copies 0.89-1.00, everything else 0.0.
-import random as _random
-
-_MH_P = (1 << 61) - 1
-_MH_RNG = _random.Random(20261203)
-_MH_A = [_MH_RNG.randrange(1, _MH_P) for _ in range(64)]
-_MH_B = [_MH_RNG.randrange(0, _MH_P) for _ in range(64)]
-FUZZY_MIN_SHINGLES = 8
-FUZZY_EST = 0.65
-FUZZY_VERIFY = 0.80
-
-
-def _shingles(text, k=5):
-    words = _body_key(text).split()
-    if not words:
-        return set()
-    if len(words) < k:
-        return {" ".join(words)}
-    return {" ".join(words[i:i + k])
-            for i in range(len(words) - k + 1)}
-
-
-def _shingle_hash(shingle):
-    import hashlib
-    return int.from_bytes(
-        hashlib.md5(shingle.encode()).digest()[:8], "little")
-
-
-def _minhash(text):
-    sh = _shingles(text)
-    if len(sh) < FUZZY_MIN_SHINGLES:
-        return None, len(sh)
-    hs = [_shingle_hash(x) for x in sh]
-    sig = [min((_MH_A[i] * h + _MH_B[i]) % _MH_P for h in hs)
-           for i in range(64)]
-    return sig, len(sh)
-
-
-def _sig_est(a, b):
-    if not a or not b:
-        return 0.0
-    return sum(1 for x, y in zip(a, b) if x == y) / 64.0
-
-
-def _true_jaccard(text_a, text_b):
-    A, B = _shingles(text_a), _shingles(text_b)
-    if not A or not B:
-        return 0.0
-    return len(A & B) / len(A | B)
+_shingles = sbos_common.fp_shingles
+_minhash = sbos_common.fp_minhash
+_sig_est = sbos_common.fp_sig_est
+_true_jaccard = sbos_common.fp_true_jaccard
+FUZZY_MIN_SHINGLES = sbos_common.FP_MIN_SHINGLES
+FUZZY_EST = sbos_common.FP_EST
+FUZZY_VERIFY = sbos_common.FP_VERIFY
 
 
 def load_sig_index(before_id=None):

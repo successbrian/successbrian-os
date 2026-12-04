@@ -134,8 +134,20 @@ def cluster_key(title):
     return "-".join(toks[:4]) if toks else "misc"
 
 
-def capture(conn, title, context="", raw=""):
+def capture(conn, title, context="", raw="",
+            allow_duplicate=False):
+    """File one capture. FRONT DOOR (Brian's ruling, 2026-12-03):
+    before creating, check whether this exact or near-copy text
+    is already on file (sbos_common.fp_find_existing); if so,
+    return the EXISTING capture id and create nothing - callers
+    get an id either way. allow_duplicate=True files anyway.
+    New captures get their fingerprint stored at creation, so
+    the index every later check reads is complete at the source."""
     ensure(conn)
+    if not allow_duplicate and raw:
+        found = sbos_common.fp_find_existing(conn, raw)
+        if found:
+            return found[0]
     with conn.cursor() as cur:
         cur.execute(
             "INSERT INTO atlas.scattered_captures "
@@ -143,8 +155,21 @@ def capture(conn, title, context="", raw=""):
             "(%s, %s, %s, %s) RETURNING id",
             (title, raw, context, cluster_key(title)))
         cid = cur.fetchone()[0]
+    sbos_common.fp_store(conn, cid, raw)
     conn.commit()
     return cid
+
+
+def capture_ex(conn, title, context="", raw="",
+               allow_duplicate=False):
+    """capture() plus a created flag: (id, True) when a new row
+    was made, (existing_id, False) when the door linked instead."""
+    if not allow_duplicate and raw:
+        found = sbos_common.fp_find_existing(conn, raw)
+        if found:
+            return found[0], False
+    return capture(conn, title, context, raw,
+                   allow_duplicate=allow_duplicate), True
 
 
 def score_capture(conn, row, cluster_sizes):
@@ -658,8 +683,14 @@ def main(argv):
                 context = argv[argv.index("--context") + 1]
             if "--raw" in argv:
                 raw = argv[argv.index("--raw") + 1]
-            cid = capture(conn, title, context, raw)
-            print("captured #%d: %s" % (cid, title))
+            force = "--force" in argv
+            cid, created = capture_ex(
+                conn, title, context, raw, allow_duplicate=force)
+            if created:
+                print("captured #%d: %s" % (cid, title))
+            else:
+                print("linked existing #%d (duplicate of an "
+                      "earlier filing): %s" % (cid, title))
             return 0
         if cmd == "list":
             ensure(conn)

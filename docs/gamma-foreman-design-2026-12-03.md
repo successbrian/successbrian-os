@@ -49,6 +49,30 @@ Brian's spec, in his words' substance:
 - Customized and efficient, with a 20-minute heartbeat, helping
   24/7.
 
+## 2b. Charter: THE FINISHER (Brian's ruling, 2026-12-03 20:40)
+
+Asked what the most important work is, Spencer answered:
+finishing - and Brian ruled it in with one word: "finisher."
+
+The foreman's charter: **it owns the distance between "judged"
+and "done."** The ecosystem's front half (capture, sort, judge)
+works; its back half starves. The Loose-Ends Law (2026-12-02)
+built the meters; the foreman is the employee who moves them.
+
+First three piles, in the order set in the ruling conversation:
+1. **The decider residue** - the escalated decider packages,
+   prepared down to one question at a time for Brian (Telegram,
+   context attached); everything around each decision done
+   before the question is asked.
+2. **The verdict backlogs** - discard / promote / refine verdicts
+   executed under Brian's standing rules; the non-executable rest
+   shrunk to residue.
+3. **The tray** - the resort already in motion; the foreman takes
+   it over end-to-end, homing included under the tray's rules.
+
+Brian never sees a pile. He sees drain rates in the heartbeat,
+and occasionally one question - the thing only he can decide.
+
 ## 3. The model bench: Sonic primarily, the whole bench on call
 
 The foreman routes each step to the model that fits it:

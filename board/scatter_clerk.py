@@ -2741,6 +2741,42 @@ def _fuzzy_duplicate(cap, sig_index):
     return None
 
 
+# Fourth question (Brian's ruling, 2026-12-03 22:19): "is this
+# the system reporting on itself - and whose is it?" A machine
+# item that reports a PROBLEM about the system itself is WORK
+# for its owner, not a board packet: it routes to the owner's
+# surface (Lyra's table, via pulse) and never enters the board
+# stream. Pure-information system reports still file as records
+# (the stream disposition below). External sources are never
+# self-reports. No owner match -> not owned; normal flow.
+_PROBLEM_RX = re.compile(
+    r"(failing|failed|failure|error|held|blocked|did_not_work|"
+    r"overdue)", re.I)
+
+
+def _owned_owner(cap):
+    title = cap.get("title") or ""
+    if title.startswith("Miniflux:"):
+        return None
+    if "Ruling-audit flag:" in title:
+        return "ruling-audit"
+    if title.startswith("DECIDER ESCALATION"):
+        return "decider"
+    if title.startswith("PUBLIC PUSH HELD"):
+        return "publisher"
+    if (re.search(r"\bQA\b", title)
+            or "selftest" in title.lower()) \
+            and _PROBLEM_RX.search(title):
+        return "qa-watch"
+    m = re.match(r"\[agent-cycle:([a-z0-9_-]+)\]", title)
+    if m and _PROBLEM_RX.search(title):
+        return f"agent-cycle-{m.group(1)}"
+    if title.startswith("Spencer cycle:") \
+            and _PROBLEM_RX.search(title):
+        return "spencer-cycle"
+    return None
+
+
 def front_gate(cap, batch_keys, sig_index=None):
     """-> (kind, detail) or None. kind in duplicate/settled/stream.
     Order: exact copy (certain) -> settled title -> stream title
@@ -2752,6 +2788,9 @@ def front_gate(cap, batch_keys, sig_index=None):
         return ("duplicate", f"identical body to capture #{dup}")
     if _SETTLED_RX.search(title):
         return ("settled", "title declares a Brian ruling")
+    owner = _owned_owner(cap)
+    if owner is not None:
+        return ("owned", owner)
     if title.startswith(_STREAM_PREFIXES) or any(
             x in title.lower() for x in _STREAM_SUBSTR):
         return ("stream", "stream/system item - capture is the "
@@ -2770,6 +2809,22 @@ def apply_gate(cap, verdict, dry_run=False):
     if kind == "settled":
         return "wf3"
     if dry_run:
+        return kind
+    if kind == "owned":
+        owner = detail
+        sbos_common.pulse(
+            f"front-gate:{owner}",
+            f"System self-report routed as work to {owner}: "
+            f"capture #{cap['id']} "
+            f"{(cap.get('title') or '')[:120]}",
+            {"capture_id": cap["id"], "owner": owner,
+             "via": "front-gate"})
+        _gate_pg(
+            "UPDATE atlas.scattered_captures SET status='triaged', "
+            "recommendation='owned-work', ruling_why=%s, "
+            "triaged_at=now() WHERE id=%s",
+            (f"FRONT-GATE: system self-report routed as work to "
+             f"owner '{owner}' via Lyra's table", cap["id"]))
         return kind
     _gate_pg(
         "UPDATE atlas.scattered_captures SET status='triaged', "
@@ -2868,6 +2923,30 @@ def gate_selftest():
               f"(expected None) {'PASS' if ok else 'FAIL'}")
     finally:
         globals()["_gate_pg"] = real_pg
+    check("qa-failure-owned",
+          {"id": 230, "title": "[agent-cycle:ceo] 131 QA checks "
+                              "failing",
+           "raw_text": "The hourly QA summary, failing checks."},
+          {}, "owned")
+    check("audit-flag-owned",
+          {"id": 231, "title": "Ruling-audit flag: P40 FLIP LOGIC",
+           "raw_text": "A flag raised by the ruling audit loop."},
+          {}, "owned")
+    check("escalation-owned",
+          {"id": 232, "title": "DECIDER ESCALATION: package #289 "
+                              "could not reach agreement",
+           "raw_text": "The decider could not settle this one."},
+          {}, "owned")
+    check("routine-cycle-report-stream",
+          {"id": 233, "title": "[agent-cycle:altair] routine "
+                              "cycle report: all checks passed",
+           "raw_text": "A routine all-clear cycle report body."},
+          {}, "stream")
+    check("news-about-qa-not-owned",
+          {"id": 234, "title": "Miniflux: QA industry roundup - "
+                              "checks failing at startups",
+           "raw_text": "External news about other companies."},
+          {}, "stream")
     print("GATE_" + ("FAILED" if failures else "OK"))
     return 1 if failures else 0
 

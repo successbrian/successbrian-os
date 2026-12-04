@@ -31,52 +31,80 @@ the tray-resort work traced to that dumbness, not to the model:
 The foreman converts gamma from a rented engine into a resident
 worker that can be handed OUTCOMES.
 
-## 2. Form: a resident agent on gamma - FRAMEWORK OPEN
+## 2. Form: A NEW KIND OF AGENT (Brian's ruling, 2026-12-03 20:21)
 
-DECISION POINT (Brian, 2026-12-03 20:16 CST - he asked whether it
-needs to be OpenClaw rather than Hermes; Spencer's first draft
-baked OpenClaw in, and that was Spencer's lean, not Brian's rule):
+Brian ruled: not OpenClaw, not Hermes - "a new kind of agent, an
+agent perfect for gamma, perfect for what kind of work we need it
+to do." The foreman is a purpose-built gamma-native agent, written
+for this one job on this one box. It is not provisioned inside
+either existing framework; it stands beside gamma's OpenClaw
+establishment and DIRECTS it.
 
-- For OpenClaw: gamma's existing establishment is OpenClaw - the
-  bus machinery lives inside the lead OpenClaw agent's workspace,
-  the gamma-local agents the foreman must work beside are OpenClaw
-  agents, and the node regime there is OpenClaw-shaped.
-- For Hermes: Brian's daily-driver agents (Altair, Lyra) and his
-  fixer agent are Hermes; his serious agent use migrated toward
-  Hermes from April 2026. If the foreman is to be chatted with and
-  trusted like Altair, Hermes is where Brian's trust already sits.
-- What does NOT decide it: interop. The commons (Telegram, the
-  bus, the shared brain) are framework-neutral - a Hermes foreman
-  can talk to OpenClaw agents exactly as well as an OpenClaw one.
-  Colocation is a convenience, not a requirement.
+Brian's spec, in his words' substance:
+- It chats with Brian anytime he needs its help, via Telegram.
+- It communicates with Brian's OpenClaw agents on gamma - and
+  KEEPS THEM BUSY.
+- It utilizes Sonic primarily, but can also run Einstein,
+  Morpheus, and Penny to do the work it needs to do.
+- Customized and efficient, with a 20-minute heartbeat, helping
+  24/7.
 
-Everything else in this design - the Sonic mind, the Telegram
-door, the work orders, the scoped role - is framework-agnostic and
-stands under either choice. Brian rules; the design records it.
+## 3. The model bench: Sonic primarily, the whole bench on call
 
-Whichever framework: the foreman is provisioned as a new agent
-instance on gamma, alongside the existing establishment, and runs
-under the discipline Brian set 2026-11-14: gamma agents do not
-spawn private chat sessions as memory; they write facts to the
-common shared brain.
+The foreman routes each step to the model that fits it:
 
-## 3. The two-tier mind
+- **Sonic (local instance on gamma) - the working mind.** Planning,
+  conversation, drafting, working steps. Primary means primary:
+  most of the foreman's thinking happens here, fast and light.
+- **Einstein (REAP 150B, the existing reap lane) - the judge.**
+  Judgment steps go out as reap_infer events; verdicts come back
+  via the outbox. The foreman never spends Einstein on work Sonic
+  or the small models can do.
+- **Morpheus and Penny - the hands.** Batch-shaped work scales
+  horizontally in instances (Brian's standing rule for run
+  models). Integration note: their endpoints currently live on
+  alpha; the foreman reaches them over the tailnet. Standing up
+  local instances on gamma is a later option, not a Phase 1 need.
+- Routing is the foreman's own skill and it is measured: every
+  step records which model it used, so the cost/quality of its
+  routing choices can be audited like everything else.
 
-- **Working mind: a local Sonic instance ON gamma** (additional
-  instance; alpha's Sonic is untouched and keeps the chat lane).
-  Sonic (Qwen3.6-35B-A3B, 29 GB weights) is fast per token — its
-  MoE wakes ~3B parameters per token — so the foreman can plan,
-  converse, and do working steps without queueing behind Einstein
-  and without strangling him.
-- **Judge: Einstein (REAP 150B) via the existing reap lane.** The
-  foreman submits judgment steps as reap_infer events and reads
-  verdicts from the outbox, exactly as alpha's producers do today.
-  Escalation rule of thumb: Sonic works, Einstein judges — the same
-  split the alpha side uses.
-- Memory budget: Einstein is budgeted 48 GB of gamma's 125 GB;
-  Sonic's weights are 29 GB mmap'd. They fit together; CPU is the
-  shared constraint, and Sonic's light per-token cost is why this
-  pairing works.
+Memory budget: Einstein is budgeted 48 GB of gamma's 125 GB;
+Sonic's weights are 29 GB mmap'd. They fit together; CPU is the
+shared constraint, and Sonic's light per-token cost (MoE, ~3B
+active) is why the pairing works.
+
+## 3b. The 20-minute heartbeat (Brian's spec)
+
+- **Chat is always on:** the Telegram listener long-polls
+  continuously; Brian's messages are answered when they arrive,
+  not on the heartbeat's schedule.
+- **Management ticks every 20 minutes:** each cycle the foreman
+  checks the bus for new work orders, checks every OpenClaw
+  agent's queue and last activity, dispatches waiting work to
+  idle agents, collects finished results, ages anything stuck,
+  and writes its heartbeat row (successbrian_os.worker_heartbeats)
+  with a one-line status.
+- **A missed heartbeat is an alarm,** not a shrug: the loop is
+  registered in the loop registry (owner: Lyra's health watch),
+  so two missed cycles surface the same day.
+- Efficient by design: between ticks and messages the foreman
+  sleeps. It burns no model tokens staying alive; Sonic wakes
+  when there is something to think about.
+
+## 3c. Keeping the OpenClaw agents busy
+
+The foreman is the roster's dispatcher. Gamma's OpenClaw agents
+(the standard roster - research-scout, content-writer,
+data-analyst, ad-analyst, review-manager, support-agent, the boss
+roles, and role-named customs) receive work from the foreman via
+the bus and the shared brain, under Brian's 2026-11-14 discipline
+(facts to the shared brain; no private chat-session sprawl).
+The foreman tracks who is idle, who is stuck, and who is done;
+idle agents with waiting work get dispatched at the next tick;
+stuck work gets reassigned or escalated. "Keeps them busy" is a
+measured state - per-agent utilization lands in the heartbeat
+report - not a hope.
 
 ## 4. How Brian talks to it: Telegram
 

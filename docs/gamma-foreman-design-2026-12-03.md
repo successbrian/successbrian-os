@@ -26,7 +26,7 @@ the tray-resort work traced to that dumbness, not to the model:
   the lane returned the reasoning trace and no verdict. A worker
   would have noticed "no answer line" and re-run in a fixed shape.
 - All packaging, batching, collecting, and quality measurement had
-  to be done from alpha, by hand, all night.
+  to be done from alpha, by hand, for hours.
 
 The foreman converts gamma from a rented engine into a resident
 worker that can be handed OUTCOMES.
@@ -89,7 +89,7 @@ active) is why the pairing works.
   registered in the loop registry (owner: Lyra's health watch),
   so two missed cycles surface the same day.
 - Efficient by design: between ticks and messages the foreman
-  sleeps. It burns no model tokens staying alive; Sonic wakes
+  idles. It burns no model tokens staying alive; Sonic wakes
   when there is something to think about.
 
 ## 3c. Keeping the OpenClaw agents busy

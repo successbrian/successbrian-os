@@ -132,6 +132,32 @@ OpenClaws there."
 - Einstein access is part of its rank: it is the only gamma agent
   with the judge on call.
 
+## 2f. Solve it on the front end (Brian's ruling, 2026-12-03 20:57)
+
+Asked what created the stuck piles, the answer was: three cheap
+questions never get asked - is this a copy? did Brian already
+decide this? is this even a decision? Brian ruled: **solve these
+problems on the front end.**
+
+- A **gate at the intake door** (clerk side, alpha) asks the
+  three questions of everything arriving, BEFORE it can become
+  judgment work:
+  1. **Copy?** Same item already in the stream -> link it as a
+     duplicate of the existing item; no new work is created.
+  2. **Already decided?** Brian's rulings are checked -> a settled
+     item files as a reference to the ruling; it never becomes a
+     package.
+  3. **Even a decision?** News, stats, and reports file as
+     knowledge by default; they do not enter the judgment stream.
+- This ruling SETTLES the question left open 2026-12-02 (keep
+  "judgment is the safe default" for everything?): for streams
+  and non-decisions, judgment is no longer the default. The
+  board keeps what is genuinely a decision or a proposal.
+- The Finisher still drains the EXISTING piles - the gate stops
+  the refill; it does not empty the sink. The gate is also the
+  Finisher's own first toolset when it works the old piles:
+  same three questions, applied backward.
+
 ## 3. The model bench: Sonic primarily, the whole bench on call
 
 The foreman routes each step to the model that fits it:

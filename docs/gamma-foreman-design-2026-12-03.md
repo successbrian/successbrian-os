@@ -73,6 +73,32 @@ First three piles, in the order set in the ruling conversation:
 Brian never sees a pile. He sees drain rates in the heartbeat,
 and occasionally one question - the thing only he can decide.
 
+## 2c. Authority: SELF-DIRECTING (Brian's ruling, 2026-12-03 20:42)
+
+Asked what the Finisher may do without asking, Brian ruled:
+"I need to see as little as possible. I need this to figure out
+what it needs to do."
+
+- **It originates its own work.** The loop registry's readings
+  and the state of the piles are its inbox. It does not wait to
+  be handed orders for the finishing work in its charter; it
+  finds the work, orders it, and works it.
+- **Brian sees as little as possible.** Default posture toward
+  Brian is silence. It speaks when: he asks; a genuine either/or
+  exists that no standing rule covers (one at a time, context
+  attached); or something is alarmed/broken. Drain rates live in
+  the heartbeat for when he wants them - they are never pushed
+  as narration.
+- **The standing rails are unchanged** and are what make this
+  autonomy safe: no sends, posts, buys, or publishes on its own
+  (Brian's approval rule); propose-don't-dispose outside its
+  finishing charter; the scoped DB role; per-order budgets;
+  measured accuracy. Self-direction governs INTERNAL finishing
+  work - the piles were never blocked on outward actions anyway.
+
+Name: deferred by Brian 2026-12-03 ("no idea on a name right
+now"); "the Finisher" is the working job title until he names it.
+
 ## 3. The model bench: Sonic primarily, the whole bench on call
 
 The foreman routes each step to the model that fits it:

@@ -154,9 +154,15 @@ problems on the front end.**
   and non-decisions, judgment is no longer the default. The
   board keeps what is genuinely a decision or a proposal.
 - The Finisher still drains the EXISTING piles - the gate stops
-  the refill; it does not empty the sink. The gate is also the
-  Finisher's own first toolset when it works the old piles:
-  same three questions, applied backward.
+  the refill; it does not empty the sink.
+- CORRECTION (Brian, 2026-12-03 21:00 CST: "not in the finisher -
+  solve these problems in the code that exists right now"): the
+  gate is NOT a Finisher feature and was not saved for it. It was
+  built the same evening into the EXISTING clerk sweep
+  (board/scatter_clerk.py, commit a3bb330; --gate-selftest 7/7;
+  dispositions registered as loops verdict-duplicate and
+  verdict-stream-filed). The Finisher simply inherits a cleaner
+  stream when it arrives.
 
 ## 3. The model bench: Sonic primarily, the whole bench on call
 

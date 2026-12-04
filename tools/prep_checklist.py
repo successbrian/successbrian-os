@@ -69,6 +69,26 @@ def build(conn, event_id):
             (event_id,))
         if cur.fetchone():
             return None, "an open checklist already exists"
+        # Brian's rule (2026-12-04): gated work is NOT done
+        # before its gate — that includes preparing for it.
+        # No prep checklist while any gate on the event is
+        # pending or the event hangs off a gate event.
+        cur.execute(
+            "SELECT gate_name FROM life_calendar.event_gates "
+            "WHERE event_id = %s AND status = 'pending'",
+            (event_id,))
+        pending = [r[0] for r in cur.fetchall()]
+        cur.execute(
+            "SELECT a.title FROM life_calendar.event_links l "
+            "JOIN life_calendar.events a ON a.id = "
+            "l.from_event_id WHERE l.to_event_id = %s AND "
+            "l.kind = 'gated_by'", (event_id,))
+        gated_by = [r[0] for r in cur.fetchall()]
+        if pending or gated_by:
+            blockers = pending + ["gated by: " + t
+                                  for t in gated_by]
+            return None, ("gated — no prep until its gate "
+                          "clears (%s)" % "; ".join(blockers))
         cur.execute(
             "SELECT title, start_at, end_at FROM "
             "life_calendar.events WHERE id = %s", (event_id,))

@@ -8,6 +8,21 @@ gates doctrine (funding -> 60-day notice -> move -> the
 Philippines trip) was written in notes for months; this is
 the code that runs it.
 
+Brian's refinement (2026-12-04, later the same morning):
+dates come in KINDS, and the system treats them differently.
+  - FIRM (events.is_firm): the date cannot move — a
+    convention's dates, a deadline, a booking window. Work
+    is planned BACKWARD from a firm date and has to hit;
+    a slide that reaches a firm event stops there and
+    raises a collision flag instead of moving it.
+  - GATED: the item must NOT be done before its gate
+    clears — not unimportant, forbidden-early by Brian's
+    choice (the Philippines trip before the move). Gated
+    items slide with their gate and get no prep and no
+    early work; a prep checklist on a gated event is a
+    checker flag.
+  - Ordinary: slides and carries as life requires.
+
 Model (from the 2026-12-04 external dig — CPM practice,
 Asana/ClickUp slide semantics):
   - event_links: slides_with (a date move propagates to the
@@ -93,23 +108,30 @@ CREATE TABLE IF NOT EXISTS life_calendar.check_flags (
 
 # ---------- pure core (selftested) ----------
 
-def propagate(links, start_id, delta_days):
+def propagate(links, start_id, delta_days, firm=frozenset()):
     """links: list of (from_id, to_id) slides_with pairs.
-    Returns {event_id: total_delta} for everything that must
-    move when start_id moves by delta_days. Cycle-safe: each
-    event moves once, by the first path that reaches it."""
+    Returns (moves, blocked): moves = {event_id: delta} for
+    everything that must move when start_id moves; blocked =
+    firm events the slide reached but must not move (the
+    chain collides with a fixed date — a human decides).
+    Cycle-safe: each event moves once, first path wins."""
     adj = {}
     for a, b in links:
         adj.setdefault(a, []).append(b)
     moves = {start_id: delta_days}
+    blocked = []
     queue = [start_id]
     while queue:
         cur = queue.pop(0)
         for nxt in adj.get(cur, []):
-            if nxt not in moves:
-                moves[nxt] = delta_days
-                queue.append(nxt)
-    return moves
+            if nxt in moves or nxt in blocked:
+                continue
+            if nxt in firm:
+                blocked.append(nxt)
+                continue
+            moves[nxt] = delta_days
+            queue.append(nxt)
+    return moves, blocked
 
 
 def has_cycle(links, new_from, new_to):
@@ -183,15 +205,52 @@ def usable_gaps(busy, shifts, window_start, window_end,
 
 # ---------- db shell ----------
 
-def slide(conn, event_id, delta_days, cause, dry_run=False):
+def slide(conn, event_id, delta_days, cause, dry_run=False,
+          force=False):
     with conn.cursor() as cur:
         cur.execute(DDL)
+        cur.execute(
+            "SELECT is_firm, title FROM life_calendar.events "
+            "WHERE id = %s", (event_id,))
+        row = cur.fetchone()
+        if row and row[0] and not force:
+            print("REFUSED: '%s' is a FIRM date (%s). A firm "
+                  "date does not slide; plan around it, or "
+                  "re-run with --force if Brian has ruled the "
+                  "date itself changed."
+                  % (row[1], event_id))
+            return []
         cur.execute(
             "SELECT from_event_id, to_event_id FROM "
             "life_calendar.event_links WHERE kind = "
             "'slides_with'")
         links = cur.fetchall()
-        moves = propagate(links, event_id, delta_days)
+        cur.execute(
+            "SELECT id FROM life_calendar.events WHERE "
+            "is_firm")
+        firm = {r[0] for r in cur.fetchall()}
+        moves, blocked = propagate(links, event_id, delta_days,
+                                   firm)
+        for bid in blocked:
+            cur.execute(
+                "SELECT title FROM life_calendar.events "
+                "WHERE id = %s", (bid,))
+            btitle = cur.fetchone()[0]
+            print("COLLISION: the slide reaches '%s' (#%s), "
+                  "a FIRM date — it does not move. The chain "
+                  "cannot all fit; a human decides."
+                  % (btitle, bid))
+            if not dry_run:
+                cur.execute(
+                    "INSERT INTO life_calendar.check_flags "
+                    "(flag_key, detail) VALUES (%s, %s) ON "
+                    "CONFLICT (flag_key) DO UPDATE SET detail "
+                    "= EXCLUDED.detail, last_seen = now(), "
+                    "resolved_at = NULL",
+                    ("slide-blocked:%d" % bid,
+                     "a slide reached '%s' (#%d), a firm date "
+                     "that cannot move — the chain collides "
+                     "there" % (btitle, bid)))
         done = []
         for eid, d in moves.items():
             cur.execute(
@@ -277,6 +336,52 @@ def collect_flags(conn):
             flags.append((
                 "duplicate:%s:%s" % (title[:40], day),
                 "%d events named '%s' on %s" % (n, title, day)))
+        # a firm date that is also gated is a contradiction:
+        # it cannot move, yet it may not be ready — surface it
+        cur.execute(
+            "SELECT e.id, e.title FROM life_calendar.events e "
+            "WHERE e.is_firm AND e.start_at > now() AND EXISTS "
+            "(SELECT 1 FROM life_calendar.event_gates g WHERE "
+            "g.event_id = e.id AND g.status = 'pending')")
+        for eid, title in cur.fetchall():
+            flags.append((
+                "firm-but-gated:%d" % eid,
+                "'%s' is a FIRM date with a gate still pending "
+                "— it cannot slide, so the gate has to clear "
+                "in time or the date is missed" % title))
+        # prep built for a gated event = work started early
+        # on something Brian said must wait for its gate
+        cur.execute(
+            "SELECT c.id, e.title FROM "
+            "successbrian_os.prep_checklists c JOIN "
+            "life_calendar.events e ON e.id = c.event_id "
+            "WHERE c.status = 'open' AND (EXISTS (SELECT 1 "
+            "FROM life_calendar.event_gates g WHERE g.event_id "
+            "= e.id AND g.status = 'pending') OR EXISTS "
+            "(SELECT 1 FROM life_calendar.event_links l WHERE "
+            "l.to_event_id = e.id AND l.kind = 'gated_by'))")
+        for cid, title in cur.fetchall():
+            flags.append((
+                "prep-on-gated:%d" % cid,
+                "prep checklist #%d exists for '%s', which is "
+                "gated — gated work gets no prep until its "
+                "gate clears" % (cid, title)))
+        # a firm multi-day event coming up with no plan
+        cur.execute(
+            "SELECT e.id, e.title, e.start_at FROM "
+            "life_calendar.events e WHERE e.is_firm AND "
+            "e.end_at IS NOT NULL AND e.end_at::date > "
+            "e.start_at::date AND e.start_at > now() AND "
+            "e.start_at < now() + interval '60 days' AND NOT "
+            "EXISTS (SELECT 1 FROM "
+            "successbrian_os.prep_checklists c WHERE "
+            "c.event_id = e.id)")
+        for eid, title, estart in cur.fetchall():
+            flags.append((
+                "firm-no-plan:%d" % eid,
+                "'%s' is a firm date starting %s with no prep "
+                "checklist — firm dates are planned backward, "
+                "or they are missed" % (title, estart.date())))
         # the second store: dated items sitting stale
         cur.execute(
             "SELECT count(*) FROM successbrian_os.life_calendar "
@@ -356,11 +461,15 @@ def selftest():
             fails.append(label)
 
     chain = [(1, 2), (2, 3), (3, 4)]
-    moves = propagate(chain, 1, 10)
-    check(moves == {1: 10, 2: 10, 3: 10, 4: 10},
+    moves, blocked = propagate(chain, 1, 10)
+    check(moves == {1: 10, 2: 10, 3: 10, 4: 10} and not blocked,
           "a slide propagates down the whole chain")
-    check(propagate(chain, 3, 5) == {3: 5, 4: 5},
+    check(propagate(chain, 3, 5) == ({3: 5, 4: 5}, []),
           "a mid-chain slide moves only what hangs off it")
+    moves, blocked = propagate(chain, 1, 10, firm={3})
+    check(moves == {1: 10, 2: 10} and blocked == [3],
+          "a slide stops at a firm date and reports the "
+          "collision instead of moving it")
     check(has_cycle(chain, 4, 1), "closing a loop is a cycle")
     check(not has_cycle(chain, 1, 5), "a fresh branch is fine")
     check(has_cycle(chain, 2, 2), "a self-link is a cycle")
@@ -472,12 +581,33 @@ def main(argv):
             return 2
         done = slide(conn, eid, delta,
                      "manual slide via calendar_gates",
-                     dry_run="--dry-run" in argv)
+                     dry_run="--dry-run" in argv,
+                     force="--force" in argv)
         for mid, title, old, new in done:
             print("%s #%s '%s': %s -> %s"
                   % ("WOULD SLIDE" if "--dry-run" in argv
                      else "SLID", mid, title,
                      old.date(), new.date()))
+        return 0
+    if len(argv) > 2 and argv[1] in ("firm", "unfirm"):
+        reason = None
+        if "--reason" in argv:
+            reason = argv[argv.index("--reason") + 1]
+        with conn.cursor() as cur:
+            if argv[1] == "firm":
+                cur.execute(
+                    "UPDATE life_calendar.events SET is_firm "
+                    "= true, firm_reason = %s WHERE id = %s",
+                    (reason, int(argv[2])))
+            else:
+                cur.execute(
+                    "UPDATE life_calendar.events SET is_firm "
+                    "= false, firm_reason = NULL WHERE id = %s",
+                    (int(argv[2]),))
+        conn.commit()
+        print("event %s is now %s"
+              % (argv[2], "FIRM" if argv[1] == "firm"
+                 else "ordinary"))
         return 0
     print(__doc__)
     return 2

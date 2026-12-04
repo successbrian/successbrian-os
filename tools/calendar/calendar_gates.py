@@ -662,6 +662,38 @@ def run_check(conn, pulse=False):
     return flags
 
 
+
+# Brian's named sleep anchors (from his own record - MEMORY.md):
+# he sleeps rarely and in bursts, works until ~2am (Idemia), and has two
+# NAMED weekly anchors. These are protected: the gap finder never offers
+# them as open time, and they outrank the generic inter-shift rule.
+#   Friday 16:00-19:00 - pre-shift sleep before Fri Idemia 19:00 -> Sat 07:30
+#     (Brian, 2026-10-28).
+#   Sunday from 02:30, at least 4 hours - off the Idemia shift; deep weekly
+#     processes run in this window, results delivered when he is awake
+#     (Brian, 2026-11-28).
+from zoneinfo import ZoneInfo
+TZ = ZoneInfo("America/Chicago")
+SLEEP_ANCHORS = [(4, "16:00", "19:00"), (6, "02:30", "06:30")]  # weekday Mon=0
+
+
+def _sleep_spans(day0, days):
+    """Concrete (start, end) sleep-anchor spans across the window."""
+    out = []
+    d0 = day0.astimezone(TZ).date()
+    for i in range(days + 1):
+        d = d0 + dt.timedelta(days=i)
+        for wd, t0, t1 in SLEEP_ANCHORS:
+            if d.weekday() != wd:
+                continue
+            h0, m0 = (int(x) for x in t0.split(":"))
+            h1, m1 = (int(x) for x in t1.split(":"))
+            a = dt.datetime.combine(d, dt.time(h0, m0), tzinfo=TZ)
+            b = dt.datetime.combine(d, dt.time(h1, m1), tzinfo=TZ)
+            out.append((a, b))
+    return out
+
+
 def run_gaps(conn, days=14):
     start = dt.datetime.now(dt.timezone.utc).replace(
         hour=0, minute=0, second=0, microsecond=0)
@@ -679,6 +711,7 @@ def run_gaps(conn, days=14):
         busy.append((s, e))
         if etype == "shift":
             shifts.append((s, e))
+    busy.extend(_sleep_spans(start, days))
     for s, e, note in usable_gaps(busy, shifts, start, end):
         hrs = (e - s).total_seconds() / 3600
         print("%s %s → %s  %.1fh  %s"

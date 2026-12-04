@@ -2614,6 +2614,144 @@ def process_orphans(dry_run=False, limit=50):
     return filed, packeted
 
 
+# ---------------------------------------------------------- front gate
+# FRONT GATE (Brian's ruling, 2026-12-03 20:57-21:00 CST: "solve
+# these problems on the front end... in the code that exists right
+# now"). Every arriving capture is asked three cheap questions
+# BEFORE it can become judgment work:
+#   1. COPY?    identical body to an earlier capture -> linked as
+#               a duplicate; no new work is created.
+#   2. SETTLED? the title itself declares a Brian ruling -> the
+#               item is a RECORD of a decision: it files as
+#               knowledge (WF3), never as a board packet.
+#   3. STREAM?  news / daily stats / the system's own operational
+#               chatter -> the capture row is the record; no
+#               packet, no document.
+# What passes all three proceeds through classify() exactly as
+# before. Gate dispositions are terminal at creation and are
+# registered in the loop registry (verdict-duplicate,
+# verdict-stream-filed) per the Loose-Ends Law.
+
+_SETTLED_RX = re.compile(
+    r"(\bRULED\b|Brian ruled|Name settled|\bsettled:)", re.I)
+_STREAM_PREFIXES = ("Miniflux:", "[agent-cycle:", "HOURLY ORDER",
+                    "FIRST NEXT")
+_STREAM_SUBSTR = ("daily stats",)
+
+
+def _body_key(text):
+    return re.sub(r"\s+", " ", (text or "").strip().lower())
+
+
+def _gate_pg(sql, params=(), fetch=False):
+    c = pm_core.conn()
+    cur = c.cursor()
+    cur.execute(sql, params)
+    out = cur.fetchone() if fetch else None
+    c.commit()
+    c.close()
+    return out[0] if out else None
+
+
+def _earlier_identical(cap, batch_keys):
+    """Capture id of an earlier identical-body capture, or None.
+    batch_keys maps body-key -> capture id for caps already seen
+    in this sweep (in-memory copies included)."""
+    key = _body_key(cap.get("raw_text") or cap.get("raw"))
+    if not key or len(key) < 40:
+        return None
+    if key in batch_keys:
+        return batch_keys[key]
+    if not cap.get("id"):
+        return None
+    return _gate_pg(
+        "SELECT id FROM atlas.scattered_captures WHERE id < %s "
+        "AND md5(lower(regexp_replace(raw_text, '\\s+', ' ', "
+        "'g'))) = md5(%s) ORDER BY id LIMIT 1",
+        (cap["id"], key), fetch=True)
+
+
+def front_gate(cap, batch_keys):
+    """-> (kind, detail) or None. kind in duplicate/settled/stream."""
+    title = cap.get("title") or ""
+    dup = _earlier_identical(cap, batch_keys)
+    if dup is not None:
+        return ("duplicate", f"identical body to capture #{dup}")
+    if _SETTLED_RX.search(title):
+        return ("settled", "title declares a Brian ruling")
+    if title.startswith(_STREAM_PREFIXES) or any(
+            x in title.lower() for x in _STREAM_SUBSTR):
+        return ("stream", "stream/system item - capture is the "
+                          "record")
+    return None
+
+
+def apply_gate(cap, verdict, dry_run=False):
+    kind, detail = verdict
+    if kind == "settled":
+        return "wf3"
+    if dry_run:
+        return kind
+    _gate_pg(
+        "UPDATE atlas.scattered_captures SET status='triaged', "
+        "recommendation=%s, ruling_why=%s, triaged_at=now() "
+        "WHERE id=%s",
+        ("duplicate" if kind == "duplicate" else "stream-filed",
+         f"FRONT-GATE: {detail}", cap["id"]))
+    return kind
+
+
+def gate_selftest():
+    failures = 0
+
+    def check(label, cap, batch, expected):
+        nonlocal failures
+        got = front_gate(cap, batch)
+        kind = got[0] if got else None
+        ok = kind == expected
+        failures += 0 if ok else 1
+        print(f"GATE {label}: {kind} (expected {expected}) "
+              f"{'PASS' if ok else 'FAIL'}")
+
+    body = ("The crossover draft opens with the county fair "
+            "call and ends on the shared radio scene, take two.")
+    batch = {_body_key(body): 111}
+    check("copy-in-batch",
+          {"id": 222, "title": "Substack draft", "raw_text": body},
+          batch, "duplicate")
+    check("settled-title",
+          {"id": 223, "title": "RULED - every monthly goal should "
+                              "be verified monthly (Brian)",
+           "raw_text": "A short record of the ruling itself."},
+          {}, "settled")
+    check("news-stream",
+          {"id": 224, "title": "Miniflux: Bitcoin holders have "
+                              "received eCash",
+           "raw_text": "Feed article body, long enough to test."},
+          {}, "stream")
+    check("daily-stats-stream",
+          {"id": 225, "title": "DUOL daily stats 2026-11-09",
+           "raw_text": "Numbers for the day, as recorded here."},
+          {}, "stream")
+    check("system-chatter-stream",
+          {"id": 226, "title": "HOURLY ORDER 2026-11-08 19:00 - "
+                              "priority resort",
+           "raw_text": "The system's own order to itself, again."},
+          {}, "stream")
+    check("real-idea-passes",
+          {"id": 227, "title": "Idea: a quieter routine for the "
+                              "fleet room",
+           "raw_text": "A passing thought worth a decision."},
+          {}, None)
+    check("real-decision-passes",
+          {"id": 228, "title": "Should we buy the second M40 "
+                              "at $115?",
+           "raw_text": "A genuine either/or for the board."},
+          {}, None)
+    print("GATE_" + ("FAILED" if failures else "OK"))
+    return 1 if failures else 0
+
+
 def run(dry_run=False):
     rechecks = send_due_rechecks(dry_run=dry_run)
     process_orphans(dry_run=dry_run)
@@ -2622,8 +2760,28 @@ def run(dry_run=False):
     if not caps:
         print("scatter clerk: no new raw captures")
         return [], [], rechecks
+    batch_keys = {}
+    gated = []
+    survivors = []
     for cap in caps:
-        cap["_sort"] = classify(cap)
+        verdict = front_gate(cap, batch_keys)
+        key = _body_key(cap.get("raw_text") or cap.get("raw"))
+        if key and cap.get("id"):
+            batch_keys.setdefault(key, cap["id"])
+        if verdict is None:
+            survivors.append(cap)
+            continue
+        outcome = apply_gate(cap, verdict, dry_run=dry_run)
+        gated.append((cap["id"], verdict[0], verdict[1]))
+        print(f"gate {verdict[0]} capture #{cap['id']} "
+              f"({verdict[1]})")
+        if outcome == "wf3":
+            cap["_sort"] = ("wf3", [f"front-gate: {verdict[1]}"])
+            survivors.append(cap)
+    caps = survivors
+    for cap in caps:
+        if "_sort" not in cap:
+            cap["_sort"] = classify(cap)
     wf3_caps = [c for c in caps if c["_sort"][0] == "wf3"]
     board_caps = [c for c in caps if c["_sort"][0] != "wf3"]
     wf3_results = []
@@ -2656,6 +2814,13 @@ def run(dry_run=False):
                 f"Scatter clerk packeted {len(board_caps)} new "
                 f"capture(s) into {len(keys)} board packet(s): "
                 f"{', '.join(keys)}",
+                origin="system")
+        if gated:
+            pm_core.decide(
+                cur, "scatter-clerk",
+                f"Front gate dispositioned {len(gated)} capture(s) "
+                f"before judgment: "
+                f"{', '.join('#%d %s' % (i, k) for i, k, _d in gated)}",
                 origin="system")
         if wf3_results:
             kept = [r for r in wf3_results if r["outcome"] == "kept"]
@@ -3106,6 +3271,9 @@ def main(argv=None):
     run(dry_run=dry)
     return 0
 
+
+if len(sys.argv) > 1 and sys.argv[1] == "--gate-selftest":
+    sys.exit(gate_selftest())
 
 if __name__ == "__main__":
     sys.exit(main())

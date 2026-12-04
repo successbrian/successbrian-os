@@ -65,6 +65,7 @@ CLI:
 
 import datetime as dt
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(
@@ -200,6 +201,83 @@ def usable_gaps(busy, shifts, window_start, window_end,
                             "shift — light only")
                     break
         out.append((s, e, note))
+    return out
+
+
+TASK_TITLE_RE = re.compile(
+    r"^(check|book|buy|call|pay|renew|order|reserve|confirm|"
+    r"remind|pick up|schedule|submit|file|print)\b", re.I)
+
+
+def find_conflicts(events):
+    """events: [(id, title, start, end, etype, all_day)] ->
+    conflict strings. The prevention pass (Brian 2026-12-04:
+    systems research the record and stop issues before they
+    happen):
+      - a TIMED non-shift event sitting inside a shift is a
+        double-booking against work;
+      - two timed non-shift events overlapping is a
+        double-booking, UNLESS one contains the other and
+        they share a name stem (a convention and its own
+        sub-events are one complex, not a conflict), or one
+        of them is a task pinned to the day (a 'Book ...' /
+        'Check ...' item does not occupy the day);
+      - a 'travel day' event that touches no multi-day event
+        is an orphan satellite — a piece in the wrong place.
+    ALL-DAY events never conflict: they are markers on a
+    date (a holiday, a release day, an appointment whose
+    hour is not recorded), not bookings of hours. The first
+    live run flagged 19 of them as 'conflicts' — a warning
+    that cries wolf on markers teaches the user to ignore
+    warnings, which is worse than no warning.
+    """
+    out = []
+    timed = [e for e in events if not e[5]]
+    shifts = [e for e in timed if e[4] == "shift"]
+    others = [e for e in timed if e[4] != "shift"]
+    # Only PRESENCE events can conflict with a shift: an
+    # appointment, a meeting, anything with a location —
+    # something that needs Brian somewhere. A TV episode's
+    # air time inside a shift is not a double-booking; the
+    # second live run flagged two Survivor episodes, and a
+    # warning that flags television teaches ignoring.
+    for eid, title, s, e, _t, _ad, presence in others:
+        if not presence:
+            continue
+        for _sid, stitle, ss, se, _st, _sad, _sp in shifts:
+            if s < se and ss < e:
+                out.append(
+                    "'%s' (%s) overlaps a work shift (%s)"
+                    % (title, s.date(), stitle))
+                break
+    for i, (aid, atitle, a_s, a_e, _at, _aad, _ap) in             enumerate(others):
+        for bid, btitle, b_s, b_e, _bt, _bad, _bp in others[i + 1:]:
+            if a_s < b_e and b_s < a_e:
+                contained = (a_s <= b_s and b_e <= a_e) or \
+                            (b_s <= a_e and a_e <= b_e)
+                same_complex = atitle[:12].lower() == \
+                    btitle[:12].lower()
+                if contained and same_complex:
+                    continue
+                if TASK_TITLE_RE.match(atitle.strip()) or \
+                        TASK_TITLE_RE.match(btitle.strip()):
+                    continue
+                out.append(
+                    "'%s' and '%s' overlap (%s / %s)"
+                    % (atitle, btitle, a_s.date(), b_s.date()))
+    multi = [(s.date(), e.date())
+             for _i, _t, s, e, _ty, _ad, _p in events
+             if e and (e.date() - s.date()).days >= 1]
+    for eid, title, s, e, _t, _ad, _p in others:
+        if "travel day" in title.lower():
+            near = any(abs((s.date() - ms).days) <= 1 or
+                       abs((s.date() - me).days) <= 1
+                       for ms, me in multi)
+            if not near:
+                out.append(
+                    "'%s' (%s) is a travel day that touches "
+                    "no multi-day event — an orphan"
+                    % (title, s.date()))
     return out
 
 
@@ -472,6 +550,73 @@ def collect_flags(conn):
                     "pileup:%d" % fid,
                     "pile-up in front of firm date '%s' (%s): "
                     "%s" % (ftitle, fday, "; ".join(warns))))
+        # prevention pass: conflicts, orphans, cleared
+        # gates never unlocked, placeholders aging unexplained
+        cur.execute(
+            "SELECT id, title, start_at, COALESCE(end_at, "
+            "start_at + interval '1 hour'), event_type, "
+            "all_day, (event_type IN ('appointment', "
+            "'meeting') OR (location IS NOT NULL AND "
+            "location <> '')) FROM life_calendar.events "
+            "WHERE start_at > now() - interval '1 day' AND "
+            "start_at < now() + interval '120 days' ORDER BY "
+            "start_at")
+        evs = cur.fetchall()
+        for i, conflict in enumerate(find_conflicts(evs)):
+            flags.append(("conflict:%d:%s"
+                          % (i, conflict[:24]), conflict))
+        cur.execute(
+            "SELECT b.id, b.title, a.title FROM "
+            "life_calendar.event_links l JOIN "
+            "life_calendar.events a ON a.id = l.from_event_id "
+            "JOIN life_calendar.events b ON b.id = "
+            "l.to_event_id WHERE l.kind = 'gated_by' AND "
+            "COALESCE(a.end_at, a.start_at) < now() AND "
+            "(b.description ILIKE '%TBD: confirm%' OR "
+            "b.notes ILIKE '%GATE%')")
+        for bid, btitle, atitle in cur.fetchall():
+            flags.append((
+                "gate-may-have-cleared:%d" % bid,
+                "'%s' is still parked as gated, but its gate "
+                "event '%s' has ended — the system cannot "
+                "tell whether the gate itself cleared; that "
+                "is Brian's to confirm" % (btitle, atitle)))
+        cur.execute(
+            "SELECT e.id, e.title FROM life_calendar.events e "
+            "WHERE e.description ILIKE '%TBD: confirm%' AND "
+            "e.created_at < now() - interval '60 days' AND "
+            "NOT EXISTS (SELECT 1 FROM "
+            "life_calendar.event_links l WHERE l.to_event_id "
+            "= e.id AND l.kind = 'gated_by')")
+        for eid, title in cur.fetchall():
+            flags.append((
+                "placeholder-aging:%d" % eid,
+                "'%s' has sat as an unconfirmed placeholder "
+                "for 60+ days with no gate explaining it — "
+                "still real?" % title))
+        cur.execute(
+            "SELECT e.id, e.title, e.start_at FROM "
+            "life_calendar.events e WHERE e.is_firm AND "
+            "(e.end_at IS NULL OR e.end_at::date = "
+            "e.start_at::date) AND e.start_at > now() AND "
+            "e.start_at < now() + interval '30 days'")
+        for eid, title, estart in cur.fetchall():
+            if TASK_TITLE_RE.match(title.strip()):
+                continue  # the item IS the task; a task
+                # needs no preparation aimed at it
+            cur.execute(
+                "SELECT count(*) FROM "
+                "successbrian_os.prep_items i JOIN "
+                "successbrian_os.prep_checklists c ON c.id = "
+                "i.checklist_id WHERE i.due_date = %s OR "
+                "c.event_id = %s", (estart.date(), eid))
+            covered = cur.fetchone()[0]
+            if not covered:
+                flags.append((
+                    "deadline-no-prep:%d" % eid,
+                    "firm date '%s' lands %s with no prep "
+                    "item or checklist visibly aimed at it"
+                    % (title, estart.date())))
         # the second store: dated items sitting stale
         cur.execute(
             "SELECT count(*) FROM successbrian_os.life_calendar "
@@ -606,6 +751,44 @@ def selftest():
     check(any("buffer is gone" in w for w in buffered),
           "a predecessor finishing 1 day before a firm date "
           "warns")
+    d0 = dt.datetime(2026, 12, 9, 7, 0,
+                     tzinfo=dt.timezone.utc)
+    evs = [
+        (1, "Crew 2 (Wednesday)", d0,
+         d0 + dt.timedelta(hours=8), "shift", False, False),
+        (2, "VA Appointment", d0 + dt.timedelta(hours=2),
+         d0 + dt.timedelta(hours=3), "appointment", False,
+         True),
+        (3, "Some Convention — Day 1",
+         d0 + dt.timedelta(days=2), d0 + dt.timedelta(days=4),
+         "personal", False, False),
+        (4, "Some Convention — autographs",
+         d0 + dt.timedelta(days=2, hours=3),
+         d0 + dt.timedelta(days=2, hours=4), "personal", False,
+         False),
+        (5, "Trip — travel day: out", d0 + dt.timedelta(days=9),
+         d0 + dt.timedelta(days=9, hours=2), "personal", False,
+         False),
+        (6, "Christmas", d0, d0 + dt.timedelta(hours=24),
+         "holiday", True, False),
+        (7, "Survivor S51 E12", d0 + dt.timedelta(hours=1),
+         d0 + dt.timedelta(hours=2), "personal", False, False),
+    ]
+    confs = find_conflicts(evs)
+    check(any("overlaps a work shift" in c for c in confs),
+          "a timed appointment inside a shift is flagged")
+    check(not any("Survivor" in c for c in confs),
+          "a TV episode airing during a shift is not a "
+          "conflict — it needs nothing of Brian")
+    check(not any("Christmas" in c for c in confs),
+          "an all-day marker never conflicts — it marks a "
+          "date, it does not book hours")
+    check(not any("autographs" in c for c in confs),
+          "a convention and its own sub-event are one "
+          "complex, not a conflict")
+    check(any("orphan" in c for c in confs),
+          "a travel day touching nothing is flagged as an "
+          "orphan")
     print("SELFTEST %s: %d failure(s)"
           % ("FAILED" if fails else "OK", len(fails)))
     return 1 if fails else 0

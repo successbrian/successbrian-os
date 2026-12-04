@@ -99,6 +99,22 @@ what it needs to do."
 Name: deferred by Brian 2026-12-03 ("no idea on a name right
 now"); "the Finisher" is the working job title until he names it.
 
+## 2d. Reporting: several times a week (Brian's ruling, 2026-12-03 20:43)
+
+Asked how it may interrupt, Brian ruled: "it can speak to me, I
+am going to want it to report to me several times a week - but it
+spends a lot of time working hard."
+
+- **Digest reports, several times a week,** on Telegram: what
+  finished, how the piles moved, what (if anything) needs him.
+  Short. Keyed to the work cycle, not to a time of day.
+- **It may speak between digests** for the genuine either/or and
+  for alarms - permission to interrupt is granted; the "as
+  little as possible" rule governs volume, not access.
+- **The ratio is the point:** reporting is a small fraction of
+  its cycles. Most of its existence is work. A Finisher that
+  narrates is failing its charter.
+
 ## 3. The model bench: Sonic primarily, the whole bench on call
 
 The foreman routes each step to the model that fits it:

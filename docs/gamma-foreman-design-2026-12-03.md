@@ -31,19 +31,34 @@ the tray-resort work traced to that dumbness, not to the model:
 The foreman converts gamma from a rented engine into a resident
 worker that can be handed OUTCOMES.
 
-## 2. Form: an OpenClaw agent on gamma
+## 2. Form: a resident agent on gamma - FRAMEWORK OPEN
 
-Gamma already hosts Brian's OpenClaw establishment — the bus
-machinery itself lives inside the lead agent's workspace (the one
-InstantlyClaw calls Meghan CEO). The foreman is therefore NOT a new
-runtime. It is a new OpenClaw agent instance on gamma, provisioned
-the same way Brian's other agents are, living alongside them.
+DECISION POINT (Brian, 2026-12-03 20:16 CST - he asked whether it
+needs to be OpenClaw rather than Hermes; Spencer's first draft
+baked OpenClaw in, and that was Spencer's lean, not Brian's rule):
 
-- Working title in this design: "the Foreman". Naming is Brian's
-  call (his standing rule: the user names the agent).
-- It runs under the same discipline Brian set 2026-11-14: gamma
-  agents do not spawn private chat sessions as memory; they write
-  facts to the common shared brain.
+- For OpenClaw: gamma's existing establishment is OpenClaw - the
+  bus machinery lives inside the lead OpenClaw agent's workspace,
+  the gamma-local agents the foreman must work beside are OpenClaw
+  agents, and the node regime there is OpenClaw-shaped.
+- For Hermes: Brian's daily-driver agents (Altair, Lyra) and his
+  fixer agent are Hermes; his serious agent use migrated toward
+  Hermes from April 2026. If the foreman is to be chatted with and
+  trusted like Altair, Hermes is where Brian's trust already sits.
+- What does NOT decide it: interop. The commons (Telegram, the
+  bus, the shared brain) are framework-neutral - a Hermes foreman
+  can talk to OpenClaw agents exactly as well as an OpenClaw one.
+  Colocation is a convenience, not a requirement.
+
+Everything else in this design - the Sonic mind, the Telegram
+door, the work orders, the scoped role - is framework-agnostic and
+stands under either choice. Brian rules; the design records it.
+
+Whichever framework: the foreman is provisioned as a new agent
+instance on gamma, alongside the existing establishment, and runs
+under the discipline Brian set 2026-11-14: gamma agents do not
+spawn private chat sessions as memory; they write facts to the
+common shared brain.
 
 ## 3. The two-tier mind
 
@@ -65,7 +80,7 @@ the same way Brian's other agents are, living alongside them.
 
 ## 4. How Brian talks to it: Telegram
 
-- A dedicated Telegram bot for the foreman, via OpenClaw's Telegram
+- A dedicated Telegram bot for the foreman, via the framework's Telegram
   channel support, running on gamma with long-polling (no public
   port on a rented box).
 - Gated: the bot answers Brian's Telegram account only (allowlist
@@ -162,7 +177,7 @@ scoped by permissions, not by instructions:
 
 - Does not move alpha's Sonic, Penny, or Morpheus.
 - Does not give the foreman any outbound send/post/buy ability.
-- Does not create a new agent runtime; it provisions an agent in
-  the establishment gamma already runs.
+- Does not create a new agent runtime; it provisions an agent
+  in a framework Brian already runs (OpenClaw or Hermes - sec. 2).
 - Does not let chat (Telegram) become a system of record; the bus
   and the shared brain remain the record.

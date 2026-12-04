@@ -13,6 +13,14 @@ priced) with nobody noticing. This tracker is the live system:
            /etc/cron.d/dealsdesk-* as a job in cron_jobs, plus the
            Muse-side daily jobs (source='muse-cron', run history
            lives in the Muse scheduler — no run rows fabricated).
+           Agent-side jobs (Brian, 2026-12-04: one common cron system):
+           Hermes cron jobs (Altair's profile store, source=
+           'hermes-cron') and OpenClaw gateway cron jobs (Meghan,
+           source='openclaw-cron') are registered the same way; their
+           run history lives in their own stores (Hermes executions.db,
+           OpenClaw openclaw.sqlite) — no run rows fabricated here
+           either; audit marks them 'unknown' until the v2 evidence
+           sync reads those stores.
   audit  — for each active job DUE on a date, write one cron_runs
            row (scheduled-vs-actual). Evidence is the job's log
            file mtime/size that day. A job with no log evidence past
@@ -342,6 +350,9 @@ def do_sync(cur):
     upsert_job(cur, slug, "Cron Time Tracker", SELF_COMMAND,
                SELF_SLUG_SCHEDULE, "alpha-crontab", SELF_LOG,
                cadence_of(SELF_SLUG_SCHEDULE))
+    # agent-side jobs (Hermes/Altair + OpenClaw/Meghan) — one registry
+    for k, v in sync_agent_crons(cur).items():
+        counts[k] = v
     # Muse-side jobs
     for slug, name, sched, cad, _hhmm in CLAUDE_JOBS:
         upsert_job(cur, slug, name,
@@ -363,6 +374,118 @@ def do_sync(cur):
              AND NOT (job_slug = ANY(%s))""", (list(seen),))
     retired = cur.rowcount
     return counts, retired
+
+
+
+# ---------- agent cron sources (one common cron system) ----------
+
+HERMES_ALTAIR_JOBS = "/home/successbrian/.hermes/profiles/altair/cron/jobs.json"
+OPENCLAW_NODE_BIN = ("/home/successbrian/.local/share/fnm/"
+                     "node-versions/v22.22.3/installation/bin")
+
+
+def agent_slug(prefix, name, jid):
+    base = re.sub(r"[^a-z0-9]+", "-", (name or "job").lower()).strip("-")
+    return f"{prefix}-{base[:48]}-{str(jid)[:8]}"
+
+
+def _set_status(cur, slug, enabled):
+    cur.execute(
+        "UPDATE successbrian_os.cron_jobs SET status=%s WHERE job_slug=%s",
+        ("active" if enabled else "paused", slug))
+
+
+def _retire_source(cur, source, seen):
+    cur.execute(
+        """UPDATE successbrian_os.cron_jobs SET status='retired'
+           WHERE source=%s AND NOT (job_slug = ANY(%s))""",
+        (source, list(seen)))
+    return cur.rowcount
+
+
+def sync_agent_crons(cur):
+    """Register Hermes (Altair) + OpenClaw (Meghan) cron jobs into the
+    same cron_jobs registry the crontab/Muse sources use. Statuses
+    mirror each store's enabled flag. A source whose store cannot be
+    read is skipped entirely — its rows are never retired on a
+    failed read."""
+    counts = {}
+    # Hermes — Altair's profile cron store
+    try:
+        with open(HERMES_ALTAIR_JOBS) as f:
+            hjobs = json.load(f)
+        hjobs = hjobs if isinstance(hjobs, list) else hjobs.get("jobs", [])
+    except Exception as e:
+        print(f"sync_agent_crons: hermes store unreadable ({e}); skipped")
+        hjobs = None
+    if hjobs is not None:
+        seen = set()
+        n = 0
+        for j in hjobs:
+            sched = j.get("schedule") or {}
+            expr = sched.get("expr") or sched.get("display") or ""
+            if not expr:
+                continue
+            slug = agent_slug("hermes-altair", j.get("name"), j.get("id", ""))
+            seen.add(slug)
+            cmd = redact(
+                f"Hermes cron {j.get('id')}: "
+                f"script={j.get('script') or '-'} "
+                f"skill={j.get('skill') or '-'} "
+                f"deliver={j.get('deliver') or '-'}")
+            upsert_job(cur, slug, f"{j.get('name')} (Hermes/Altair)",
+                       cmd, expr, "hermes-cron", None,
+                       cadence_of(expr),
+                       goal_cluster="hermes-cron: run history lives in "
+                                    "the Hermes cron store "
+                                    "(executions.db); audit evidence v2")
+            _set_status(cur, slug, bool(j.get("enabled")))
+            n += 1
+        counts["hermes-cron"] = n
+        counts["hermes-cron-retired"] = _retire_source(
+            cur, "hermes-cron", seen)
+    # OpenClaw — Meghan's gateway cron store (via the gateway CLI)
+    oj = None
+    try:
+        env = dict(os.environ)
+        env["PATH"] = OPENCLAW_NODE_BIN + ":" + env.get("PATH", "")
+        r = subprocess.run(["openclaw", "cron", "list", "--json"],
+                           capture_output=True, text=True, env=env,
+                           timeout=60)
+        if r.returncode == 0:
+            oj = json.loads(r.stdout).get("jobs", [])
+        else:
+            print("sync_agent_crons: openclaw cron list failed: "
+                  + (r.stderr or "")[:200])
+    except Exception as e:
+        print(f"sync_agent_crons: openclaw store unreadable ({e}); skipped")
+    if oj is not None:
+        seen = set()
+        n = 0
+        for j in oj:
+            sched = j.get("schedule") or {}
+            expr = sched.get("expr") or ""
+            if not expr:
+                continue
+            slug = agent_slug("openclaw-main", j.get("name"), j.get("id", ""))
+            seen.add(slug)
+            payload = j.get("payload") or {}
+            cmd = redact(
+                f"OpenClaw cron {j.get('id')}: agent={j.get('agentId')} "
+                f"target={j.get('sessionTarget')} "
+                f"kind={payload.get('kind')}")
+            upsert_job(cur, slug, f"{j.get('name')} (OpenClaw/Meghan)",
+                       cmd, expr, "openclaw-cron", None,
+                       cadence_of(expr),
+                       goal_cluster="openclaw-cron: run history lives in "
+                                    "the OpenClaw gateway store "
+                                    "(openclaw.sqlite); audit evidence v2")
+            _set_status(cur, slug, bool(j.get("enabled")))
+            n += 1
+        counts["openclaw-cron"] = n
+        counts["openclaw-cron-retired"] = _retire_source(
+            cur, "openclaw-cron", seen)
+    return counts
 
 
 # ---------- audit ----------
@@ -486,6 +609,9 @@ def file_report(cur, d, stats, missed_names):
         "- exit_code and duration_sec stay NULL: they cannot be "
         "known from log evidence and are never invented.",
         "- Jobs sharing one log file share its evidence.",
+        "- Agent-side jobs (sources hermes-cron / openclaw-cron) are "
+        "registered here; their run history lives in their own stores, "
+        "so they audit as 'unknown' until the v2 evidence sync.\n"
         "- Muse-side jobs (source=muse-cron) are registered here; "
         "their run history lives in the Muse scheduler and their "
         "rows stay 'unknown' on alpha - no run rows are fabricated.",

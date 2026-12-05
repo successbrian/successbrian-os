@@ -1,202 +1,112 @@
 #!/usr/bin/env python3
-"""Discussion Chew Worker - Einstein pre-chews Brian's held discussion tasks.
+"""Discussion Chew Worker - Einstein (REAP 150B) chews held
+discussion tasks so each item reaches Brian pre-chewed: worked
+against the record, with a prepared disposition.
 
-Brian (2026-12-05 12:48 CST): "it's nice if reap 150b can chew through
-when it can." The ecosystem-future-planning project carries discussion
-tasks (pm_steps kind='discussion', status='held_brian') that gate the
-project until Brian discusses and plans each one. This worker sends
-each task to Einstein (REAP 150B on gamma) as standard feeder packets
-at FILLER bus priority (2) - chewing never competes with chat
-(30/20/10), intake/clerk (5), project work (4), or upkeep (3). Replies
-land in successbrian_os.outbox as inference_result rows (the proven
-road back: verdict_applier.py and knowledge_return.py consume the
-same rows).
+Commissioned by Brian 2026-12-05 12:48 CST ("it's nice if reap 150b
+can chew through when it can"); packet standard replaced 2026-12-05
+per the reap-packet deep dig (research_notes/
+reap-packet-deep-dig-20261205/report.md): the OUTSTANDING-PACKET
+pipeline. Assembly is a multi-step build of written queue jobs,
+orchestrated here under creator 'packet-assembly' (never 'sonic' -
+the coded CREATOR_SCOPE rule limits a sonic creator to
+Morpheus/Penny jobs, and this pipeline needs Sonic-tier jobs):
 
-TWO-PASS DISPOSITION (Brian's quality correction, 2026-12-05 13:11
-CST: "i want real excellent outstanding answers. not just a
-'completion'"). Completion is plumbing; excellence is the product.
-Pass 1 DRAFTS the disposition. Pass 2 is a DEEPEN packet: Einstein
-receives its own draft plus the record material and must attack it -
-what is shallow, what is asserted without record support, what is
-missing, where the recommendation is weak - then rewrite it
-deepened. The DEEPENED version is written back to the task record as
-einstein_prepared; the draft stays on the record as einstein_draft,
-marked as draft. If the deepen pass fails, the draft stands as the
-prepared disposition, labeled deepened=false - never silently
-upgraded. Items prepared under packet v1/v2 (single-pass) are
-re-chewed through the two-pass pattern once.
+  Step 0 SELECT (deterministic, here): held discussion tasks whose
+    package is missing or below the current packet version.
+  Step 1 FETCH (morpheus_queue 'packet-fetch' jobs, one per source
+    class, tools/pm/packet_assembly.py via engine_runner handlers):
+    second-brain cluster, rulings (ruling_census +
+    altair.brian_decisions + SB decisions), PM history, Atlas walk,
+    calendar/capacity, desk/people named lookups, live probes.
+    Fragments carry provenance; empty searches return ABSENCE
+    records, never inferred negatives.
+  Step 2 RECONCILE (morpheus_queue 'packet-reconcile'): dedupe,
+    conflict-pairing (both sides cited), LIVE-VERIFY of numeric
+    claims (record facts go stale).
+  Step 3 SYNTHESIZE (one sonic_queue 'chat' job): selects decisive
+    fragments per package section, writes knows/unknowns/
+    constraints, drafts the thinking assignment, lays the section
+    plan (rich topics get more sections, never fatter cut-up facts).
+  Step 4 PACKETIZE (deterministic, here): the 7-section package -
+    1 THE QUESTION, 2 WHAT WE KNOW, 3 WHAT WE DON'T KNOW,
+    4 CONSTRAINTS THAT BIND, 5 RELATED FACTS, 6 CONFLICTS ON
+    RECORD, 7 THE THINKING ASSIGNMENT - split into feeder-chain
+    packets (chain_index/chain_total, probes discussion-chew-<id>-
+    s<n> and -final), dispatched on the gamma bus at priority 2
+    (filler lane; chewing never competes with chat/intake/clerk).
+  Step 5 EINSTEIN: section passes -> final integration pass ->
+    DEEPEN pass (Einstein attacks its own draft, rewrites deepened;
+    the draft stays on record marked as draft).
+  Step 6 COLLECT -> Sonic citation spot-check ('chat' job) ->
+    write back: einstein_prepared on the pm_steps payload (full
+    text + parsed fields + gist), einstein_package beside it, and
+    the decision_queue row flagged prepared with the gist.
 
-PACKET STANDARD (Brian's quality bar, 2026-12-05 13:09 CST: "let's
-assemble extremely good packets" - at the 500-token ceiling,
-selection IS the quality):
-  1. The exact question, in the task's own terms - one topic.
-  2. Decisive record material, SELECTED not dumped: verbatim
-     fragments with their ids/dates - never summaries of summaries.
-  3. The standing constraints that genuinely bear on this topic,
-     stated as constraints, so the disposition cannot recommend
-     what a ruling already forbids.
-  4. A precise ask (settled with citations / genuinely open /
-     recommended disposition) plus, if residue remains, ONE
-     narrowed question for Brian, context attached.
-  5. A clean return shape: SETTLED / OPEN / RECOMMENDATION /
-     RESIDUE QUESTION as labeled fields, parsed back into distinct
-     payload fields without re-interpreting prose.
-The 500-token completion ceiling is a RELIABILITY standard (proven
-16/16, 2026-11-12); it is not treated as proof of answer quality.
-
-HARD RULES:
+HARD RULES (Brian's commission):
   - Einstein PREPARES, never rules. This worker never changes a
-    task's status; held_brian tasks close only by Brian's ruling
-    write-back (decision_queue.py). Every disposition is labeled an
-    Einstein-prepared draft wherever it lands.
-  - Opportunistic: gamma busy or down means "not this cycle" - log
-    one line, exit 0, no retry storm, no failure spam.
-  - Scope: project ecosystem-future-planning discussion tasks only.
+    task's status; held_brian closes only by Brian's ruling
+    write-back. merge_payload even guards on status='held_brian'.
+  - Opportunistic: bus/Einstein busy or down -> wait quietly (no
+    retry storms, no failure spam; log and move on). Per-item
+    completion window is 24h; gamma's 900s per-pass runway is a
+    per-pass limit, not a deadline - time is bought with sections.
+  - REAP_MAX_TOKENS is NOT raised here (500 proven for reliability
+    2026-11-12, never for quality; a visibly flattening budget is
+    reported as a finding, not patched over).
 
-Modes: run | dry-run | status | selftest
-Timer: discussion-chew.timer (systemd user, every 30 min - matches
-the verdict_applier cadence; Einstein's passes take minutes on
-gamma's runway, and filler priority means packets only run when
-gamma is otherwise idle).
+Run by the discussion-chew.timer user timer every 30 minutes.
+State lives on each task's payload under 'assembly' (plus the
+einstein_draft / einstein_prepared / einstein_package records).
+Interim (v1-v3) dispositions are archived under
+'superseded_dispositions' when a task is re-chewed to this
+standard - kept on record, marked superseded, never deleted.
+
+Usage:
+  discussion_chew_worker.py run [--dry] [--only STEP_ID]
+  discussion_chew_worker.py status
+  discussion_chew_worker.py selftest
 """
 import json
+import os
 import re
 import sys
 from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, "/home/successbrian/successbrian-os/tools")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sbos_common as S  # noqa: E402
+import packet_assembly as PA  # noqa: E402
 
 PROJECT_KEY = "ecosystem-future-planning"
 SOURCE = "discussion-chew-worker"
-BUS_PRIORITY = 2  # filler lane (Brian 2026-11-15): planning rounds, backlog passes
-PACKET_VERSION = 3  # v3 = two-pass (draft -> deepen); v1/v2 single-pass get re-chewed
-# PACKET ASSEMBLY is a replaceable module (Brian, 2026-12-05 13:22):
-# the build_prompt / build_deepen_prompt / resolve_sources functions
-# below implement the INTERIM assembly standard (the 13:09 quality
-# bar). A deep dig is re-speccing packet assembly (multi-step Sonic +
-# Morpheus assembly; the whole picture for Einstein; generous async
-# windows) - when its standard lands
-# (research_notes/reap-packet-deep-dig-20261205), drop it in here in
-# place of these functions; the worker plumbing (dispatch / consume /
-# write-back / timer) does not change.
-ASSEMBLY_STANDARD = "interim-2026-12-05-quality-bar"
-MAX_DISPATCH_PER_RUN = 3
-STALE_DISPATCH_HOURS = 24   # dispatched, no reply in 24h -> treat as lost, re-chew
-FAILED_RETRY_HOURS = 6      # failed pass -> quiet backoff before one re-chew
-EXCERPT_BUDGET = 1500       # chars of record fragments per packet, whole-sentence cut
+CREATOR = PA.CREATOR               # 'packet-assembly' (dig spec)
+BUS_PRIORITY = 2                   # filler lane (Brian 2026-11-15)
+QUEUE_PRIORITY = 10                # below default engine-queue work
+PACKET_VERSION = 4                 # v4 = outstanding-packet pipeline
+ASSEMBLY_STANDARD = PA.STANDARD
+MAX_NEW_ASSEMBLIES_PER_RUN = 2
+MAX_EINSTEIN_PER_RUN = 3
+STALE_LEG_HOURS = 24               # Einstein leg unanswered -> re-send
+STAGE_RETRY_HOURS = 6              # failed queue stage -> quiet backoff
+MAX_STAGE_RETRIES = 2
+MAX_LEG_RESENDS = 2
 
-UNIVERSAL_CONSTRAINTS = [
-    "Einstein prepares, Brian rules: this disposition is a draft. "
-    "Anything only Brian can decide (rulings, money, outward "
-    "actions) is never recommended as decided - it returns as the "
-    "one residue question.",
-    "Nothing in this item is decided or authorized yet; it was "
-    "filed 2026-12-05 as planned talking.",
-]
-
-# Standing constraints that genuinely bear on each topic (keyed by the
-# d-number in the step_key). Only what changes the answer is included.
-TOPIC_CONSTRAINTS = {
-    1: ["The only standing seats are Altair (Sr VP, daily talker) and "
-        "Meghan (CEO). Specialists are profile TEMPLATES that spin up "
-        "on demand, run their tasks, and die - never standing "
-        "processes.",
-        "ONE Oliabo specialist does everything Oliabo-specific; the "
-        "retired oliabo-* city roster does not come back."],
-    2: ["Agents stay thin; shared machinery is built once into "
-        "SuccessBrian OS. Every process writes tasks (decompose, "
-        "dispatch, integrate) instead of grinding inline.",
-        "Specialists run on spun Sonic capacity, not on Altair's "
-        "chat slot."],
-    3: ["The two seats are the keepers; SuccessBrian OS is the "
-        "front-end OS and any framework under a seat is an "
-        "implementation detail. Meghan's only chat surface is "
-        "Telegram."],
-    4: ["Altair's direct chat interfaces are exactly TUI, RoadChat, "
-        "and Telegram. Sonic-only: no fallback model lanes anywhere."],
-    5: ["Brian's records live in the ecosystem's data stores "
-        "(PostgreSQL, the second brain) - never in md files; details "
-        "go into the second brain with a date."],
-    6: ["Sonic-only, no fallbacks. Sonic is single-slot and currently "
-        "swap-degraded; chat responsiveness is the design goal the "
-        "memory lever serves."],
-    7: ["Admin/recovery paths are not chat interfaces; nothing "
-        "outward-facing gets loosened without Brian's explicit call."],
-    8: ["Altair is the daily talker: no fix that takes his live "
-        "operation down or risks his live state."],
-    9: ["Running items are ruled by Brian one at a time, each "
-        "presented with what it does in plain words. Enrichment is "
-        "internal; reach-out needs Brian's approval."],
-    10: ["Extract value, then delete. The names of deleted things "
-         "are kept as design candidates. In the alpha repo, commits "
-         "add exact paths only - never git add -A."],
-    11: ["All agent skills live in ONE shared library "
-         "(successbrian-os/agent-skills/). Sonic-only: DeepSeek "
-         "cloud was removed by ruling (2026-12-04/05), Einstein "
-         "(local REAP via Colibri) is not the cloud API."],
-    12: ["The salvaged set is parked non-discoverable in the library; "
-         "what becomes discoverable is Brian's curation call."],
-    13: ["Sonic-only, no fallbacks anywhere. The daily cloud lanes "
-         "(Groq, b.ai) exist in the system but are not wired as "
-         "primaries or fallbacks."],
-    14: ["Brian's comms constraints ban standalone filler "
-         "acknowledgments, while the coded 'Ready.' ack is his own "
-         "shipped design - flag the tension; do not resolve it."],
-    15: ["RoadChat is private (it holds Brian's inbox), never a "
-         "public face. The travel laptop is Brian's machine: the "
-         "system prepares, Brian applies laptop-side changes."],
-    16: ["Snappy law: every surface runs Sonic and every process "
-         "writes tasks. Cron/system turns are not Brian intakes."],
-    17: ["Mapping and enrichment are internal; NO outreach without "
-         "Brian's explicit go. These leads were never contacted and "
-         "a recommendation never contacts them."],
-    18: ["Measuring words, not judging words - never 'cheap'; prices "
-         "and comparisons are stated plainly."],
-    19: ["A deleted profile's name on the candidate list is a "
-         "candidate, not a revival. Recorded facts stand as "
-         "recorded (225 buyers identified, zero ever contacted)."],
-    20: ["Recorded goal figures are Brian's own record; a "
-         "disposition treats them as his stated structure unless "
-         "the record itself supersedes them."],
-    21: ["The outbound email master switch is OFF and fail-closed. "
-         "systeme.io is for already-engaged contacts only, never "
-         "cold. No disposition may recommend a send."],
-    22: ["Extract-value-then-delete already ran for these profiles; "
-         "the bundles are the recovery record. The message stores "
-         "and transcripts were SAMPLED, not exhausted - state that "
-         "limit rather than treating the sample as the whole."],
-    23: ["Candidate names carry forward for the roster design only; "
-         "existing rulings (e.g. one Oliabo specialist) shape how a "
-         "name may be used. Nothing deleted is restored."],
-}
-
-HEADER = (
-    "You are Einstein, the deep-thinking seat of SuccessBrian OS. "
-    "Prepare ONE held discussion item for Brian Lathe's ruling, "
-    "working it against the record material below - reason only "
-    "over what you are given, and cite the fragments you rely on."
-)
-
-DEEPEN_HEADER = (
-    "You are Einstein, the deep-thinking seat of SuccessBrian OS. "
-    "Below is YOUR OWN DRAFT disposition for one held discussion "
-    "item, with the record material it was built from. Attack the "
-    "draft before you rewrite it: what is shallow, what is asserted "
-    "without record support, what is missing, where the "
-    "recommendation is weak or violates a standing constraint. Cut "
-    "what the record does not support, add what the record "
-    "establishes and the draft missed, and sharpen the "
-    "recommendation into the planning step Brian can act on. Then "
-    "return the disposition REWRITTEN AND DEEPENED - not the draft "
-    "with comments, the finished preparation."
+PREAMBLE = (
+    "You are Einstein (REAP 150B), the judgment seat of SuccessBrian "
+    "OS. You PREPARE; Brian Lathe rules. Nothing you return decides "
+    "or authorizes anything - a recommendation that needs Brian's "
+    "ruling comes back as the residue question, never as a decision. "
+    "Outward actions (sending, contacting, buying, publishing) are "
+    "never recommended as decided. Unknown means NOT ON RECORD - "
+    "never convert an absence into a negative fact."
 )
 
 RETURN_SHAPE = (
     "RETURN SHAPE - reply with exactly these four labeled fields, "
-    "concise, the whole reply inside the token budget:\n"
+    "the whole reply inside the token budget:\n"
     "SETTLED: what the record already establishes, with citations "
-    "([SB id] or the named source)\n"
+    "(use the [source - ref - date] citations from the package)\n"
     "OPEN: what genuinely remains undecided\n"
     "RECOMMENDATION: the draft disposition you recommend, and the "
     "planning step that follows it\n"
@@ -204,6 +114,16 @@ RETURN_SHAPE = (
     "attached - or NONE if the record settles the item"
 )
 
+SECTION_SHAPE = (
+    "Return findings for THIS SECTION ONLY, two labeled fields:\n"
+    "SETTLED: what this section's material establishes, with "
+    "citations\n"
+    "OPEN: what this section leaves undecided\n"
+    "No final disposition - the integration pass writes it."
+)
+
+
+# ------------------------------------------------------------ utilities
 
 def excerpt(text, max_chars):
     """Trim to <= max_chars at a sentence boundary when one exists."""
@@ -239,82 +159,72 @@ def as_task(row):
             "payload": json.loads(p) if isinstance(p, str) else p}
 
 
-def topic_number(step_key):
-    m = re.search(r"-d(\d+)-", step_key or "")
-    return int(m.group(1)) if m else None
+def merge_payload(step_id, patch):
+    """JSONB-merge a patch into a task's payload. Status is never in
+    the patch - this worker cannot move a held task, by construction."""
+    S.pg_exec(
+        "UPDATE successbrian_os.pm_steps SET payload = payload || %s::jsonb, "
+        "updated_at = now() WHERE id = %s AND status = 'held_brian'",
+        (json.dumps(patch), step_id))
 
 
-def constraints_for(step_key):
-    out = list(UNIVERSAL_CONSTRAINTS)
-    n = topic_number(step_key)
-    if n in TOPIC_CONSTRAINTS:
-        out += TOPIC_CONSTRAINTS[n]
+def replace_payload(step_id, payload):
+    """Full payload replace (used only by the supersede archive,
+    which must REMOVE the interim keys, something a merge cannot
+    do). Status untouched."""
+    S.pg_exec(
+        "UPDATE successbrian_os.pm_steps SET payload = %s::jsonb, "
+        "updated_at = now() WHERE id = %s AND status = 'held_brian'",
+        (json.dumps(payload), step_id))
+
+
+def load_replies(since_days=7):
+    """event_id -> (ok, text) from gamma's outbox inference_result
+    rows (the proven reply path; same read verdict_applier uses)."""
+    rows = S.pg_rows(
+        "SELECT body FROM successbrian_os.outbox "
+        "WHERE message_type = 'inference_result' "
+        "AND created_at > now() - (%s || ' days')::interval",
+        (str(since_days),))
+    out = {}
+    for r in rows:
+        try:
+            data = json.loads(rowval(r, "body", 0))
+        except Exception:
+            continue
+        if data.get("event_type") != "reap_infer":
+            continue
+        eid = data.get("event_id")
+        if eid is not None:
+            out[eid] = (bool(data.get("ok")),
+                        (data.get("result") or {}).get("text") or "")
     return out
 
 
-def resolve_sources(payload):
-    """(fragments, named): second-brain sources are fetched and the
-    decisive fragment selected (whole-sentence cut, id + topic kept
-    for citation); other sources are named, not dumped."""
-    fragments, named = [], []
-    budget = EXCERPT_BUDGET
-    for src in payload.get("sources") or []:
-        m = re.match(r"second_brain:(\d+)$", str(src).strip())
-        if m and budget > 200:
-            row = S.pg_one(
-                "SELECT topic, content FROM altair.second_brain "
-                "WHERE id = %s", (int(m.group(1)),))
-            if row:
-                take = excerpt(rowval(row, "content", 1), budget)
-                fragments.append(
-                    f'[SB {m.group(1)} - {rowval(row, "topic", 0)}] '
-                    f'"{take}"')
-                budget -= len(take)
-            else:
-                named.append(str(src))
-        else:
-            named.append(str(src))
-    return fragments, named
+QUEUE_TABLES = {"morpheus": "successbrian_os.morpheus_queue",
+                "sonic": "successbrian_os.sonic_queue"}
 
 
-def item_block(task, fragments, named):
-    p = task["payload"]
-    parts = []
-    question = (p.get("needs_from_brian") or "").strip()
-    parts.append(f"QUESTION HELD FOR BRIAN: {question or task['title']}")
-    parts.append(f"ITEM (one topic): {task['title']}")
-    parts.append(f"DETAIL: {p.get('item_text', '')}")
-    if p.get("finish_condition"):
-        parts.append(f"FINISH CONDITION: {p['finish_condition']}")
-    parts += ["", "RECORD MATERIAL (selected verbatim fragments):"]
-    parts += fragments if fragments else ["(none excerpted - the item "
-                                          "detail above is the record)"]
-    if named:
-        parts.append("NAMED SOURCES (on record, not excerpted): "
-                     + "; ".join(named))
-    parts += ["", "STANDING CONSTRAINTS (your disposition must not "
-              "violate these):"]
-    parts += [f"- {c}" for c in constraints_for(task["step_key"])]
-    return parts
+def queue_job(engine, job_id):
+    """(status, result) for one engine-queue job; result parsed from
+    its JSON text when possible."""
+    if not job_id:
+        return None, None
+    row = S.pg_one(
+        f"SELECT status, result FROM {QUEUE_TABLES[engine]} "
+        "WHERE id = %s", (job_id,))
+    if not row:
+        return None, None
+    status, result = rowval(row, "status", 0), rowval(row, "result", 1)
+    if isinstance(result, str) and result.strip():
+        try:
+            return status, json.loads(result)
+        except Exception:
+            return status, {"text": result}
+    return status, result
 
 
-def build_prompt(task):
-    """Pass 1: the draft packet."""
-    fragments, named = resolve_sources(task["payload"])
-    parts = [HEADER, ""] + item_block(task, fragments, named)
-    parts += ["", RETURN_SHAPE]
-    return "\n".join(parts)
-
-
-def build_deepen_prompt(task):
-    """Pass 2: Einstein attacks its own draft against the record."""
-    fragments, named = resolve_sources(task["payload"])
-    draft = (task["payload"].get("einstein_draft") or {}).get("text", "")
-    parts = [DEEPEN_HEADER, ""] + item_block(task, fragments, named)
-    parts += ["", "YOUR DRAFT DISPOSITION (attack it, then rewrite "
-              "it deepened):", draft, "", RETURN_SHAPE]
-    return "\n".join(parts)
-
+# ------------------------------------------------------------ reply parse
 
 _LBL = r"(?:^|\n)\s*"
 _NEXT = (r"(?=(?:^|\n)\s*(?:(?:STILL\s+)?OPEN|RECOMMENDATION|"
@@ -346,8 +256,6 @@ def parse_reply(text):
 
 
 def gist_of(text, fields=None):
-    """One-line gist for the decision queue: the recommendation,
-    trimmed; falls back to the section scan, then the head."""
     if fields and fields.get("recommendation"):
         return excerpt(fields["recommendation"], 300)
     if not text:
@@ -357,70 +265,21 @@ def gist_of(text, fields=None):
     return excerpt(body, 300)
 
 
-def merge_payload(step_id, patch):
-    """JSONB-merge a patch into a task's payload. Status is never in
-    the patch - this worker cannot move a held task, by construction."""
-    S.pg_exec(
-        "UPDATE successbrian_os.pm_steps SET payload = payload || %s::jsonb, "
-        "updated_at = now() WHERE id = %s AND status = 'held_brian'",
-        (json.dumps(patch), step_id))
-
-
-def load_replies(since_days=7):
-    """event_id -> (ok, text) from gamma's outbox inference_result rows
-    (same read verdict_applier.load_verdicts performs)."""
-    rows = S.pg_rows(
-        "SELECT body FROM successbrian_os.outbox "
-        "WHERE message_type = 'inference_result' "
-        "AND created_at > now() - (%s || ' days')::interval",
-        (str(since_days),))
-    out = {}
-    for r in rows:
-        try:
-            data = json.loads(rowval(r, "body", 0))
-        except Exception:
-            continue
-        if data.get("event_type") != "reap_infer":
-            continue
-        eid = data.get("event_id")
-        if eid is not None:
-            out[eid] = (bool(data.get("ok")),
-                        (data.get("result") or {}).get("text") or "")
-    return out
-
-
-def flag_decision_queue(step_id, gist, prepared_at, residue=None):
-    patch = {
-        "einstein_prepared": True,
-        "prepared_by": "Einstein (REAP 150B, gamma bus) - deepened "
-                       "draft disposition, NOT a ruling",
-        "prepared_at": prepared_at,
-        "prepared_disposition": gist,
-    }
-    if residue:
-        patch["residue_question"] = residue
-    S.pg_exec(
-        "UPDATE successbrian_os.decision_queue "
-        "SET context = context || %s::jsonb, last_seen_at = now(), "
-        "updated_at = now() "
-        "WHERE source_ref = %s AND status = 'pending'",
-        (json.dumps(patch), f"pm_steps:{step_id}"))
-
-
-def disposition_record(text, chew, now, deepened, note=None):
+def disposition_record(text, asm, now, deepened, note=None):
     fields = parse_reply(text)
     rec = {
         "prepared_by": "Einstein (REAP 150B via gamma bus) - "
                        "disposition, NOT a ruling; Brian rules",
         "prepared_at": now,
-        "event_id": chew.get("event_id"),
-        "probe_id": chew.get("probe_id"),
-        "packet_version": chew.get("packet_version",
-                                   PACKET_VERSION),
+        "packet_version": PACKET_VERSION,
+        "assembly": ASSEMBLY_STANDARD,
         "deepened": deepened,
         "gist": gist_of(text, fields),
         "text": text,
     }
+    if asm:
+        rec["run_id"] = asm.get("run_id")
+        rec["sections"] = len(asm.get("section_events") or {})
     for name in ("settled", "open", "recommendation",
                  "residue_question"):
         if fields.get(name):
@@ -430,77 +289,314 @@ def disposition_record(text, chew, now, deepened, note=None):
     return rec, fields
 
 
-def consume(tasks, dry=False):
-    """Advance the two-pass state machine on any replies that landed:
-    draft reply -> einstein_draft (marked draft, NOT served to Brian);
-    deepen reply -> einstein_prepared (the deepened disposition)."""
-    inflight = [t for t in tasks
-                if (t["payload"].get("einstein_chew") or {}).get("status")
-                == "dispatched"]
-    if not inflight:
-        return 0, 0
-    replies = load_replies()
-    n_drafted = n_prepared = 0
-    for t in inflight:
-        chew = t["payload"]["einstein_chew"]
-        eid = chew.get("event_id")
-        if eid not in replies:
-            continue
-        ok, text = replies[eid]
-        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
-        stage = chew.get("stage", "draft")
-        if ok and text and stage == "draft":
-            draft, _ = disposition_record(text, chew, now, deepened=False)
-            draft["is_draft"] = True
-            draft["note"] = ("Pass-1 draft - held for the deepen pass; "
-                             "not the served disposition.")
-            if not dry:
-                merge_payload(t["id"], {
-                    "einstein_chew": {**chew, "status": "draft_ready",
-                                      "drafted_at": now},
-                    "einstein_draft": draft})
-            S.log(f"chew draft ready: pm_steps {t['id']} (event {eid})"
-                  f" - deepen pass queued")
-            n_drafted += 1
-        elif ok and text and stage == "deepen":
-            prepared, fields = disposition_record(text, chew, now,
-                                                  deepened=True)
-            if not dry:
-                merge_payload(t["id"], {
-                    "einstein_chew": {**chew, "status": "prepared",
-                                      "prepared_at": now},
-                    "einstein_prepared": prepared})
-                flag_decision_queue(t["id"], prepared["gist"], now,
-                                    fields.get("residue_question"))
-            S.log(f"chew prepared (deepened): pm_steps {t['id']} "
-                  f"(event {eid}) gist: {prepared['gist'][:90]}")
-            n_prepared += 1
-        elif stage == "deepen":
-            # Deepen failed: the draft stands, labeled as such.
-            draft = t["payload"].get("einstein_draft") or {}
-            prepared = dict(draft)
-            prepared["deepened"] = False
-            prepared["note"] = ("Deepen pass failed; the pass-1 draft "
-                                "stands as the prepared disposition.")
-            prepared.pop("is_draft", None)
-            if not dry:
-                merge_payload(t["id"], {
-                    "einstein_chew": {**chew, "status": "prepared",
-                                      "prepared_at": now},
-                    "einstein_prepared": prepared})
-                flag_decision_queue(t["id"], prepared.get("gist", ""),
-                                    now)
-            S.log(f"chew deepen failed: pm_steps {t['id']} (event "
-                  f"{eid}); draft stands, labeled deepened=false")
-            n_prepared += 1
-        else:
-            if not dry:
-                merge_payload(t["id"], {
-                    "einstein_chew": {**chew, "status": "failed_quiet",
-                                      "failed_at": now}})
-            S.log(f"chew draft failed quietly: pm_steps {t['id']} "
-                  f"(event {eid}); backoff {FAILED_RETRY_HOURS}h")
-    return n_drafted, n_prepared
+def flag_decision_queue(step_id, gist, prepared_at, residue=None,
+                        spot=None):
+    patch = {
+        "einstein_prepared": True,
+        "prepared_by": "Einstein (REAP 150B, gamma bus) - deepened "
+                       "draft disposition, NOT a ruling",
+        "prepared_at": prepared_at,
+        "prepared_disposition": gist,
+        "assembly": ASSEMBLY_STANDARD,
+    }
+    if residue:
+        patch["residue_question"] = residue
+    if spot:
+        patch["citation_spot_check"] = spot
+    S.pg_exec(
+        "UPDATE successbrian_os.decision_queue "
+        "SET context = context || %s::jsonb, last_seen_at = now(), "
+        "updated_at = now() "
+        "WHERE source_ref = %s AND status = 'pending'",
+        (json.dumps(patch), f"pm_steps:{step_id}"))
+
+
+# ------------------------------------------------------------ supersede
+
+def supersede_payload(payload):
+    """Archive interim (pre-v4) disposition records under
+    'superseded_dispositions' and drop the live interim keys. Pure
+    dict transform; the caller writes it back."""
+    out = dict(payload)
+    archived = list(out.get("superseded_dispositions") or [])
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    for key, kind in (("einstein_prepared", "prepared"),
+                      ("einstein_draft", "draft")):
+        rec = out.pop(key, None)
+        if rec:
+            archived.append({
+                "kind": kind,
+                "packet_version": rec.get("packet_version"),
+                "assembly": rec.get("assembly",
+                                    "interim-2026-12-05-quality-bar"),
+                "prepared_at": rec.get("prepared_at"),
+                "event_id": rec.get("event_id"),
+                "deepened": rec.get("deepened"),
+                "gist": rec.get("gist"),
+                "text": rec.get("text"),
+                "superseded_at": now,
+                "superseded_by": ASSEMBLY_STANDARD})
+    out.pop("einstein_chew", None)
+    if archived:
+        out["superseded_dispositions"] = archived
+    return out
+
+
+def needs_assembly(task):
+    """Step 0 (select): a task needs the pipeline when it has no
+    current-version prepared disposition and no live assembly."""
+    p = task["payload"]
+    prep = p.get("einstein_prepared")
+    if prep and int(prep.get("packet_version", 1)) >= PACKET_VERSION:
+        return False
+    asm = p.get("assembly")
+    if asm and asm.get("stage") not in (None, "held"):
+        return False
+    return True
+
+
+def start_assembly(task, dry=False):
+    p = task["payload"]
+    if p.get("einstein_prepared") or p.get("einstein_draft") \
+            or p.get("einstein_chew"):
+        p = supersede_payload(p)
+        if not dry:
+            replace_payload(task["id"], p)
+            task["payload"] = p
+    spec = PA.plan_for(task)
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    asm = {"run_id": f"asm-{task['id']}-"
+                     f"{datetime.now(timezone.utc):%H%M%S}",
+           "stage": "fetching", "spec": spec, "started_at": now,
+           "standard": ASSEMBLY_STANDARD, "fetch_jobs": {},
+           "retries": {}}
+    jobs = {}
+    if not dry:
+        slim_task = {"id": task["id"], "step_key": task["step_key"],
+                     "title": task["title"],
+                     "payload": {"project_key": PROJECT_KEY,
+                                 "sources": p.get("sources") or []}}
+        for fclass in spec["classes"]:
+            jid = S.morpheus_enqueue(
+                CREATOR, "packet-fetch",
+                f"chew fetch {fclass}: pm_steps {task['id']}",
+                {"task": slim_task, "spec": spec, "fclass": fclass,
+                 "run_id": asm["run_id"]},
+                source_ref=f"pm_steps:{task['id']}",
+                priority=QUEUE_PRIORITY)
+            jobs[fclass] = jid
+        asm["fetch_jobs"] = jobs
+        merge_payload(task["id"], {"assembly": asm})
+    S.log(f"chew assembly started: pm_steps {task['id']} "
+          f"({len(spec['classes'])} fetch classes, creator {CREATOR})")
+    return asm
+
+
+# ------------------------------------------------------------ rendering
+
+def question_block(task):
+    p = task["payload"]
+    lines = [f"ITEM: {task['title']} (pm_steps:{task['id']}, project "
+             f"{PROJECT_KEY}, discussion task held for Brian)"]
+    if p.get("needs_from_brian"):
+        lines.append(f"QUESTION HELD FOR BRIAN: "
+                     f"{p['needs_from_brian']}")
+    if p.get("item_text"):
+        lines.append(f"DETAIL: {p['item_text']}")
+    if p.get("finish_condition"):
+        lines.append("FINISH CONDITION (the task completes when): "
+                     f"{p['finish_condition']}")
+    lines.append("WHAT IT GATES: the ecosystem-future-planning "
+                 "project cannot complete until this item is "
+                 "discussed AND planned (Brian's rule, 2026-12-05).")
+    return "\n".join(lines)
+
+
+def frag_line(f):
+    line = f"- {f['text']} {PA.cite(f)} (authority: {f['authority']})"
+    for extra in f.get("also") or []:
+        line += f" also {extra}"
+    return line
+
+
+def absence_line(a):
+    return (f"- NOT ON RECORD: searched {a['store']} for "
+            f"{a['terms']} - {a['note']}")
+
+
+def pick(frags, idxs):
+    out = []
+    for i in idxs or []:
+        if isinstance(i, int) and 0 <= i < len(frags):
+            out.append(frags[i])
+    return out
+
+
+def render_package(task, asm):
+    """The 7-section package (dig template section 4) from the
+    reconciled fragments + Sonic's synthesis selections. Fragments
+    travel whole, cited; constraints are gathered rulings, verbatim;
+    absences are named searches, never inferred negatives."""
+    frags = asm["fragments"]
+    syn = asm["synthesis"]
+    L = [f"PACKAGE - {task['title']}",
+         f"Assembled {asm.get('packetized_at', '')} by "
+         f"{CREATOR} under {ASSEMBLY_STANDARD}.", "",
+         "1. THE QUESTION", question_block(task), "",
+         "2. WHAT WE KNOW"]
+    L += [frag_line(f) for f in pick(frags, syn.get("knows"))] \
+        or ["- (no fragment survived selection)"]
+    L += ["", "3. WHAT WE DON'T KNOW"]
+    L += [f"- {u}" for u in syn.get("unknowns") or []]
+    L += [absence_line(a) for a in asm.get("absences") or []]
+    if asm.get("verified"):
+        L += [f"- VERIFIED LIVE: {v}" for v in asm["verified"]]
+    L += ["", "4. CONSTRAINTS THAT BIND", PREAMBLE]
+    L += [frag_line(f) for f in pick(frags, syn.get("constraints"))] \
+        or ["- (no gathered ruling fragment bears directly; the "
+            "preamble above still binds)"]
+    L += ["", "5. RELATED FACTS"]
+    L += [frag_line(f) for f in pick(frags, syn.get("related"))] \
+        or ["- (none selected)"]
+    L += ["", "6. CONFLICTS ON RECORD"]
+    confs = asm.get("conflicts") or []
+    if confs:
+        for c in confs:
+            L.append(f"- SIDE A: {c['a_text']} {c['a_cite']}")
+            L.append(f"  SIDE B: {c['b_text']} {c['b_cite']}")
+            L.append(f"  NOTE: {c['note']} Do not silently resolve "
+                     "this; carry it to the recommendation or the "
+                     "residue question.")
+    else:
+        L.append("- (no conflict pairs found by reconcile)")
+    L += ["", "7. THE THINKING ASSIGNMENT",
+          syn.get("thinking_assignment") or
+          "Work the question against sections 2-6 and return the "
+          "four-field disposition."]
+    return "\n".join(L)
+
+
+def section_packet(task, asm, idx, section):
+    frags = asm["fragments"]
+    total = len(asm["synthesis"]["sections"]) + 1
+    L = [PREAMBLE, "",
+         f"PACKET {idx + 1} of {total} - section "
+         f"'{section['name']}' of the package for pm_steps:"
+         f"{task['id']}.", "",
+         "1. THE QUESTION", question_block(task), "",
+         f"SECTION MATERIAL - {section['name']}"]
+    L += [frag_line(f) for f in pick(frags, section.get("frags"))] \
+        or ["- (no fragments assigned to this section)"]
+    for c in asm.get("conflicts") or []:
+        L.append(f"CONFLICT ON RECORD: A: {c['a_text']} {c['a_cite']} "
+                 f"| B: {c['b_text']} {c['b_cite']}")
+    L += ["", SECTION_SHAPE]
+    return "\n".join(L)
+
+
+def integration_packet(task, asm):
+    L = [PREAMBLE, "",
+         "FINAL INTEGRATION PASS - the section passes have reported; "
+         "write the disposition for the whole item.", "",
+         asm["package"], "",
+         "SECTION RETURNS:"]
+    for i, name in enumerate(asm.get("section_names") or []):
+        L.append(f"--- section '{name}' ---")
+        L.append((asm.get("section_replies") or {}).get(str(i))
+                 or "(no return)")
+    L += ["", RETURN_SHAPE]
+    return "\n".join(L)
+
+
+def deepen_packet(task, asm, draft_text):
+    L = [PREAMBLE, "",
+         "DEEPEN PASS - below is your own draft disposition for this "
+         "item, with the full package it was written from. Attack "
+         "the draft: what is shallow, what is asserted without "
+         "record support, what is missing, where the recommendation "
+         "is weak. Then rewrite the disposition DEEPENED - same "
+         "four-field shape, visibly stronger where the record "
+         "allows, honest where it does not.", "",
+         asm["package"], "",
+         "YOUR DRAFT DISPOSITION:", draft_text, "", RETURN_SHAPE]
+    return "\n".join(L)
+
+
+def synthesis_prompt(task, asm):
+    frags = asm["fragments"]
+    L = ["You are the synthesis step of a packet-assembly pipeline. "
+         "You SELECT and organize; you do not invent facts. The "
+         "fragments below are the whole record for this item - each "
+         "carries provenance and an authority label.", "",
+         "THE QUESTION", question_block(task), "",
+         "FRAGMENTS (index - class - citation - authority):"]
+    for i, f in enumerate(frags):
+        L.append(f"[{i}] ({f['fclass']}) {PA.cite(f)} "
+                 f"({f['authority']}): {f['text']}")
+    L += ["", "ABSENCE RECORDS (searches that found nothing - these "
+          "feed WHAT WE DON'T KNOW verbatim):"]
+    L += [absence_line(a) for a in asm.get("absences") or []] \
+        or ["- (none)"]
+    L += ["", "CONFLICT PAIRS (both sides stay in the package):"]
+    for c in asm.get("conflicts") or []:
+        L.append(f"- A: {c['a_text']} {c['a_cite']} | B: {c['b_text']} "
+                 f"{c['b_cite']}")
+    L += ["", "Reply with ONLY a JSON object, no prose around it:",
+          '{"knows": [fragment indexes for WHAT WE KNOW - the '
+          'decisive ones],',
+          ' "constraints": [indexes of ruling fragments that bind '
+          'this topic],',
+          ' "related": [indexes for RELATED FACTS],',
+          ' "unknowns": ["genuine unknowns, phrased as open records '
+          'or named holes - never invented negatives"],',
+          ' "thinking_assignment": "the precise thinking assignment '
+          'for Einstein: what to weigh, what would change the '
+          'answer, what the recommendation must contain",',
+          ' "sections": [{"name": "...", "frags": [indexes]}] - '
+          'the section plan: split the package into feeder '
+          'sections (2-5), each small enough for one focused pass; '
+          'rich topics get more sections, never fatter fragments. '
+          'Every knows/constraints fragment index must appear in '
+          'some section.}']
+    return "\n".join(L)
+
+
+def spotcheck_prompt(task, asm, disposition_text):
+    L = ["Citation spot-check. Below is a prepared disposition and "
+         "the record fragments from its package. For every factual "
+         "claim in the disposition that carries a citation, check "
+         "the cited fragment actually supports it. Reply with "
+         "exactly one line: 'VERDICT: PASS' if every cited claim "
+         "is supported, or 'VERDICT: FAIL - ' followed by one short "
+         "line per unsupported or miscited claim.", "",
+         "DISPOSITION:", disposition_text, "", "FRAGMENTS:"]
+    L += [frag_line(f) for f in asm["fragments"]]
+    return "\n".join(L)
+
+
+def parse_synthesis(text):
+    if not text:
+        return None
+    m = re.search(r"\{.*\}", text, re.S)
+    if not m:
+        return None
+    try:
+        syn = json.loads(m.group(0))
+    except Exception:
+        return None
+    if not isinstance(syn, dict) or "sections" not in syn:
+        return None
+    syn.setdefault("knows", [])
+    syn.setdefault("constraints", [])
+    syn.setdefault("related", [])
+    syn.setdefault("unknowns", [])
+    return syn
+
+
+# ------------------------------------------------------------ state machine
+
+def _now():
+    return datetime.now(timezone.utc)
 
 
 def _age(iso, now):
@@ -510,124 +606,451 @@ def _age(iso, now):
         return timedelta(days=9999)
 
 
-def next_action(task, now):
-    """(action, is_upgrade): action is 'deepen', 'draft', or None.
-    Finishing an item (deepen) outranks starting a fresh draft;
-    items prepared under an older packet version are re-chewed
-    through the two-pass pattern once (upgrade)."""
+def _fail_stage(task, asm, stage, why, dry):
+    retries = asm.setdefault("retries", {})
+    retries[stage] = int(retries.get(stage, 0)) + 1
+    asm["failed_stage"] = stage
+    asm["failed_at"] = _now().isoformat(timespec="seconds")
+    asm["stage"] = "held" if retries[stage] > MAX_STAGE_RETRIES \
+        else "retry_wait"
+    S.log(f"chew stage failed quietly: pm_steps {task['id']} stage "
+          f"{stage} ({why}); retry {retries[stage]}/"
+          f"{MAX_STAGE_RETRIES}")
+    if not dry:
+        merge_payload(task["id"], {"assembly": asm})
+    return "failed"
+
+
+def _dispatch_einstein(task, prompt, probe_id, section, chain_index,
+                         chain_total, dry):
+    packet = S.build_reap_packet(
+        prompt, source=SOURCE, probe_id=probe_id, section=section,
+        chain_index=chain_index, chain_total=chain_total,
+        item_ref=f"pm_steps:{task['id']}")
+    if dry:
+        S.log(f"DRY einstein dispatch pm_steps {task['id']} probe "
+              f"{probe_id} ({len(prompt)} chars, priority "
+              f"{BUS_PRIORITY})")
+        return -1
+    return S.dispatch_reap_packet(packet, source=SOURCE,
+                                  priority=BUS_PRIORITY)
+
+
+def advance(task, replies, budget, dry=False):
+    """Advance one task's assembly by one transition. Returns a
+    short action string for the cycle log. Never touches status."""
     p = task["payload"]
-    chew = p.get("einstein_chew") or {}
-    status = chew.get("status")
-    if status == "dispatched":
-        if _age(chew.get("dispatched_at", ""), now) \
-                <= timedelta(hours=STALE_DISPATCH_HOURS):
-            return None, False
-        return chew.get("stage", "draft"), bool(p.get("einstein_prepared"))
-    if status == "failed_quiet":
-        if _age(chew.get("failed_at", ""), now) \
-                <= timedelta(hours=FAILED_RETRY_HOURS):
-            return None, False
-        return chew.get("stage", "draft"), bool(p.get("einstein_prepared"))
-    if status == "draft_ready":
-        return "deepen", False
-    prepared = p.get("einstein_prepared")
-    if prepared:
-        if int(prepared.get("packet_version", 1)) < PACKET_VERSION:
-            return "draft", True
-        return None, False
-    return "draft", False
+    asm = p.get("assembly")
+    now = _now()
+    if not asm:
+        if needs_assembly(task) and budget["new"] > 0:
+            budget["new"] -= 1
+            start_assembly(task, dry=dry)
+            return "started"
+        return None
+    stage = asm.get("stage")
+    tid = task["id"]
+
+    if stage == "retry_wait":
+        if _age(asm.get("failed_at", ""), now) \
+                <= timedelta(hours=STAGE_RETRY_HOURS):
+            return None
+        # Redo from the stage BEFORE the failed one: its transition
+        # re-creates the failed step's job/leg deterministically.
+        restart = {"fetching": "fetching",
+                   "reconciling": "fetching",
+                   "synthesizing": "reconciling",
+                   "integrating": "sections",
+                   "spotchecking": "deepening"}.get(
+                       asm.get("failed_stage"), "fetching")
+        if restart == "fetching" \
+                and asm.get("failed_stage") == "fetching":
+            asm["fetch_jobs"] = {}
+        asm["stage"] = stage = restart
+
+    if stage == "fetching":
+        jobs = asm.get("fetch_jobs") or {}
+        if not jobs:  # retry path: re-enqueue the fetch set
+            spec = asm["spec"]
+            slim_task = {"id": tid, "step_key": task["step_key"],
+                         "title": task["title"],
+                         "payload": {"project_key": PROJECT_KEY,
+                                     "sources":
+                                     p.get("sources") or []}}
+            for fclass in spec["classes"]:
+                jobs[fclass] = S.morpheus_enqueue(
+                    CREATOR, "packet-fetch",
+                    f"chew fetch {fclass}: pm_steps {tid}",
+                    {"task": slim_task, "spec": spec,
+                     "fclass": fclass, "run_id": asm["run_id"]},
+                    source_ref=f"pm_steps:{tid}",
+                    priority=QUEUE_PRIORITY)
+            asm["fetch_jobs"] = jobs
+            if not dry:
+                merge_payload(tid, {"assembly": asm})
+            return "refetching"
+        states = {fc: queue_job("morpheus", jid)
+                  for fc, jid in jobs.items()}
+        if any(s == "failed" for s, _ in states.values()):
+            return _fail_stage(task, asm, "fetching",
+                               "a fetch job failed", dry)
+        if not all(s == "done" for s, _ in states.values()):
+            return None
+        n_frags, absences = 0, []
+        for fc, (_, res) in states.items():
+            if isinstance(res, dict):
+                n_frags += int(res.get("fragments") or 0)
+                absences += res.get("absences") or []
+        asm["absences"] = absences
+        if not dry:
+            asm["reconcile_job"] = S.morpheus_enqueue(
+                CREATOR, "packet-reconcile",
+                f"chew reconcile: pm_steps {tid}",
+                {"run_id": asm["run_id"], "step_id": tid,
+                 "fetch_kinds": list(jobs.keys())},
+                source_ref=f"pm_steps:{tid}", priority=QUEUE_PRIORITY)
+            asm["stage"] = "reconciling"
+            merge_payload(tid, {"assembly": asm})
+        S.log(f"chew fetched: pm_steps {tid} - {n_frags} fragments "
+              f"staged, {len(absences)} absences; reconcile queued")
+        return "fetched"
+
+    if stage == "reconciling":
+        status, res = queue_job("morpheus", asm.get("reconcile_job"))
+        if status == "failed":
+            return _fail_stage(task, asm, "reconciling",
+                               "reconcile job failed", dry)
+        if status != "done":
+            return None
+        staged = PA.read_staging(asm["run_id"], "reconciled")
+        if not staged:
+            return _fail_stage(task, asm, "reconciling",
+                               "reconciled staging row missing", dry)
+        asm["fragments"] = staged.get("fragments") or []
+        asm["conflicts"] = staged.get("conflicts") or []
+        asm["verified"] = staged.get("verified") or []
+        if staged.get("absences"):
+            asm["absences"] = staged["absences"]
+        if not dry:
+            asm["synthesis_job"] = S.sonic_enqueue(
+                CREATOR, "chat",
+                f"chew synthesis: pm_steps {tid}",
+                {"prompt": synthesis_prompt(task, asm),
+                 "max_tokens": 4000, "temperature": 0.2},
+                source_ref=f"pm_steps:{tid}", priority=QUEUE_PRIORITY)
+            asm["stage"] = "synthesizing"
+            merge_payload(tid, {"assembly": asm})
+        S.log(f"chew reconciled: pm_steps {tid} - "
+              f"{len(asm['fragments'])} fragments, "
+              f"{len(asm['conflicts'])} conflicts; synthesis queued")
+        return "reconciled"
+
+    if stage == "synthesizing":
+        status, res = queue_job("sonic", asm.get("synthesis_job"))
+        if status == "failed":
+            return _fail_stage(task, asm, "synthesizing",
+                               "synthesis job failed", dry)
+        if status != "done":
+            return None
+        syn = parse_synthesis((res or {}).get("text", ""))
+        if syn is None:
+            return _fail_stage(task, asm, "synthesizing",
+                               "synthesis reply was not usable JSON",
+                               dry)
+        asm["synthesis"] = syn
+        asm["packetized_at"] = now.isoformat(timespec="seconds")
+        asm["package"] = render_package(task, asm)
+        sections = syn.get("sections") or []
+        asm["section_names"] = [s.get("name", f"section {i + 1}")
+                                for i, s in enumerate(sections)]
+        if not dry:
+            merge_payload(tid, {
+                "assembly": asm,
+                "einstein_package": {
+                    "text": asm["package"],
+                    "assembled_at": asm["packetized_at"],
+                    "standard": ASSEMBLY_STANDARD,
+                    "fragments": len(asm["fragments"]),
+                    "conflicts": len(asm["conflicts"]),
+                    "sections": len(sections)}})
+        S.log(f"chew packetized: pm_steps {tid} - package "
+              f"{len(asm['package'])} chars, {len(sections)} sections")
+        # fall through: dispatch section packets this same cycle
+        stage = asm["stage"] = "sections"
+        asm["section_events"] = {}
+
+    if stage == "sections":
+        events = asm.setdefault("section_events", {})
+        sections = asm["synthesis"]["sections"]
+        # dispatch any section not yet sent (Einstein budget-capped)
+        for i, section in enumerate(sections):
+            if str(i) in events:
+                continue
+            if budget["einstein"] <= 0:
+                if not dry and events:
+                    merge_payload(tid, {"assembly": asm})
+                return "sections-partial"
+            budget["einstein"] -= 1
+            probe = f"discussion-chew-{tid}-s{i + 1}"
+            eid = _dispatch_einstein(
+                task, section_packet(task, asm, i, section), probe,
+                section.get("name"), i + 1, len(sections) + 1, dry)
+            events[str(i)] = {"event_id": eid, "probe_id": probe,
+                              "sent_at": now.isoformat(
+                                  timespec="seconds"),
+                              "resends": 0}
+            if not dry:
+                merge_payload(tid, {"assembly": asm})
+            S.log(f"chew section dispatched: pm_steps {tid} s{i + 1}"
+                  f" -> bus event {eid}")
+            return "section-sent"
+        # all sent: collect replies
+        got = {}
+        waiting = False
+        for i in range(len(sections)):
+            ev = events[str(i)]
+            eid = ev["event_id"]
+            if eid in replies:
+                ok, text = replies[eid]
+                got[str(i)] = text if ok and text else \
+                    "(section pass returned no usable text)"
+            elif _age(ev.get("sent_at", ""), now) \
+                    > timedelta(hours=STALE_LEG_HOURS) \
+                    and ev.get("resends", 0) < MAX_LEG_RESENDS \
+                    and budget["einstein"] > 0:
+                budget["einstein"] -= 1
+                ev["resends"] = ev.get("resends", 0) + 1
+                ev["event_id"] = _dispatch_einstein(
+                    task, section_packet(task, asm, i,
+                                         sections[i]),
+                    ev["probe_id"], sections[i].get("name"),
+                    i + 1, len(sections) + 1, dry)
+                ev["sent_at"] = now.isoformat(timespec="seconds")
+                waiting = True
+                if not dry:
+                    merge_payload(tid, {"assembly": asm})
+                S.log(f"chew section re-sent: pm_steps {tid} s{i + 1}")
+            else:
+                waiting = True
+        if waiting:
+            return None
+        asm["section_replies"] = got
+        if budget["einstein"] <= 0:
+            if not dry:
+                merge_payload(tid, {"assembly": asm})
+            return "sections-collected"
+        budget["einstein"] -= 1
+        probe = f"discussion-chew-{tid}-final"
+        eid = _dispatch_einstein(
+            task, integration_packet(task, asm), probe, "final",
+            len(sections) + 1, len(sections) + 1, dry)
+        asm["integration"] = {"event_id": eid, "probe_id": probe,
+                              "sent_at": now.isoformat(
+                                  timespec="seconds"), "resends": 0}
+        asm["stage"] = "integrating"
+        if not dry:
+            merge_payload(tid, {"assembly": asm})
+        S.log(f"chew integration dispatched: pm_steps {tid} -> bus "
+              f"event {eid}")
+        return "integration-sent"
+
+    if stage == "integrating":
+        leg = asm.get("integration") or {}
+        eid = leg.get("event_id")
+        if eid in replies:
+            ok, text = replies[eid]
+            now_iso = now.isoformat(timespec="seconds")
+            if ok and text:
+                draft, _ = disposition_record(text, asm, now_iso,
+                                              deepened=False)
+                draft["is_draft"] = True
+                draft["note"] = ("Integration-pass draft - held for "
+                                 "the deepen pass; not the served "
+                                 "disposition.")
+                if budget["einstein"] <= 0:
+                    if not dry:
+                        merge_payload(tid, {"assembly": asm,
+                                            "einstein_draft": draft})
+                    return "drafted"
+                budget["einstein"] -= 1
+                probe = f"discussion-chew-{tid}-deepen"
+                deid = _dispatch_einstein(
+                    task, deepen_packet(task, asm, text), probe,
+                    "deepen", 0, None, dry)
+                asm["deepen"] = {"event_id": deid, "probe_id": probe,
+                                 "sent_at": now_iso, "resends": 0}
+                asm["stage"] = "deepening"
+                if not dry:
+                    merge_payload(tid, {"assembly": asm,
+                                        "einstein_draft": draft})
+                S.log(f"chew draft in: pm_steps {tid}; deepen "
+                      f"dispatched -> bus event {deid}")
+                return "deepen-sent"
+            return _fail_stage(task, asm, "integrating",
+                               "integration reply empty/failed", dry)
+        if _age(leg.get("sent_at", ""), now) \
+                > timedelta(hours=STALE_LEG_HOURS) \
+                and leg.get("resends", 0) < MAX_LEG_RESENDS \
+                and budget["einstein"] > 0:
+            budget["einstein"] -= 1
+            leg["resends"] = leg.get("resends", 0) + 1
+            leg["event_id"] = _dispatch_einstein(
+                task, integration_packet(task, asm),
+                leg["probe_id"], "final",
+                len(asm["synthesis"]["sections"]) + 1,
+                len(asm["synthesis"]["sections"]) + 1, dry)
+            leg["sent_at"] = now.isoformat(timespec="seconds")
+            if not dry:
+                merge_payload(tid, {"assembly": asm})
+            return "integration-resent"
+        return None
+
+    if stage == "deepening":
+        leg = asm.get("deepen") or {}
+        eid = leg.get("event_id")
+        now_iso = now.isoformat(timespec="seconds")
+        if eid in replies:
+            ok, text = replies[eid]
+            draft = p.get("einstein_draft") or {}
+            if ok and text:
+                prepared, fields = disposition_record(
+                    text, asm, now_iso, deepened=True)
+            else:
+                prepared = dict(draft)
+                prepared["deepened"] = False
+                prepared["note"] = ("Deepen pass failed; the "
+                                    "integration draft stands as the "
+                                    "prepared disposition.")
+                prepared.pop("is_draft", None)
+                fields = parse_reply(prepared.get("text", ""))
+            asm["pending_prepared"] = prepared
+            asm["pending_fields"] = fields
+            if not dry:
+                asm["spotcheck_job"] = S.sonic_enqueue(
+                    CREATOR, "chat",
+                    f"chew citation spot-check: pm_steps {tid}",
+                    {"prompt": spotcheck_prompt(
+                        task, asm, prepared.get("text", "")),
+                     "max_tokens": 1200, "temperature": 0.1},
+                    source_ref=f"pm_steps:{tid}",
+                    priority=QUEUE_PRIORITY)
+                asm["stage"] = "spotchecking"
+                merge_payload(tid, {"assembly": asm})
+            S.log(f"chew deepened: pm_steps {tid} (deepened="
+                  f"{prepared.get('deepened')}); citation spot-check "
+                  "queued")
+            return "deepened"
+        if _age(leg.get("sent_at", ""), now) \
+                > timedelta(hours=STALE_LEG_HOURS) \
+                and leg.get("resends", 0) < MAX_LEG_RESENDS \
+                and budget["einstein"] > 0:
+            budget["einstein"] -= 1
+            draft_text = (p.get("einstein_draft") or {}).get(
+                "text", "")
+            leg["resends"] = leg.get("resends", 0) + 1
+            leg["event_id"] = _dispatch_einstein(
+                task, deepen_packet(task, asm, draft_text),
+                leg["probe_id"], "deepen", 0, None, dry)
+            leg["sent_at"] = now.isoformat(timespec="seconds")
+            if not dry:
+                merge_payload(tid, {"assembly": asm})
+            return "deepen-resent"
+        return None
+
+    if stage == "spotchecking":
+        status, res = queue_job("sonic", asm.get("spotcheck_job"))
+        if status == "failed":
+            return _fail_stage(task, asm, "spotchecking",
+                               "spot-check job failed", dry)
+        if status != "done":
+            return None
+        text = (res or {}).get("text", "")
+        m = re.search(r"VERDICT:\s*(PASS|FAIL)\s*-?\s*(.*)", text,
+                      re.S | re.I)
+        spot = {"verdict": m.group(1).upper() if m else "UNPARSED",
+                "detail": excerpt(m.group(2), 400) if m else
+                excerpt(text, 400),
+                "checked_at": now.isoformat(timespec="seconds"),
+                "checker": "Sonic citation spot-check (packet-"
+                           "assembly pipeline)"}
+        prepared = asm.get("pending_prepared") or {}
+        fields = asm.get("pending_fields") or {}
+        prepared["spot_check"] = spot
+        now_iso = now.isoformat(timespec="seconds")
+        prepared["prepared_at"] = now_iso
+        asm["stage"] = "prepared"
+        asm["prepared_at"] = now_iso
+        if not dry:
+            merge_payload(tid, {"assembly": asm,
+                                "einstein_prepared": prepared})
+            flag_decision_queue(tid, prepared.get("gist", ""),
+                                now_iso,
+                                fields.get("residue_question"),
+                                spot=f"{spot['verdict']}"
+                                + (f" - {spot['detail']}"
+                                   if spot["detail"] else ""))
+        S.log(f"chew PREPARED: pm_steps {tid} spot-check "
+              f"{spot['verdict']} gist: "
+              f"{prepared.get('gist', '')[:90]}")
+        return "prepared"
+
+    return None
 
 
-def dispatch(tasks, dry=False, limit=MAX_DISPATCH_PER_RUN):
-    now = datetime.now(timezone.utc)
-    rank = {"deepen": 0, "draft": 1}
-    planned = []
-    for t in tasks:
-        action, is_upgrade = next_action(t, now)
-        if action:
-            planned.append((rank[action], is_upgrade, t["id"], action,
-                            t))
-    planned.sort(key=lambda x: (x[0], x[1], x[2]))
-    sent = 0
-    for _, is_upgrade, _, action, t in planned:
-        if sent >= limit:
-            break
-        prev = t["payload"].get("einstein_chew") or {}
-        round_no = int(prev.get("round", 0)) + 1
-        probe_id = f"discussion-chew-{t['id']}"
-        if action == "deepen":
-            probe_id += "-deepen"
-        if round_no > 1:
-            probe_id += f"-r{round_no}"
-        prompt = build_deepen_prompt(t) if action == "deepen" \
-            else build_prompt(t)
-        packet = S.build_reap_packet(
-            prompt, source=SOURCE, probe_id=probe_id,
-            item_ref=f"pm_steps:{t['id']}")
-        tag = f"packet v{PACKET_VERSION} {action}" \
-              + (" (quality upgrade)" if is_upgrade else "")
-        if dry:
-            S.log(f"DRY dispatch pm_steps {t['id']} probe {probe_id} "
-                  f"prompt {len(prompt)} chars, priority "
-                  f"{BUS_PRIORITY}, {tag}")
-            sent += 1
-            continue
-        event_id = S.dispatch_reap_packet(packet, source=SOURCE,
-                                          priority=BUS_PRIORITY)
-        merge_payload(t["id"], {
-            "einstein_chew": {
-                "status": "dispatched", "stage": action,
-                "probe_id": probe_id, "event_id": event_id,
-                "round": round_no, "priority": BUS_PRIORITY,
-                "packet_version": PACKET_VERSION,
-                "assembly": ASSEMBLY_STANDARD,
-                "dispatched_at": now.isoformat(timespec="seconds")}})
-        S.log(f"chew dispatched: pm_steps {t['id']} -> bus event "
-              f"{event_id} (probe {probe_id}, priority {BUS_PRIORITY}, "
-              f"{tag})")
-        sent += 1
-    return sent
+# ------------------------------------------------------------ run / status
 
-
-def run(dry=False):
+def run(dry=False, only=None):
     try:
         tasks = [as_task(r) for r in load_tasks()]
     except Exception as e:  # DB down = not this cycle; stay quiet
         S.log(f"chew worker: task load failed ({e}); skipping cycle")
         return 0
-    n_drafted, n_prepared = consume(tasks, dry=dry)
-    if n_drafted or n_prepared:
-        # Consume changed payloads in the DB; reload so dispatch acts
-        # on fresh state (a draft that just landed gets its deepen
-        # packet in the SAME cycle, not one cycle later).
+    if only:
+        tasks = [t for t in tasks if t["id"] == only]
+    replies = {}
+    try:
+        replies = load_replies()
+    except Exception as e:
+        S.log(f"chew worker: reply load failed ({e}); dispatch only")
+    budget = {"new": MAX_NEW_ASSEMBLIES_PER_RUN,
+              "einstein": MAX_EINSTEIN_PER_RUN}
+    actions = {}
+    for t in tasks:
         try:
-            tasks = [as_task(r) for r in load_tasks()]
-        except Exception:
-            pass
-    sent = dispatch(tasks, dry=dry)
-    S.log(f"chew cycle: {len(tasks)} in scope, {n_drafted} drafted, "
-          f"{n_prepared} prepared, {sent} dispatched")
+            act = advance(t, replies, budget, dry=dry)
+        except Exception as e:
+            S.log(f"chew advance failed quietly: pm_steps {t['id']} "
+                  f"({e})")
+            act = "error"
+        if act:
+            actions[act] = actions.get(act, 0) + 1
+    S.log(f"chew cycle: {len(tasks)} in scope; actions: "
+          f"{actions or 'none'}")
     return 0
 
 
 def status():
     tasks = [as_task(r) for r in load_tasks()]
-    n_prepared = n_deepened = n_draft = n_flight = 0
+    counts = {}
+    n_prepared = 0
     for t in tasks:
         p = t["payload"]
-        chew = p.get("einstein_chew") or {}
-        if p.get("einstein_prepared"):
+        prep = p.get("einstein_prepared")
+        if prep and int(prep.get("packet_version", 1)) \
+                >= PACKET_VERSION:
             n_prepared += 1
-            if p["einstein_prepared"].get("deepened"):
-                n_deepened += 1
-        elif chew.get("status") == "draft_ready":
-            n_draft += 1
-        elif chew.get("status") == "dispatched":
-            n_flight += 1
-    print(f"discussion-chew: {len(tasks)} held discussion tasks in "
-          f"scope; {n_prepared} prepared ({n_deepened} deepened), "
-          f"{n_draft} drafts awaiting deepen, {n_flight} in flight, "
-          f"{len(tasks) - n_prepared - n_draft - n_flight} untouched")
+            counts["prepared-v4"] = counts.get("prepared-v4", 0) + 1
+            continue
+        asm = p.get("assembly")
+        key = f"assembly:{asm.get('stage')}" if asm else "untouched"
+        if prep:
+            key = "interim-prepared (re-chew queued)"
+        counts[key] = counts.get(key, 0) + 1
+    print(f"discussion-chew v{PACKET_VERSION} "
+          f"({ASSEMBLY_STANDARD}): {len(tasks)} held discussion "
+          f"tasks; {n_prepared} prepared under the new standard")
+    for k in sorted(counts):
+        print(f"  {k}: {counts[k]}")
     return 0
 
 
@@ -638,86 +1061,98 @@ def selftest():
         checks.append((name, bool(cond)))
         print(("PASS " if cond else "FAIL ") + name)
 
-    task = {"id": 17213, "step_key": "ecosystem-future-planning-d06-"
-            "sonic-memory-lever", "title": "Sonic memory lever",
-            "payload": {
-                "section": "2. Reliability", "item_text": "Stop the "
-                "idle worker Sonic (~29 GB) or keep it.",
-                "needs_from_brian": "Brian's call on the lever.",
-                "finish_condition": "Discussed and planned.",
-                "sources": ["second_brain:1", "report:~/x/report.md"],
-                "einstein_draft": {"text": "SETTLED: draft text. "
-                                           "RECOMMENDATION: draft "
-                                           "rec."}}}
-    prompt = build_prompt(task)
-    check("draft packet: exact question up front",
-          "QUESTION HELD FOR BRIAN: Brian's call on the lever."
-          in prompt)
-    check("draft packet: constraints + return shape",
-          "STANDING CONSTRAINTS" in prompt
-          and "Sonic-only, no fallbacks" in prompt
-          and "RESIDUE QUESTION:" in prompt)
-    deep = build_deepen_prompt(task)
-    check("deepen packet: carries the draft + the attack",
-          "YOUR DRAFT DISPOSITION (attack it" in deep
-          and "SETTLED: draft text." in deep
-          and "Attack the draft" in deep)
-    check("deepen packet: record + constraints ride along",
-          "RECORD MATERIAL" in deep and "STANDING CONSTRAINTS" in deep)
-    pkt = S.build_reap_packet(prompt, source="selftest",
-                              probe_id="discussion-chew-selftest",
-                              item_ref="pm_steps:0")
-    check("packet respects the 500-token ceiling",
-          pkt["max_tokens"] == S.REAP_MAX_TOKENS == 500)
-    sample = ("SETTLED: The record shows X [SB 109780].\n"
-              "OPEN: Y remains undecided.\n"
-              "RECOMMENDATION: Rule to keep it, then plan the build "
-              "in the January pass.\n"
-              "RESIDUE QUESTION: Brian - keep or cut? Context: it "
-              "frees ~29 GB.")
-    fields = parse_reply(sample)
-    check("reply parses into distinct fields",
-          fields.get("settled", "").startswith("The record shows X")
-          and fields.get("recommendation", "").startswith("Rule to")
-          and fields.get("residue_question", "").startswith("Brian"))
-    check("gist is the recommendation",
-          gist_of(sample, fields).startswith("Rule to keep it"))
-    now = datetime.now(timezone.utc)
-    check("draft_ready -> deepen next",
-          next_action({"payload": {"einstein_chew":
-                                   {"status": "draft_ready"}}}, now)
-          == ("deepen", False))
-    check("fresh dispatch is not re-chewed",
-          next_action({"payload": {"einstein_chew": {
-              "status": "dispatched",
-              "dispatched_at": now.isoformat()}}}, now) == (None, False))
-    check("v1-prepared re-chews as upgrade draft",
-          next_action({"payload": {"einstein_prepared":
-                                   {"packet_version": 1}}}, now)
-          == ("draft", True))
-    check("v3-deepened prepared is final",
-          next_action({"payload": {"einstein_prepared":
-                                   {"packet_version": 3,
-                                    "deepened": True}}}, now)
-          == (None, False))
-    check("excerpt trims whole-sentence",
-          excerpt("One. Two. " + "x" * 500, 20) in ("One. Two.", "One."))
+    frags = [
+        PA.frag("Brian ruled Sonic-only on 2026-12-04.",
+                "brian_decisions", "D-1", "2026-12-04",
+                "Brian ruling (Q&A register)", "rulings"),
+        PA.frag("Second brain fact about the topic.",
+                "second_brain", 42, "2026-12-01", "agent-recorded",
+                "sb_cluster"),
+        PA.frag("Sibling tasks exist on the project.",
+                "pm_steps", "siblings", "2026-12-05",
+                "ecosystem record", "pm_history"),
+    ]
+    asm = {"fragments": frags, "absences": [
+               {"store": "atlas", "terms": "sonic",
+                "note": "no topic nodes"}],
+           "conflicts": [], "verified": [],
+           "synthesis": {"knows": [1], "constraints": [0],
+                         "related": [2],
+                         "unknowns": ["whether X holds"],
+                         "thinking_assignment": "Weigh A vs B.",
+                         "sections": [
+                             {"name": "record", "frags": [1, 0]},
+                             {"name": "project", "frags": [2]}]},
+           "packetized_at": "2026-12-05T00:00:00+00:00"}
+    task = {"id": 17299, "step_key": "ecosystem-future-planning-"
+            "d99-test", "title": "Test item",
+            "payload": {"needs_from_brian": "Decide the test?",
+                        "item_text": "detail",
+                        "finish_condition": "Brian rules"}}
+    pkg = render_package(task, asm)
+    for header in ("1. THE QUESTION", "2. WHAT WE KNOW",
+                   "3. WHAT WE DON'T KNOW", "4. CONSTRAINTS THAT "
+                   "BIND", "5. RELATED FACTS", "6. CONFLICTS ON "
+                   "RECORD", "7. THE THINKING ASSIGNMENT"):
+        check(f"package carries section '{header[:18]}'",
+              header in pkg)
+    check("package cites fragments with provenance",
+          "[second_brain - 42 - 2026-12-01]" in pkg
+          and "NOT ON RECORD: searched atlas" in pkg)
+    check("constraints carry the gathered ruling + preamble",
+          "Brian ruled Sonic-only" in pkg and "You PREPARE" in pkg
+          or "PREPARE; Brian" in pkg)
+    sp = section_packet(task, asm, 0,
+                        asm["synthesis"]["sections"][0])
+    check("section packet is one section of the chain",
+          "PACKET 1 of 3" in sp and "SECTION MATERIAL - record"
+          in sp)
+    asm2 = dict(asm)
+    asm2["package"] = pkg
+    asm2["section_names"] = ["record", "project"]
+    asm2["section_replies"] = {"0": "SETTLED: x", "1": "OPEN: y"}
+    ip = integration_packet(task, asm2)
+    check("integration packet carries package + returns + shape",
+          "SECTION RETURNS:" in ip and "RESIDUE QUESTION" in ip)
+    dp = deepen_packet(task, asm2, "SETTLED: draft text")
+    check("deepen packet attacks the draft",
+          "Attack the draft" in dp and "SETTLED: draft text" in dp)
+    syn = parse_synthesis('noise {"knows": [0], "sections": []} tail')
+    check("synthesis JSON parses out of prose", syn is not None
+          and syn["knows"] == [0])
+    sup = supersede_payload({
+        "einstein_prepared": {"packet_version": 3, "text": "old",
+                              "gist": "g"},
+        "einstein_chew": {"status": "prepared"}, "keep": 1})
+    check("supersede archives interim, drops live keys",
+          "einstein_prepared" not in sup
+          and sup["superseded_dispositions"][0]["packet_version"] == 3
+          and sup["keep"] == 1)
+    check("worker never enqueues as creator 'sonic'",
+          CREATOR == "packet-assembly")
     failed = [n for n, ok in checks if not ok]
-    print(f"selftest: {len(checks) - len(failed)}/{len(checks)} passed")
+    print(f"chew worker v4 selftest: "
+          f"{len(checks) - len(failed)}/{len(checks)} passed")
     return 1 if failed else 0
 
 
+def main(argv):
+    if len(argv) < 2:
+        print(__doc__)
+        return 2
+    cmd = argv[1]
+    if cmd == "run":
+        only = None
+        if "--only" in argv:
+            only = int(argv[argv.index("--only") + 1])
+        return run(dry="--dry" in argv, only=only)
+    if cmd == "status":
+        return status()
+    if cmd == "selftest":
+        return selftest()
+    print(__doc__)
+    return 2
+
+
 if __name__ == "__main__":
-    mode = sys.argv[1] if len(sys.argv) > 1 else "run"
-    if mode == "run":
-        sys.exit(run())
-    elif mode == "dry-run":
-        sys.exit(run(dry=True))
-    elif mode == "status":
-        sys.exit(status())
-    elif mode == "selftest":
-        sys.exit(selftest())
-    else:
-        print("usage: discussion_chew_worker.py run | dry-run | "
-              "status | selftest")
-        sys.exit(2)
+    sys.exit(main(sys.argv))

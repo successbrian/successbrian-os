@@ -100,16 +100,42 @@ def make_chat_handler(engine):
     return handle_chat
 
 
+def _packet_assembly():
+    import os as _os
+    import sys as _sys
+    pm_dir = _os.path.join(_os.path.dirname(
+        _os.path.abspath(__file__)), "pm")
+    if pm_dir not in _sys.path:
+        _sys.path.insert(0, pm_dir)
+    import packet_assembly
+    return packet_assembly
+
+
+def handle_packet_fetch(payload):
+    """Discussion-chew assembly fetch step (outstanding-packet
+    standard, reap-packet-deep-dig-20261205): one source class per
+    job, fragments + absence records out."""
+    return _packet_assembly().run_fetch(payload or {})
+
+
+def handle_packet_reconcile(payload):
+    """Discussion-chew assembly reconcile step: dedupe,
+    conflict-pairing, live-verify of numeric claims."""
+    return _packet_assembly().run_reconcile(payload or {})
+
+
 HANDLERS = {
     ("sonic", "heartbeat-decompose"): handle_heartbeat_decompose,
     ("sonic", "chat"): make_chat_handler("sonic"),
     ("morpheus", "chat"): make_chat_handler("morpheus"),
     ("penny", "chat"): make_chat_handler("penny"),
+    ("morpheus", "packet-fetch"): handle_packet_fetch,
+    ("morpheus", "packet-reconcile"): handle_packet_reconcile,
 }
 
 DEFAULT_KINDS = {
     "sonic": "heartbeat-decompose,chat",
-    "morpheus": "chat",
+    "morpheus": "chat,packet-fetch,packet-reconcile",
     "penny": "chat",
 }
 

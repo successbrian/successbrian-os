@@ -124,6 +124,33 @@ def sha256_file(path):
     return h.hexdigest()
 
 
+def finish_pg_run(run_id, status, total, manifest, failures):
+    """Land the finishing UPDATE for a pg backup run.
+
+    Uses a FRESH connection: the run's original connection has been idle
+    for the whole dump and is usually dead by now (SSL-closed, see
+    cmd_pg_backup). If the fresh UPDATE also fails, warn and return
+    False — the dumps stand and the nightly proceeds to retention and
+    file-backup; the row stays unfinished rather than killing the run.
+    """
+    detail = json.dumps(
+        {"databases": manifest, "failures": failures,
+         "pitr": "unavailable: archive_mode=off (needs-Brian "
+                 "restart window to enable WAL archiving)"})
+    try:
+        cn = conn(); cur = cn.cursor()
+        cur.execute("UPDATE successbrian_os.backup_runs SET finished_at=now(), "
+                    "status=%s, bytes=%s, detail=%s WHERE id=%s",
+                    (status, total, detail, run_id))
+        cn.commit(); cn.close()
+        return True
+    except Exception as e:  # noqa: BLE001 - bookkeeping must not abort
+        print(f"[pg-backup] WARNING: bookkeeping UPDATE failed "
+              f"({type(e).__name__}: {e}); dumps stand, run {run_id} "
+              f"stays unfinished", file=sys.stderr)
+        return False
+
+
 # ---------------------------------------------------------------- pg backup
 def cmd_pg_backup(args):
     c = cfg()
@@ -167,14 +194,19 @@ def cmd_pg_backup(args):
         total += size
         print(f"[pg-backup] ok {db} bytes={size}", flush=True)
     status = "ok" if not failures else "fail"
-    cur.execute("UPDATE successbrian_os.backup_runs SET finished_at=now(), "
-                "status=%s, bytes=%s, detail=%s WHERE id=%s",
-                (status, total, json.dumps(
-                    {"databases": manifest, "failures": failures,
-                     "pitr": "unavailable: archive_mode=off (needs-Brian "
-                             "restart window to enable WAL archiving)"}),
-                 run_id))
-    cn.commit(); cn.close()
+    # The connection opened at the start has sat idle through the whole
+    # multi-hour dump; the server/proxy closes it (psycopg2
+    # OperationalError "SSL connection has been closed unexpectedly",
+    # 2026-12-04 and 2026-12-05 nights). The old code ran the finishing
+    # UPDATE on that dead connection, so the exception aborted the whole
+    # nightly before prune_pg_sets and file-backup. Finish on a fresh
+    # connection; a bookkeeping failure must never abort the run — the
+    # dumps are the artifact, the row is a note.
+    try:
+        cn.close()
+    except Exception:
+        pass
+    finish_pg_run(run_id, status, total, manifest, failures)
     latest = os.path.join(os.path.expanduser(c["pg_dump_root"]), "latest")
     try:
         if os.path.islink(latest) or os.path.exists(latest):
@@ -491,7 +523,15 @@ def cmd_status(args):
 
 
 def cmd_nightly(args):
-    rc = cmd_pg_backup(args)
+    # A pg-backup exception must not skip retention + file-backup: the
+    # 2026-12-04/05 SSL-closed bookkeeping crash aborted the whole
+    # nightly, so prune never ran and no file-backup leg ran either.
+    try:
+        rc = cmd_pg_backup(args)
+    except Exception as e:  # noqa: BLE001 - keep the nightly moving
+        print(f"[nightly] pg-backup FAILED ({type(e).__name__}: {e}); "
+              f"continuing to retention + file-backup", file=sys.stderr)
+        rc = 1
     try:
         keep, pruned = prune_pg_sets()
         print(f"[pg-retention] kept {len(keep)} sets, pruned "

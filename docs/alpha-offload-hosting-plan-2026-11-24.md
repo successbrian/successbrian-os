@@ -191,3 +191,7 @@ two Aoostars, and bravo (his rack-population statement, 2026-11-24).
   one-time corpus migration rides the WiFi bridge (slow, one-time);
   daily query traffic is light. Bedroom circuit capacity and server
   noise are Brian's to judge; both noted to him 2026-12-05.
+- BRIDGE (Brian, 2026-12-05): the minis racked with the DL380p's —
+  K11 bravo, the two Gertolis, the two Aoostars — ARE the bridge: they
+  join the home WiFi and pass the connection to the wired servers. No
+  separate bridge device is planned.

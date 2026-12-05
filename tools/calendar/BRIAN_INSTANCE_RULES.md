@@ -69,3 +69,7 @@ move the Idemia laptop off the desk, bring the Crew 2 laptop onto the
 desk to switch jobs, and eat a quick breakfast before the 07:00 Crew 2
 start. Deadlines landing on that morning are set to 06:40, never 07:00.
 (Brian-instance rule, like the Wednesday rules — not a product feature.)
+At 07:00 the ecosystem records what Brian completed by the 06:40
+cutoff and works out a way forward from the new assets (blogging
+assets or others) those completions created — Brian is on his Crew 2
+shift by then; the thinking waits for him in chat.

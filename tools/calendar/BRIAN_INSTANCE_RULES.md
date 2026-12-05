@@ -61,3 +61,11 @@ sending home/rules, DEC2-DECISION-SHEET D1-D15) sits on Wed 2026-12-09.
 - Brian reviews his Dec/Jan schedule during his Sat 2026-12-05 Crew 2
   shift; differences to the normal flow get recorded as he reports
   them.
+
+## The 6:40 cutoff — Saturday morning after the Friday Idemia shift (Brian, 2026-12-05)
+On the morning after the Friday 19:00 Idemia overnight shift, pressing
+work is done by 06:40. The 06:40-07:00 window is Brian's transition:
+move the Idemia laptop off the desk, bring the Crew 2 laptop onto the
+desk to switch jobs, and eat a quick breakfast before the 07:00 Crew 2
+start. Deadlines landing on that morning are set to 06:40, never 07:00.
+(Brian-instance rule, like the Wednesday rules — not a product feature.)

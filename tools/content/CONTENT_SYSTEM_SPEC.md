@@ -625,3 +625,30 @@ This answers Item 1 of the combined discrepancy review (Substack library/search 
 ## Series template
 
 Document-driven series (hubs + flow + outliers) follow  (codified 2026-12-05, Brian's order). First worked example: the Upline series.
+
+## Series-format content ideas — agent-built clusters (Brian, 2026-12-05 02:43 CST)
+
+The series format (`tools/content/SERIES_TEMPLATE.md`) is a TYPE of content idea in this
+system, not a one-off production. The ecosystem builds these itself:
+
+1. **Intel in.** Material arrives through the standing intake (Inteldesk collectors, the
+   clerk, captures) as it does for every content idea.
+2. **Connection pass (Sonic).** Sonic — the wide-context lane, per the context-routing rule
+   (work needing ~65K context runs on Sonic; lower-context work rides Penny/Morpheus task
+   lists) — sweeps new and existing intel for connections: shared people, companies,
+   dates, documents, money flows. A connection is recorded only with its evidence attached.
+3. **Cluster proposal.** When connections, primary documents, and an unpublished joined
+   analysis exist together, an agent assembles a cluster proposal in the one intake,
+   typed as a series cluster and shaped by the template: candidate Hub 1/2/3, a flow
+   order, outliers. Proposers: Altair, Meghan, the Board, or other spun-up agents.
+4. **Research tasks.** The proposing agent creates tasks (PM steps / board items) that
+   other workers add research to; the cluster fills in collaboratively rather than being
+   researched by one agent alone.
+5. **Verification (Einstein).** Einstein, the judge tier, checks the load-bearing
+   connections and claims before a cluster is called ready. Unverified connections stay
+   labeled as unverified.
+6. **Residue to Brian.** Only what the system cannot settle surfaces: the go to draft in
+   full, and the publish go. All standing gates (draft gate, approval law) are unchanged.
+
+First worked example: the Upline series (December 2026), assembled by hand in chat — the
+pipeline above is that assembly, mechanized.

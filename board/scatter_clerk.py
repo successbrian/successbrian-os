@@ -3002,7 +3002,16 @@ def run(dry_run=False):
         keys.append(file_packet(g, dry_run=dry_run))
         print(f"packet for captures {[m['id'] for m in g]} -> {keys[-1]}")
     if not dry_run:
-        state["last_capture_id"] = max(m["id"] for m in caps)
+        # Cycle #1695: when every fetched capture gates out
+        # (duplicate/stream/owned), survivors is empty and the
+        # bare max() raised ValueError, crashing the hourly sweep
+        # before the watermark, the hourly report and the run
+        # decisions. Gated captures are terminal dispositions
+        # (already marked triaged by apply_gate), so the watermark
+        # advances over ALL fetched captures, gated included.
+        seen_ids = [m["id"] for m in caps] + [cid for cid, _, _ in gated]
+        if seen_ids:
+            state["last_capture_id"] = max(seen_ids)
         save_state(state)
         c = pm_core.conn()
         cur = c.cursor()

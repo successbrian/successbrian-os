@@ -1,0 +1,229 @@
+{
+  "sources": [
+    {
+      "name": "defillama_yields",
+      "source_type": "rss",
+      "url": "https://defillama.com/feeds/yields.xml",
+      "config": {"keywords": ["yield", "apy", "tvl", "stablecoin"]},
+      "credibility_score": 95,
+      "tags": ["defi", "yields", "analytics"],
+      "fetch_interval_minutes": 60
+    },
+    {
+      "name": "defi_alpha_newsletter",
+      "source_type": "rss",
+      "url": "https://defialpha.substack.com/feed",
+      "config": {"keywords": ["strategy", "yield", "leverage", "delta neutral", "perp", "funding"]},
+      "credibility_score": 85,
+      "tags": ["defi", "newsletter", "alpha"],
+      "fetch_interval_minutes": 120
+    },
+    {
+      "name": "the_defi_edge",
+      "source_type": "rss",
+      "url": "https://thedefiedge.substack.com/feed",
+      "config": {"keywords": ["strategy", "yield", "leverage", "arbitrage"]},
+      "credibility_score": 80,
+      "tags": ["defi", "newsletter", "edge"],
+      "fetch_interval_minutes": 120
+    },
+    {
+      "name": "zero_research",
+      "source_type": "rss",
+      "url": "https://0xngmi.substack.com/feed",
+      "config": {"keywords": ["morpho", "aave", "leverage", "strategy", "vault"]},
+      "credibility_score": 90,
+      "tags": ["defi", "technical", "strategies"],
+      "fetch_interval_minutes": 120
+    },
+    {
+      "name": "hasu_content",
+      "source_type": "rss",
+      "url": "https://hasu.mirror.xyz/rss",
+      "config": {"keywords": ["governance", "risk", "aave", "lido", "maker"]},
+      "credibility_score": 95,
+      "tags": ["defi", "governance", "research"],
+      "fetch_interval_minutes": 120
+    },
+    {
+      "name": "reflexivity_research",
+      "source_type": "rss",
+      "url": "https://reflexivityresearch.substack.com/feed",
+      "config": {"keywords": ["institutional", "rwa", "yield", "strategy", "buidl"]},
+      "credibility_score": 90,
+      "tags": ["defi", "research", "institutional"],
+      "fetch_interval_minutes": 120
+    },
+    {
+      "name": "paradigm_research",
+      "source_type": "rss",
+      "url": "https://www.paradigm.xyz/research/rss/",
+      "config": {"keywords": ["defi", "mev", "protocol", "architecture"]},
+      "credibility_score": 90,
+      "tags": ["defi", "research", "vc"],
+      "fetch_interval_minutes": 120
+    },
+    {
+      "name": "a16z_crypto",
+      "source_type": "rss",
+      "url": "https://a16zcrypto.com/posts/rss/",
+      "config": {"keywords": ["defi", "infrastructure", "consumer", "investing"]},
+      "credibility_score": 90,
+      "tags": ["defi", "research", "vc"],
+      "fetch_interval_minutes": 120
+    },
+    {
+      "name": "ethena_blog",
+      "source_type": "rss",
+      "url": "https://ethena.com/blog/rss.xml",
+      "config": {"keywords": ["susde", "usde", "staking", "yield", "delta neutral"]},
+      "credibility_score": 85,
+      "tags": ["defi", "ethena", "yield"],
+      "fetch_interval_minutes": 120
+    },
+    {
+      "name": "morpho_blog",
+      "source_type": "rss",
+      "url": "https://morpho.org/rss.xml",
+      "config": {"keywords": ["morpho", "vault", "curator", "yield", "lending"]},
+      "credibility_score": 85,
+      "tags": ["defi", "morpho", "lending"],
+      "fetch_interval_minutes": 120
+    },
+    {
+      "name": "ipex_llm",
+      "source_type": "github",
+      "url": "https://github.com/intel-analytics/ipex-llm/commits/main.atom",
+      "config": {"repos": ["intel-analytics/ipex-llm"], "events": ["commits", "releases", "issues"]},
+      "credibility_score": 95,
+      "tags": ["intel", "sycl", "llm", "inference"],
+      "fetch_interval_minutes": 60
+    },
+    {
+      "name": "llama_cpp_sycl",
+      "source_type": "github",
+      "url": "https://github.com/ggml-org/llama.cpp/commits/sycl.atom",
+      "config": {"repos": ["ggml-org/llama.cpp"], "events": ["commits", "pull_requests"], "keywords": ["sycl", "intel", "arc", "xpu"]},
+      "credibility_score": 95,
+      "tags": ["llama.cpp", "sycl", "intel", "inference"],
+      "fetch_interval_minutes": 60
+    },
+    {
+      "name": "morpho",
+      "source_type": "github",
+      "url": "https://github.com/morpho-org/morpho-core/commits/main.atom",
+      "config": {"repos": ["morpho-org/morpho-core"], "events": ["commits", "releases"]},
+      "credibility_score": 95,
+      "tags": ["defi", "morpho", "lending"],
+      "fetch_interval_minutes": 60
+    },
+    {
+      "name": "aave_add",
+      "source_type": "github",
+      "url": "https://github.com/bgd-labs/aave-address-book/commits/main.atom",
+      "config": {"repos": ["bgd-labs/aave-address-book"], "events": ["commits", "releases"]},
+      "credibility_score": 90,
+      "tags": ["defi", "aave", "governance"],
+      "fetch_interval_minutes": 60
+    },
+    {
+      "name": "instadapp",
+      "source_type": "github",
+      "url": "https://github.com/instadapp/instadapp-contracts/commits/main.atom",
+      "config": {"repos": ["instadapp/instadapp-contracts"], "events": ["commits", "releases"]},
+      "credibility_score": 85,
+      "tags": ["defi", "automation", "strategies"],
+      "fetch_interval_minutes": 60
+    },
+    {
+      "name": "maker_governance",
+      "source_type": "forum",
+      "url": "https://forum.makerdao.com/latest.rss?ascending=true",
+      "config": {"keywords": ["collateral", "risk", "rwa", "buidl", "usds", "spark"]},
+      "credibility_score": 90,
+      "tags": ["defi", "governance", "maker", "risk"],
+      "fetch_interval_minutes": 120
+    },
+    {
+      "name": "aave_governance",
+      "source_type": "forum",
+      "url": "https://governance.aave.com/latest",
+      "config": {"keywords": ["risk", "collateral", "usds", "susds", "gho"]},
+      "credibility_score": 90,
+      "tags": ["defi", "governance", "aave", "risk"],
+      "fetch_interval_minutes": 120
+    },
+    {
+      "name": "morpho_governance",
+      "source_type": "forum",
+      "url": "https://forum.morpho.org/latest",
+      "config": {"keywords": ["vault", "curator", "yield", "risk", "morpho blue"]},
+      "credibility_score": 85,
+      "tags": ["defi", "governance", "morpho", "vaults"],
+      "fetch_interval_minutes": 120
+    },
+    {
+      "name": "defi_alpha_discord",
+      "source_type": "discord",
+      "url": "https://discord.gg/defi-alpha",
+      "config": {"server": "defi-alpha", "channels": ["strategies", "yield-farming", "leverage", "looping", "research"]},
+      "credibility_score": 85,
+      "tags": ["defi", "alpha", "strategies", "discord"],
+      "fetch_interval_minutes": 60
+    },
+    {
+      "name": "yield_farming_discord",
+      "source_type": "discord",
+      "url": "https://discord.gg/yieldfarming",
+      "config": {"server": "yieldfarming", "channels": ["strategies", "vaults", "leverage", "risks"]},
+      "credibility_score": 80,
+      "tags": ["defi", "yield", "farming", "discord"],
+      "fetch_interval_minutes": 60
+    },
+    {
+      "name": "defillama_discord",
+      "source_type": "discord",
+      "url": "https://discord.gg/defillama",
+      "config": {"server": "defillama", "channels": ["yields", "new-pools", "strategies"]},
+      "credibility_score": 90,
+      "tags": ["defi", "analytics", "defillama", "discord"],
+      "fetch_interval_minutes": 60
+    },
+    {
+      "name": "morpho_discord",
+      "source_type": "discord",
+      "url": "https://discord.gg/morpho",
+      "config": {"server": "morpho", "channels": ["vaults", "strategies", "curators"]},
+      "credibility_score": 85,
+      "tags": ["defi", "morpho", "lending", "discord"],
+      "fetch_interval_minutes": 60
+    },
+    {
+      "name": "gearbox_discord",
+      "source_type": "discord",
+      "url": "https://discord.gg/gearbox",
+      "config": {"server": "gearbox", "channels": ["credit-accounts", "strategies", "leverage"]},
+      "credibility_score": 80,
+      "tags": ["defi", "gearbox", "leverage", "discord"],
+      "fetch_interval_minutes": 60
+    },
+    {
+      "name": "pendle_discord",
+      "source_type": "discord",
+      "url": "https://discord.gg/pendle",
+      "config": {"server": "pendle", "channels": ["pt-trading", "strategies", "yields"]},
+      "credibility_score": 85,
+      "tags": ["defi", "pendle", "fixed-yield", "discord"],
+      "fetch_interval_minutes": 60
+    },
+    {
+      "name": "ethena_discord",
+      "source_type": "discord",
+      "url": "https://discord.gg/ethena",
+      "config": {"server": "ethena", "channels": ["susde", "strategies", "delta-neutral"]},
+      "credibility_score": 85,
+      "tags": ["defi", "ethena", "delta-neutral", "discord"],
+      "fetch_interval_minutes": 60
+    }
+  ]
+}

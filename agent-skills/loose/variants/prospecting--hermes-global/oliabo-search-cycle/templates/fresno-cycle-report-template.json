@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""Fresno Scout Cycle - Aug 2026 Report Template
+Verified July 20, 2026 - Updated from session execution
+"""
+import json
+from urllib.request import Request, urlopen
+from datetime import datetime
+
+# Report structure for A2A message/send
+report_template = {
+    "cycle_ts": 0,
+    "agent": "oliabo-fresno",
+    "pipeline_total": 0,
+    "email_verified_ca": 0,
+    "wellness_leads_ca": 0,
+    "mlm_consultants_ca": 0,
+    "out_of_state_contamination": 0,
+    "aug_15_events": "",
+    "messages_found": 0,
+    "event_days_away": 27,
+    "cross_city_conflict": "",
+    "cross_promo_target": "",
+    "notes": ""
+}
+
+# A2A Hub Configuration
+HUB = "http://100.118.196.66:18087"
+AGENT = "oliabo-fresno"
+
+# Orchestrator list (verified working)
+ORCHESTRATORS = ["meghan-alpha", "altair"]
+
+def rpc(method, params=None):
+    body = json.dumps({"jsonrpc": "2.0", "method": method, "params": params or {}, "id": 1}).encode()
+    req = Request(HUB, data=body, headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with urlopen(req, timeout=15) as resp:
+            return json.loads(resp.read().decode())
+    except Exception as e:
+        return {"error": str(e), "result": {}}
+
+# Example usage:
+# 1. Heartbeat: rpc("agents/heartbeat", {"agent_id": AGENT, "status": "active"})
+# 2. Poll: rpc("message/poll", {"agent_id": AGENT})
+# 3. Send: rpc("message/send", {"to": orchestrator, "content": json.dumps(report)})

@@ -1,0 +1,13 @@
+# GRUB Configuration for AMD GTT (Graphics Translation Table) Tuning
+# Edit /etc/default/grub and set:
+GRUB_CMDLINE_LINUX_DEFAULT="quiet splash amdttm.pages_limit=<PAGES_LIMIT> ttm.pages_limit=<PAGES_LIMIT>"
+# After editing, run:
+# sudo update-grub
+# sudo reboot
+# Verify with: watch -n 1 "cat /sys/kernel/debug/dri/0/amdgpu_vram_vis_total"
+#
+# Page limit calculation: (Target GPU RAM in bytes) / 4096
+# Examples:
+#   For 96GB GPU on 192GB system: (96 * 1024^3) / 4096 = 25,165,824
+#   For 24GB GTT on 32GB system:  (24 * 1024^3) / 4096 = 6,291,456
+#   For 16GB GTT on 32GB system:  (16 * 1024^3) / 4096 = 4,194,304

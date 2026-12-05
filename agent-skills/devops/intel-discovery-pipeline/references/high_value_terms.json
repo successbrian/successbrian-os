@@ -1,0 +1,28 @@
+{
+  "HIGH_VALUE_TERMS": [
+    "buidl", "usds", "recursive", "leverage", "loop", "delta neutral",
+    "funding rate", "concentrated liquidity", "alpha", "arbitrage",
+    "collateral factor", "borrow rate", "new pool", "vault", "strategy",
+    "yield farming", "liquid staking", "points farming", "restaking",
+    "layer 2", "l2", "zk", "validium", "airdrop", "token launch",
+    "incentive", "emission", "ve token", "governance", "risk parameter",
+    "supply rate", "impermanent loss", "backtest", "mev", "orderbook",
+    "perp", "perp dex", "funding", "basis trade", "carry trade"
+  ],
+  "HARDWARE_TERMS": [
+    "intel", "arc", "nvidia", "amd", "gpu", "cuda", "sycl", "rocm",
+    "h100", "h200", "a100", "mi300", "blackwell", "xe", "xe hpg",
+    "inference", "llm", "llama", "qwen", "pytorch", "tensorrt"
+  ],
+  "DEFI_PROTOCOL_TERMS": [
+    "aave", "maker", "morpho", "ethena", "pendle", "curve", "buidl",
+    "lido", "steth", "uniswap", "hyperliquid", "jito", "kamino",
+    "drift", "pancake", "venus", "frax", "crv", "cvx"
+  ],
+  "SCORING_RULES": {
+    "high_value_term": 10,
+    "hardware_term": 5,
+    "defi_protocol_term": 5,
+    "max_score": 100
+  }
+}

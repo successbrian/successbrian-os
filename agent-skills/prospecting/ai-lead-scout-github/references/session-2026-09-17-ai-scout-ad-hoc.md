@@ -1,0 +1,1 @@
+Sep 17 2026 AI Scout - Ad-Hoc Session. User requested AI leads from Reddit/Twitter/YouTube/Quora. All 4 DEAD (confirmed permanent). Pipeline: HN Algolia Show HN + GitHub commits. 10 prospects inserted (IDs 290664114-290664123). Key pitfalls: HN Algolia query= param (NOT q=); GitHub compound queries required.

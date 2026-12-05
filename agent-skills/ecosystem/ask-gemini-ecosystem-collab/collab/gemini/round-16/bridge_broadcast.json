@@ -1,0 +1,53 @@
+{
+  "source": "altair",
+  "target": "all",
+  "type": "gemini_round_directives",
+  "round": 16,
+  "type_category": "operational_breadth",
+  "timestamp": "2026-07-24T02:39:24.401462",
+  "directives": {
+    "executive_priority": [
+      "Pipeline & Routing Fix: LiteLLM/OpenRouter reverse proxy on port 4000, primary fallback Nemotron Ultra for general reasoning (workerbee-2, oliabo-lead), Kat-Coder for code/scraping",
+      "Immediate Revenue: Bypass LLM enrichment for regex-validated Fresno leads, load top 1000 into 7-day plain-text email/SMS sequence starting tomorrow 08:30 CDT",
+      "Hardware & Profile Cleanup: Consolidate 86\u21928 core profiles (meghan-alpha, oliabo-lead, dealsdesk, mavity, workerbee-1/2/3, vera), bind Gamma dual 3090s via SSH port-forward",
+      "Channel Isolation: Freeze all ingestion except WhatsApp (Evolution API), focus 100% on WhatsApp webhook into N8N",
+      "7-Day Autonomous Survival: Deploy fleet_pulse.py via 6hr cron, auto-docker restarts (2hr), stakeholder alerts (12hr), Safe Mode (48hr)"
+    ],
+    "math_baseline": {
+      "monthly_funnel": "7500 raw contacts \u2192 750 conversations \u2192 150 demos \u2192 30 recruits",
+      "daily_requirement": "250 contacts \u2192 25 replies \u2192 5 demos \u2192 1 signup",
+      "leverage_point": "Reply rate 3%\u21926% cuts raw leads in half (7500\u21923750)"
+    },
+    "profile_consolidation": {
+      "active_8": [
+        "meghan-alpha",
+        "oliabo-lead",
+        "dealsdesk",
+        "mavity",
+        "workerbee-1",
+        "workerbee-2",
+        "workerbee-3",
+        "vera"
+      ],
+      "archive_3": [
+        "altair",
+        "lyra",
+        "real-estate-lead"
+      ]
+    },
+    "model_routing": {
+      "general_crm": "openrouter/nvidia/nemotron-4-340b-instruct:free (Nemotron Ultra)",
+      "code_scraping": "openrouter/kat-coder-core:free",
+      "fallback_1": "openrouter/ling-lite-instruct:free / north-mini-code:free",
+      "emergency_local": "http://127.0.0.1:8080/v1 (Gamma dual 3090 via SSH tunnel)"
+    },
+    "survival_thresholds": {
+      "threshold_1": "Agent handoff: 2hr no job log \u2192 auto docker restart",
+      "threshold_2": "Stakeholder alert: 12hr <5 leads/hr or persistent 402/429 \u2192 WhatsApp/Telegram alert",
+      "threshold_3": "Safe mode: 48hr no admin + fatal errors \u2192 graceful termination, lock to 7-day sequence + cached FAQ",
+      "cron": "0 */6 * * * /usr/bin/python3 /home/successbrian/scripts/fleet_pulse.py"
+    }
+  },
+  "questions_count": 14,
+  "status": "directives_issued"
+}

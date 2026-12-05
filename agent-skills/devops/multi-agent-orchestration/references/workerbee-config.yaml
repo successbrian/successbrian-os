@@ -1,0 +1,69 @@
+# Workerbee Profile Config — Minimum Requirements for Kanban Dispatcher
+
+Discovered Jun 13, 2026: The built-in kanban dispatcher (`dispatch_in_gateway: true`)
+spawns workerbee profiles on-demand. For a workerbee to be spawnable and execute
+tasks properly, its config.yaml needs these sections.
+
+## Minimal Working Config
+
+```yaml
+approvals:
+  cron_mode: allow
+  mode: auto           # REQUIRED — headless worker, no human to approve
+  timeout: 60
+cron:
+  enabled: true        # REQUIRED — dispatcher uses cron subsystem even for one-shots
+  job_file: cron/jobs.json
+model:
+  provider: deepseek
+  api_key: sk-276...ed97
+  base_url: https://api.deepseek.com/v1
+  default: deepseek-v4-flash
+  reasoning: deepseek-v4-pro
+terminal:
+  backend: local       # REQUIRED for most tasks (DB queries, file ops)
+  timeout: 180
+```
+
+## What Each Section Does
+
+- **approvals.mode: auto** — Without this, the workerbee pauses on every tool call waiting for human approval. Since there's no human in the loop (the dispatcher spawns headless), the task stalls and times out.
+- **cron.enabled: true** — The dispatch system uses the cron subsystem to create one-shot jobs. Without this, the dispatcher can't queue the worker session.
+- **terminal.backend: local** — Required for running psql queries, file operations, git, etc. If missing, the workerbee can only use read/write/patch tools.
+- **approvals.cron_mode: allow** — Required for cron jobs to fire without gate approval.
+
+## Common Mistakes
+
+```
+# WRONG — missing approvals, missing cron, can't get dispatched
+model:
+  provider: deepseek
+  default: deepseek-v4-flash
+terminal:
+  backend: local
+```
+
+Workerbee has terminal but dispatcher can't spawn it. Task sits in "ready" forever.
+
+```
+# WRONG — approvals.mode: manual
+approvals:
+  mode: manual
+```
+
+Workerbee spawns but pauses on first tool call. Task hangs in "running" until timeout.
+
+## Reference Commands
+
+```bash
+# Verify a workerbee is dispatch-ready
+python3 -c "
+import yaml
+with open('/home/successbrian/.hermes/profiles/workerbee-1/config.yaml') as f:
+    d = yaml.safe_load(f)
+    assert d.get('approvals',{}).get('mode') == 'auto', 'Missing approvals.mode: auto'
+    assert d.get('cron',{}).get('enabled') == True, 'Missing cron.enabled: true'
+    assert d.get('terminal',{}).get('backend') == 'local', 'Missing terminal.backend: local'
+    print('Dispatch-ready')
+"
+```

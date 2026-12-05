@@ -1,0 +1,60 @@
+{
+  "agent": "oliabo-chicago",
+  "cycle_ts": 1783981947.5348918,
+  "cycle_start": "2026-07-13 22:32:27 UTC",
+  "rpc_discover": {
+    "known": 12,
+    "active": 9
+  },
+  "orchestrators_validated": {
+    "valid": [
+      "meghan-alpha"
+    ],
+    "invalid": [
+      "altair"
+    ]
+  },
+  "fleet": {
+    "oliabo_variants": [
+      "oliabo-atlanta",
+      "oliabo-drjerry-zoom",
+      "oliabo-edina",
+      "oliabo-nashville",
+      "oliabo-chicago"
+    ],
+    "near_miss_variants": [],
+    "claimed_ids": "set()"
+  },
+  "hub_stats": {
+    "agents_total": 12,
+    "pending_msgs": 270,
+    "uptime": 0
+  },
+  "re_register": "yes",
+  "heartbeat": {
+    "status": "active",
+    "time": 1783981948.1821625,
+    "pending_messages": 0
+  },
+  "post_hb_status": "active",
+  "messages_found": 0,
+  "pipeline": {
+    "error": "column e.recipient_email does not exist\nLINE 2:             SELECT COUNT(DISTINCT e.recipient_email)\n                                          ^\n"
+  },
+  "event_search": {
+    "bwe": {
+      "status": "error: <urlopen error timed out>",
+      "preview": ""
+    },
+    "oliabo": {
+      "status": "error: <urlopen error timed out>",
+      "preview": ""
+    },
+    "wellness": {
+      "status": "error: <urlopen error timed out>",
+      "preview": ""
+    }
+  },
+  "report_to_meghan-alpha": true,
+  "summary": "CHICAGO CYCLE|2026-07-13 22:32:27 UTC|status=active|msgs=0|active=10/12|pipe=?|scraper=?|sent=?|emails=?|sources=?|orth_valid=1|near_miss=0"
+}

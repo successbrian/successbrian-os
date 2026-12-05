@@ -1,0 +1,27 @@
+[Unit]
+Description=Voter Registration Enrichment Worker %i
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=successbrian
+WorkingDirectory=/home/people_enricher
+EnvironmentFile=-/vibecoder/.env
+Environment=VOTERREG_STATES=TX,CA,FL,NY,PA,IL,OH,GA,NC,MI
+Environment=VR_REQUEST_DELAY=2.0
+Environment=VR_MAX_RETRIES=3
+Environment=VR_BATCH_SIZE=32
+Environment=VR_SLEEP_IDLE=5.0
+Environment=PGHOST=127.0.0.1
+Environment=PGPORT=6432
+Environment=PGDATABASE=people_unified
+Environment=PGUSER=successbrian
+ExecStart=/usr/bin/python3 /home/people_enricher/scrapers/voterreg/voterreg_scraper.py
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,31 @@
+# Organization Search Query Templates
+# Use these patterns to generate SearXNG search terms from company names
+
+# Basic search (exact match)
+basic: "{company_name}"
+
+# Social media profiles
+linkedin: "{company_name} site:linkedin.com"
+facebook: "{company_name} site:facebook.com"
+twitter: "{company_name} site:twitter.com OR {company_name} site:x.com"
+
+# Business information
+crunchbase: "{company_name} crunchbase"
+bloomberg: "{company_name} bloomberg"
+zoomInfo: "{company_name} zoominfo"
+
+# News and press
+news: "{company_name} news"
+press: "{company_name} press release"
+blog: "{company_name} blog"
+
+# Contact and about
+about: "{company_name} \"about us\""
+contact: "{company_name} contact"
+team: "{company_name} team"
+
+# Financial and employee info
+employees: "{company_name} employees"
+revenue: "{company_name} revenue"
+funding: "{company_name} funding"
+stock: "{company_name} stock OR {company_name} ticker"

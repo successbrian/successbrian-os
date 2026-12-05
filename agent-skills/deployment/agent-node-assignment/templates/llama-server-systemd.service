@@ -1,0 +1,24 @@
+[Unit]
+Description=penny worker (llama.cpp server)
+After=network.target
+
+[Service]
+Type=simple
+User=successbrian
+WorkingDirectory=/opt/penny
+ExecStart=/opt/llama.cpp/llama-server \
+  -m /opt/penny/Qwen2.5-7B-Instruct-Q6_K.gguf \
+  -c 8192 \
+  -ngl 999 \
+  --parallel 2 \
+  --cont-batching \
+  --cache-type-k q4_0 \
+  --cache-type-v q4_0 \
+  --temp 0.1 \
+  --port 11434 \
+  --host 0.0.0.0
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

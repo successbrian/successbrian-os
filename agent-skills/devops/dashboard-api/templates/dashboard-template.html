@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{TITLE}}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            teal: { 400: '#00d4aa', 500: '#00bfa6', 600: '#00a690' }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * { font-family: 'Inter', sans-serif; }
+    .bg-grid { background-image: linear-gradient(rgba(0,212,170,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(0,212,170,0.03) 1px, transparent 1px); background-size: 24px 24px; }
+    .card { background: #0f172a; border: 1px solid #1e293b; border-radius: 1rem; padding: 1rem; }
+    .stat-value { font-size: 2rem; font-weight: 700; color: #00d4aa; }
+    .stat-label { font-size: 0.75rem; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; }
+    .bar { height: 100%; border-radius: 0.25rem 0.25rem 0 0; transition: height 0.3s; }
+    .chart-bar { display: flex; flex-direction: column; align-items: center; flex: 1; min-width: 0; }
+    .chart-label { font-size: 0.6rem; color: #64748b; margin-top: 0.25rem; white-space: nowrap; }
+    .chart-value { font-size: 0.6rem; font-weight: 700; color: #00d4aa; margin-top: 0.125rem; }
+    .error-banner { position: fixed; top: 0; left: 0; right: 0; background: #ef4444; color: white; padding: 0.5rem; text-align: center; z-index: 100; display: none; cursor: pointer; }
+    .loading { opacity: 0.5; pointer-events: none; }
+  </style>
+</head>
+<body class="bg-slate-950 text-white min-h-screen bg-grid">
+  <div id="error-banner" class="error-banner" onclick="location.reload()">API Error - Tap to Retry</div>
+
+  <main class="p-4 pb-24 max-w-4xl mx-auto">
+    <!-- Header -->
+    <div class="flex items-center justify-between mb-6">
+      <h1 class="text-xl font-bold">{{TITLE}}</h1>
+      <span id="last-updated" class="text-xs text-slate-500">Loading...</span>
+    </div>
+
+    <!-- Summary Cards - 2x2 Grid -->
+    <div class="grid grid-cols-2 gap-3 mb-6" id="summary-cards">
+      <!-- Top Left: Primary Metric -->
+      <div class="card">
+        <div class="stat-label">{{METRIC_1_LABEL}}</div>
+        <div class="stat-value" id="{{METRIC_1_ID}}">—</div>
+        <div class="text-xs text-slate-500 mt-1">Target: {{METRIC_1_GOAL}}/day</div>
+        <div class="h-4 bg-slate-800 rounded-full mt-2 overflow-hidden">
+          <div id="{{METRIC_1_BAR_ID}}" class="bar bg-gradient-to-r from-teal-400 to-teal-600" style="width: 0%"></div>
+        </div>
+        <div class="text-xs text-slate-500 mt-1" id="{{METRIC_1_PCT_ID}}">0%</div>
+      </div>
+
+      <!-- Top Right: 7-Day Chart -->
+      <div class="card">
+        <div class="stat-label">{{METRIC_2_LABEL}}</div>
+        <div class="h-28 flex items-end justify-around gap-1 px-1" id="{{METRIC_2_CHART_ID}}"></div>
+        <div class="chart-goal text-xs text-slate-500 mt-1 text-center">Target: {{METRIC_2_GOAL}}/day</div>
+      </div>
+
+      <!-- Bottom Left: Secondary Metric -->
+      <div class="card">
+        <div class="stat-label">{{METRIC_3_LABEL}}</div>
+        <div class="stat-value" id="{{METRIC_3_ID}}">—</div>
+        <div class="text-xs text-slate-500 mt-1">{{METRIC_3_SUB}}</div>
+      </div>
+
+      <!-- Bottom Right: Tertiary Metric -->
+      <div class="card">
+        <div class="stat-label">{{METRIC_4_LABEL}}</div>
+        <div class="stat-value" id="{{METRIC_4_ID}}">—</div>
+        <div class="text-xs text-slate-500 mt-1">{{METRIC_4_SUB}}</div>
+      </div>
+    </div>
+
+    <!-- 30-Day Chart -->
+    <div class="card mb-6">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-semibold">{{CHART_30D_TITLE}}</h3>
+        <span class="text-xs text-slate-500">{{CHART_30D_NOTE}}</span>
+      </div>
+      <div class="h-40 flex items-end justify-around gap-1 px-2" id="{{CHART_30D_ID}}"></div>
+    </div>
+
+    <!-- Detail Sections -->
+    <div class="card mb-6">
+      <h3 class="font-semibold mb-4">{{SECTION_1_TITLE}}</h3>
+      <div id="{{SECTION_1_ID}}" class="space-y-3">
+        <div class="text-slate-500 text-center py-4">Loading...</div>
+      </div>
+    </div>
+
+    <div class="card mb-6">
+      <h3 class="font-semibold mb-4">{{SECTION_2_TITLE}}</h3>
+      <div id="{{SECTION_2_ID}}" class="space-y-3">
+        <div class="text-slate-500 text-center py-4">Loading...</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 class="font-semibold mb-4">{{SECTION_3_TITLE}}</h3>
+      <div id="{{SECTION_3_ID}}" class="space-y-2">
+        <div class="text-slate-500 text-center py-4">Loading...</div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const API = '{{API_BASE}}';
+    const GOAL = {{GOAL}};
+    const errorBanner = document.getElementById('error-banner');
+
+    function showError(msg) {
+      errorBanner.textContent = msg + ' - Tap to Retry';
+      errorBanner.style.display = 'block';
+    }
+
+    function hideError() {
+      errorBanner.style.display = 'none';
+    }
+
+    function setText(id, val) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = val;
+    }
+
+    function setHTML(id, val) {
+      const el = document.getElementById(id);
+      if (el) el.innerHTML = val;
+    }
+
+    async function fetchJSON(url) {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    }
+
+    async function loadAll() {
+      try {
+        hideError();
+        
+        // Summary
+        const summary = await fetchJSON(API + '/summary');
+        setText('{{METRIC_1_ID}}', summary.leads_enriched_today.toLocaleString());
+        const enrichPct = (summary.leads_enriched_today / GOAL * 100).toFixed(1);
+        setText('{{METRIC_1_PCT_ID}}', enrichPct + '%');
+        document.getElementById('{{METRIC_1_BAR_ID}}').style.width = Math.min(enrichPct, 200) + '%';
+        setText('{{METRIC_2_COUNT_ID}}', summary.searxng_leads_today.toLocaleString());
+        setText('{{METRIC_3_ID}}', summary.ceo_decisions_today.toLocaleString());
+        setText('{{METRIC_4_ID}}', summary.triage_pending.toLocaleString());
+        setText('last-updated', 'Updated: ' + new Date().toLocaleTimeString());
+
+        // 7-Day Chart
+        const msv = await fetchJSON(API + '/leads/enrichment/msv-daily?days=7');
+        renderBarChart('{{METRIC_2_CHART_ID}}', msv, 'enriched_count', '#00d4aa', true, GOAL);
+
+        // 30-Day Chart
+        const enrich = await fetchJSON(API + '/leads/enrichment/daily?days=30');
+        renderBarChart('{{CHART_30D_ID}}', enrich, 'enriched_count', (d) => d.enriched_count >= GOAL ? '#22c55e' : '#00d4aa', false, GOAL);
+
+        // CEO Decisions
+        const ceo = await fetchJSON(API + '/ceo-decisions?limit=10');
+        renderCEO(ceo);
+
+        // Intel
+        const intel = await fetchJSON(API + '/intel/searxng/documents?limit=10');
+        renderIntel(intel);
+
+        // Leads
+        const leads = await fetchJSON(API + '/intel/searxng/leads?limit=10');
+        renderLeads(leads);
+
+      } catch (e) {
+        console.error('Load failed:', e);
+        showError('Failed to load data: ' + e.message);
+      }
+    }
+
+    function renderBarChart(containerId, data, valueKey, colorFn, showValue, goal) {
+      const container = document.getElementById(containerId);
+      if (!container || !data.length) return;
+      
+      const maxVal = Math.max(...data.map(d => d[valueKey]), 1);
+      const goalVal = goal || 10000;
+      
+      container.innerHTML = data.map(d => {
+        const val = d[valueKey] || 0;
+        const height = Math.max((val / Math.max(maxVal, goalVal * 0.1)) * 100, 2);
+        const color = typeof colorFn === 'function' ? colorFn(d) : colorFn;
+        const date = d.date ? d.date.split('-').slice(1).join('-') : '';
+        return `
+          <div class="chart-bar">
+            <div class="w-full bar" style="height: ${height}%; background: ${color}"></div>
+            <div class="chart-label">${date}</div>
+            ${showValue ? `<div class="chart-value">${val.toLocaleString()}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+      
+      const footer = container.parentElement?.querySelector('.chart-goal');
+      if (footer) footer.textContent = `Target: ${goalVal.toLocaleString()}/day`;
+    }
+
+    function renderCEO(decisions) {
+      if (!decisions.length) {
+        setHTML('{{SECTION_1_ID}}', '<div class="text-slate-500 text-center py-4">No decisions today</div>');
+        return;
+      }
+      setHTML('{{SECTION_1_ID}}', decisions.map(d => `
+        <div class="border-l-2 border-purple-500 pl-3 py-2">
+          <div class="flex items-center gap-2 mb-1">
+            <span class="text-xs bg-purple-500/20 text-purple-400 px-2 py-0.5 rounded">CEO</span>
+            <span class="text-xs text-slate-500">${new Date(d.created_at).toLocaleString()}</span>
+          </div>
+          <p class="font-medium">${d.summary}</p>
+          ${d.details ? `<p class="text-sm text-slate-400 mt-1">${d.details}</p>` : ''}
+          ${d.metrics ? `<div class="flex flex-wrap gap-1 mt-2">${Object.entries(d.metrics).map(([k,v]) => `<span class="text-xs bg-slate-800 text-slate-300 px-2 py-0.5 rounded">${k}: ${v}</span>`).join('')}</div>` : ''}
+        </div>
+      `).join(''));
+    }
+
+    function renderIntel(intel) {
+      if (!intel.length) {
+        setHTML('{{SECTION_2_ID}}', '<div class="text-slate-500 text-center py-4">No intel</div>');
+        return;
+      }
+      const urgencyColor = { critical: 'border-red-500 bg-red-500/10', important: 'border-amber-500 bg-amber-500/10', routine: 'border-slate-500 bg-slate-500/10' };
+      setHTML('{{SECTION_2_ID}}', intel.map(i => {
+        const uc = urgencyColor[i.urgency] || urgencyColor.routine;
+        return `
+          <div class="p-3 rounded-lg ${uc} border-l-2">
+            <div class="flex items-center gap-2 mb-1">
+              <span class="text-xs font-medium uppercase">${i.urgency}</span>
+              <span class="text-xs text-slate-500">${i.sender} • ${new Date(i.created_at).toLocaleTimeString()}</span>
+            </div>
+            <p class="font-medium">${i.subject}</p>
+            <p class="text-sm text-slate-400 mt-1">${i.body?.substring(0, 200)}...</p>
+          </div>
+        `;
+      }).join(''));
+    }
+
+    function renderLeads(leads) {
+      if (!leads.length) {
+        setHTML('{{SECTION_3_ID}}', '<div class="text-slate-500 text-center py-4">No leads</div>');
+        return;
+      }
+      setHTML('{{SECTION_3_ID}}', leads.map(l => `
+        <div class="flex items-center gap-3 p-2 bg-slate-900/50 rounded-lg">
+          <div class="w-24 font-medium truncate">${l.first_name} ${l.last_name}</div>
+          <div class="w-16 text-xs text-slate-500 truncate">${l.source}</div>
+          <div class="flex-1 text-xs text-slate-400 truncate">${l.primary_email || '—'}</div>
+          <div class="w-16 text-right text-xs font-mono text-teal-400">${l.lead_score || '—'}</div>
+        </div>
+      `).join(''));
+    }
+
+    // Load on start
+    loadAll();
+    
+    // Auto-refresh every 30 seconds
+    setInterval(loadAll, 30000);
+    
+    // Pull to refresh
+    let startY = 0;
+    document.addEventListener('touchstart', e => { if (window.scrollY === 0) startY = e.touches[0].clientY; }, {passive: true});
+    document.addEventListener('touchmove', e => { if (startY && e.touches[0].clientY - startY > 100) { startY = 0; loadAll(); } }, {passive: true});
+  </script>
+</body>
+</html>

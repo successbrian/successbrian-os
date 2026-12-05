@@ -1,0 +1,27 @@
+[Unit]
+Description=OpenCorporates Enrichment Worker %i
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=successbrian
+WorkingDirectory=/home/people_enricher
+EnvironmentFile=-/vibecoder/.env
+Environment=OPENCORPORATES_API_KEY=
+Environment=OC_REQUEST_DELAY=1.0
+Environment=OC_MAX_RETRIES=3
+Environment=OC_BATCH_SIZE=32
+Environment=OC_SLEEP_IDLE=2.0
+Environment=PGHOST=127.0.0.1
+Environment=PGPORT=6432
+Environment=PGDATABASE=people_unified
+Environment=PGUSER=successbrian
+ExecStart=/usr/bin/python3 /home/people_enricher/scrapers/opencorporates/opencorporates_scraper.py
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

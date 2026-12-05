@@ -1,0 +1,94 @@
+{
+  "name": "CRM: Lead Capture to Enrichment",
+  "active": true,
+  "nodes": [
+    {
+      "id": "{{uuid}}",
+      "name": "Lead New Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [250, 300],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "webhook/lead-new",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "{{uuid}}",
+      "name": "Format Lead Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [470, 300],
+      "parameters": {
+        "language": "python",
+        "code": "lead = $input.first().json\nformatted = {\"lead_id\": lead.get(\"lead_id\", str(uuid.uuid4())), \"source\": lead.get(\"source\", \"unknown\"), \"name\": lead.get(\"name\", \"\"), \"email\": lead.get(\"email\", \"\"), \"phone\": lead.get(\"phone\", \"\"), \"company\": lead.get(\"company\", \"\"), \"country\": lead.get(\"country\", \"\"), \"city\": lead.get(\"city\", \"\"), \"interests\": lead.get(\"interests\", []), \"budget_range\": lead.get(\"budget_range\", \"\"), \"created_at\": lead.get(\"created_at\", datetime.utcnow().isoformat()), \"raw_payload\": lead}\nreturn [formatted]"
+      }
+    },
+    {
+      "id": "{{uuid}}",
+      "name": "Hand Off to Enrichment",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [690, 300],
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5678/webhook/lead-enriched",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {"name": "lead_id", "value": "={{ $json.lead_id }}"},
+            {"name": "source", "value": "={{ $json.source }}"},
+            {"name": "email", "value": "={{ $json.email }}"},
+            {"name": "phone", "value": "={{ $json.phone }}"},
+            {"name": "company", "value": "={{ $json.company }}"},
+            {"name": "country", "value": "={{ $json.country }}"},
+            {"name": "city", "value": "={{ $json.city }}"},
+            {"name": "interests", "value": "={{ JSON.stringify($json.interests) }}"}
+          ]
+        },
+        "options": {"timeout": 30000}
+      }
+    },
+    {
+      "id": "{{uuid}}",
+      "name": "Log to FastAPI",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [910, 300],
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:8000/crm/leads",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {"name": "lead_id", "value": "={{ $json.lead_id }}"},
+            {"name": "status", "value": "captured"},
+            {"name": "source", "value": "={{ $json.source }}"},
+            {"name": "enrichment_status", "value": "pending"}
+          ]
+        },
+        "options": {"timeout": 15000}
+      }
+    },
+    {
+      "id": "{{uuid}}",
+      "name": "Respond OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1130, 300],
+      "parameters": {
+        "options": {"responseCode": 200, "responseBody": "{'status': 'captured', 'lead_id': '={{ $json.lead_id }}'}"}
+      }
+    }
+  ],
+  "connections": {
+    "Lead New Webhook": {"main": [["Format Lead Payload"]]},
+    "Format Lead Payload": {"main": [["Hand Off to Enrichment"]]},
+    "Hand Off to Enrichment": {"main": [["Log to FastAPI"]]},
+    "Log to FastAPI": {"main": [["Respond OK"]]}
+  },
+  "settings": {"executionOrder": "v1"},
+  "nodeGroups": []
+}

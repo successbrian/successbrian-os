@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Business Credit Scout — GitHub repo mining, fresh bank #3 (lending/fintech/bookkeeping/ERP).
+
+Rotates off the exhausted payroll/POS/ecommerce bank. Targets repos whose
+contributors are founders/SMB owners/consultants in the business-finance space:
+invoicing, bookkeeping, microfinance/lending, ERP (SMB), personal finance.
+"""
+import os, re, sys, subprocess, time, shutil
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from credit_scout_v3 import (pg, valid_email, valid_person_name, name_from_email_local, insert)
+
+BANK = [
+    "invoiceninja/invoiceninja",
+    "crater-invoice/crater",
+    "frappe/erpnext",
+    "dolibarr/dolibarr",
+    "tryton/tryton",
+    "openMF/web-app",
+    "openMF/community-app",
+    "moov-io/moov",
+    "firefly-iii/firefly-iii",
+    "beancount/beancount",
+    "kimai/kimai",
+    "kresusapp/kresus",
+    "akaunting/akaunting",
+    "ledgersmb/LedgerSMB",
+    "xeroapi/xero-node",
+    "waveaccounting/waveapp",
+]
+
+BOT_TOKENS = ("[bot]", "dependabot", "renovate", "github-actions", "actions-user",
+              "web-flow", "codesee", "imgbot", "allcontributors", "greenkeeper",
+              "fossabot", "sonarcloud", "codecov", "semantic-release", "snyk-bot",
+              "mifosbot", "tryton-bot")
+
+def split_name(raw):
+    raw = raw.strip()
+    low = raw.lower()
+    if any(t in low for t in BOT_TOKENS):
+        return None
+    raw = re.sub(r'\([^)]*\)', '', raw)
+    raw = re.sub(r'<[^>]*>', '', raw).strip()
+    words = [w for w in re.split(r'[\s]+', raw) if w.isalpha()]
+    if len(words) >= 2:
+        first, last = words[0], words[-1]
+        if valid_person_name(first, last):
+            return first.capitalize(), last.capitalize()
+    return None
+
+def main():
+    seen = {}
+    workdir = "/tmp/bizcredit_repos3"
+    shutil.rmtree(workdir, ignore_errors=True)
+    os.makedirs(workdir, exist_ok=True)
+    for repo in BANK:
+        name = repo.replace("/", "__")
+        dest = os.path.join(workdir, name)
+        url = f"https://github.com/{repo}.git"
+        r = subprocess.run(["git", "clone", "--quiet", "--depth", "40",
+                            "--filter=blob:none", url, dest],
+                           capture_output=True, text=True, timeout=120)
+        if r.returncode != 0:
+            print(f"[!] clone fail {repo}: {r.stderr.strip()[:120]}")
+            continue
+        log = subprocess.run(["git", "-C", dest, "log", "--all",
+                              "--format=%an <%ae>"], capture_output=True,
+                             text=True, timeout=60)
+        lines = log.stdout.splitlines()
+        print(f"[*] {repo}: {len(lines)} author lines")
+        for line in lines:
+            m = re.match(r'^(.*?)\s*<([^>]+)>$', line)
+            if not m:
+                continue
+            raw_name, email = m.group(1), m.group(2).strip().lower()
+            if not valid_email(email):
+                continue
+            if email not in seen:
+                seen[email] = raw_name
+            elif not seen[email].strip():
+                seen[email] = raw_name
+
+    print(f"[*] total unique valid emails: {len(seen)}")
+    inserted, skipped = 0, 0
+    for email, raw_name in seen.items():
+        name = split_name(raw_name) or name_from_email_local(email)
+        if not name:
+            skipped += 1
+            continue
+        first, last = name
+        pid, status = insert(first, last, email, 'github-repo')
+        if pid:
+            inserted += 1
+            print(f"  + {first} {last} <{email}> id={pid}")
+        else:
+            skipped += 1
+
+    print(f"\n==== RESULT ====\nInserted: {inserted} | Skipped: {skipped}")
+
+if __name__ == "__main__":
+    main()

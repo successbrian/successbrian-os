@@ -1,0 +1,117 @@
+{
+  "name": "Redis Topic to n8n Workflow",
+  "description": "n8n workflow that listens to Redis topics and triggers actions",
+  "nodes": [
+    {
+      "parameters": {
+        "topic": "={{ $json.topic }}",
+        "type": "redis",
+        "mode": "subscribe"
+      },
+      "id": "redis-trigger",
+      "name": "Redis Trigger",
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.type }}",
+              "operation": "equals",
+              "value2": "task"
+            }
+          ]
+        }
+      },
+      "id": "check-task",
+      "name": "Check Message Type",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "url": "=http://localhost:8000/tasks/{{ $json.payload.subject }}",
+        "method": "POST",
+        "body": "={{ JSON.stringify($json) }}"
+      },
+      "id": "dispatch-task",
+      "name": "Dispatch Task",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [650, 200]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.type }}",
+              "operation": "equals",
+              "value2": "alert"
+            }
+          ]
+        }
+      },
+      "id": "check-alert",
+      "name": "Check Alert",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [450, 500]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_BRIAN_CHAT_ID }}",
+        "text": "🚨 ALERT from {{ $json.sender }}: {{ $json.payload.body }}"
+      },
+      "id": "send-alert",
+      "name": "Send Telegram Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [650, 400]
+    }
+  ],
+  "connections": {
+    "Redis Trigger": {
+      "main": [
+        [
+          {
+            "node": "Check Message Type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Message Type": {
+      "main": [
+        [
+          {
+            "node": "Dispatch Task",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Check Alert",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Check Alert": {
+      "main": [
+        [
+          {
+            "node": "Send Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

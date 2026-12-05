@@ -1,0 +1,18 @@
+{
+  "cycle_ts": 1783982149.5961654,
+  "cycle_start": "2026-07-13 22:35:49 UTC",
+  "pipeline": {
+    "pu_total": 400920,
+    "scraper": 14477,
+    "sent": 86775,
+    "emails": 2052
+  },
+  "hub": {
+    "known": 12,
+    "active": 10,
+    "pending": 270
+  },
+  "events_new": 0,
+  "report_sent": true,
+  "notes": "61st consecutive zero-directive. Pipeline -750 (dedup). Web search fully degraded. No new events."
+}

@@ -1,0 +1,75 @@
+# Per-Agent Model Assignment Template
+
+## Tier A: Critical Agents (Paid/Premium Routing)
+**Reliability target**: 99.9% uptime, <30s total latency
+**Cost allocation**: Direct revenue attribution
+
+| Agent | Role | Primary Model | Fallback 1 | Fallback 2 | Fallback 3 | Local Fallback |
+|-------|------|---------------|------------|------------|------------|----------------|
+| altair | VP Infra / Chief Opportunity Scout | nemotron-3-ultra-550b (kilo-paid) | deepseek-v3 (kilo-paid) | gemini-2.0-flash (kilo-paid) | nemotron-3-ultra-4bit (local-vllm) | Queue + Alert |
+| meghan-gamma | CEO Orchestrator | nemotron-3-ultra-550b (kilo-paid) | deepseek-v3 (kilo-paid) | gemini-2.0-flash (kilo-paid) | nemotron-3-ultra-4bit (local-vllm) | Queue + Alert |
+| dealsdesk | Marketplace / Grading Engine | nemotron-3-ultra-550b (kilo-paid) | deepseek-v3 (kilo-paid) | gemini-2.0-flash (kilo-paid) | nemotron-3-ultra-4bit (local-vllm) | Queue + Alert |
+
+## Tier B: Batch/Async Agents (Free Tier)
+**Reliability target**: Best effort, <120s total latency
+**Cost allocation**: Free tier utilization target ≥90%
+
+| Agent | Role | Primary Model | Fallback 1 | Fallback 2 | Fallback 3 | Fallback 4 | Local Fallback |
+|-------|------|---------------|------------|------------|------------|------------|----------------|
+| oliabo-lead | Lead Scouting | poolside/laguna-m.1:free (kilo-free) | deepseek-v3 (kilo-free) | nemotron-3-ultra-550b (kilo-free) | gemini-2.0-flash (kilo-free) | gemma-4-12b-4bit (local-vllm) | Requeue Next Cycle |
+| real-estate-lead | Real Estate Lead Gen | poolside/laguna-m.1:free (kilo-free) | deepseek-v3 (kilo-free) | nemotron-3-ultra-550b (kilo-free) | gemini-2.0-flash (kilo-free) | gemma-4-12b-4bit (local-vllm) | Requeue Next Cycle |
+| lyra | Training / Fine-tuning | poolside/laguna-m.1:free (kilo-free) | deepseek-v3 (kilo-free) | nemotron-3-ultra-550b (kilo-free) | gemini-2.0-flash (kilo-free) | gemma-4-12b-4bit (local-vllm) | Requeue Next Cycle |
+| meghan-assist-1 | CEO Assistant | poolside/laguna-m.1:free (kilo-free) | deepseek-v3 (kilo-free) | nemotron-3-ultra-550b (kilo-free) | gemini-2.0-flash (kilo-free) | gemma-4-12b-4bit (local-vllm) | Requeue Next Cycle |
+| meghan-assist-2 | CEO Assistant | poolside/laguna-m.1:free (kilo-free) | deepseek-v3 (kilo-free) | nemotron-3-ultra-550b (kilo-free) | gemini-2.0-flash (kilo-free) | gemma-4-12b-4bit (local-vllm) | Requeue Next Cycle |
+| blog-specialist | Content/SEO (offline) | poolside/laguna-m.1:free (kilo-free) | deepseek-v3 (kilo-free) | nemotron-3-ultra-550b (kilo-free) | gemini-2.0-flash (kilo-free) | gemma-4-12b-4bit (local-vllm) | Requeue Next Cycle |
+
+## Offline Agent (blog-specialist)
+- Runs on schedule, not interactive
+- Can tolerate full fallback chain
+- Requeue mechanism: write to PG `intel_buffer` for next cycle
+
+## Daily Token Caps (Enforced by token_accounting.py)
+
+| Tier | Cap | Alert Threshold | Auto-Downgrade |
+|------|-----|-----------------|----------------|
+| A (Paid) | 400k tokens/day | 350k (87.5%) | After 3 consecutive days >350k |
+| B (Free) | 80k tokens/day | 70k (87.5%) | N/A (already free) |
+
+## Model Capability Mapping
+
+| Capability | Tier A Primary | Tier A Fallbacks | Tier B Primary | Tier B Fallbacks |
+|------------|----------------|------------------|----------------|------------------|
+| Strategic Reasoning | Nemotron 3 Ultra | DeepSeek V3, Gemini 2.0 Flash | poolside/laguna | DeepSeek V3, Nemotron |
+| Code Generation | Nemotron 3 Ultra | DeepSeek V3, Gemini 2.0 Flash | poolside/laguna | DeepSeek V3, Nemotron |
+| JSON/Formatting | All | All | All | All |
+| Long Context (8k+) | Nemotron 3 Ultra, Gemini | Gemini 2.0 Flash | poolside/laguna | Nemotron, Gemini |
+| Cost per 1M tokens | ~$1.00 (paid) | ~$1.00 | $0.00 (free) | $0.00 |
+
+## Circuit Breaker Settings
+
+| Tier | Failure Threshold | Recovery Timeout | Half-Open Requests |
+|------|-------------------|------------------|-------------------|
+| A | 3 | 5 min | 1 |
+| B | 5 | 10 min | 2 |
+
+## Migration Notes
+
+### To Add New Agent
+1. Assign to Tier A or B based on criticality
+2. Add row to appropriate table above
+3. Update `model_routing.yaml` with agent-specific config
+4. Run `scripts/verify-fallback-chain.py --tier <A|B>` to validate
+5. Add to `token_accounting.py` daily caps
+
+### To Change Model
+1. Update primary model in table above
+2. Verify fallback chain still meets capability parity
+3. Update cost estimates
+4. Test with verification script
+
+### To Move Agent Between Tiers
+1. Update tier assignment in table
+2. Update `model_routing.yaml`
+3. Adjust daily caps in `token_accounting.py`
+4. Verify fallback chain for new tier
+5. Update cost allocation in monthly reports

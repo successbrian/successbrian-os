@@ -1,0 +1,66 @@
+---
+name: enrichment-pipeline-diagnostics
+description: Enrichment pipeline health: worker audits, throughput, stalled records, V4 Pro balance.
+---
+
+# Enrichment Pipeline Diagnostics
+
+## Pipeline State Query (People Enrichment)
+
+```sql
+-- Total people and enrichment state breakdown
+SELECT enrichment_state, COUNT(*) FROM people_unified.people.people GROUP BY enrichment_state ORDER BY COUNT(*) DESC;
+
+-- Missing fields among 'none' records (sample to avoid full table scan)
+SELECT COUNT(*), 
+       SUM(CASE WHEN primary_email IS NULL THEN 1 ELSE 0 END) AS no_email,
+       SUM(CASE WHEN whatsapp IS NULL THEN 1 ELSE 0 END) AS no_phone,
+       SUM(CASE WHEN occupation IS NULL THEN 1 ELSE 0 END) AS no_occ
+FROM people_unified.people.people WHERE enrichment_state = 'none';
+```
+
+## V4 Pro Balance Check
+```sql
+SELECT available, usd, checked_at FROM ecosystem_central.successbrian_os.v4pro_balance_history ORDER BY checked_at DESC LIMIT 1;
+```
+
+## Throughput History (last 5 entries)
+```sql
+SELECT id, records_enriched, emails_added, phones_added, addresses_canonicalized, 
+       quality_pass_rate, missing_email, missing_phone, missing_address, missing_occupation,
+       queue_depth, blockers, checked_at, source
+FROM ecosystem_central.successbrian_os.enrichment_throughput_history 
+ORDER BY id DESC LIMIT 5;
+```
+
+## Worker Audit (systemctl)
+```bash
+# Check enrichment-related systemd services
+systemctl list-units --type=service --all | grep -iE 'enrich|msv|pipeline|people'
+
+# Check cron jobs
+crontab -l | grep -iE 'enrich|msv|people'
+```
+
+## Known Issues (Updated 2026-11-17)
+- **CRITICAL: Pipeline stalled 4+ days** since 2026-11-13 20:26 CDT
+- V4 Pro balance exhausted (-$0.01, unavailable) — primary enrichment blocker
+- 1,630,630 records stuck at enrichment_state=none out of 211M+ total
+- msv_queue owned by gamma_fleet, permission denied for successbrian
+- Ollama qwen2.5:7b available but cannot infer phone numbers
+- No enrichment cron jobs active
+- watch_enrich_feeder.py runs 30-minly (egpu-% sources only), finds nothing to file
+- 565+ consecutive 0-enrichment throughput entries logged
+
+## Schema Notes
+- **Table**: people_unified.people.people (NOT public.people_people, NOT altair.people_people)
+- **Email column**: primary_email (NOT email)
+- **Phone column**: whatsapp (NOT phone)
+- **Address**: No column in main table — stored in people.addresses table (FK on person_id)
+- **Occupation**: IS in people.people (confirmed column exists)
+- **enrichment_state**: CHECK constraint (not pg_enum), values: 'none', 'partial', 'full', 'msv_only', 'email_only'
+- **msv_queue**: Exists in people_unified but owned by gamma_fleet — not visible in information_schema for successbrian user
+- **second_brain**: lives in altair schema (altair.second_brain), NOT public
+- **knowledge_bridge**: lives in altair schema (altair.knowledge_bridge) — use sender/target/subject/body schema
+- **agent_dreams**: lives in altair schema (altair.agent_dreams) — use agent_name/dream_type/summary/details schema
+- **Throughput table**: ecosystem_central.successbrian_os.enrichment_throughput_history (no inserted_at column, use checked_at)

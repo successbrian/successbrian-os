@@ -1,0 +1,1 @@
+# Gemini Manual Loop — Session Detail

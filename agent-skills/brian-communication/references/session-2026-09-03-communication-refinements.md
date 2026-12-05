@@ -1,0 +1,11 @@
+Session 2026-09-03 communication refinements:
+- User emphasized strict one-topic-per-message with precise [ref:...] tags.
+- Corrected morning report focus: only ecosystem information (goals progress hit/missed, new discoveries/ideas, hot DealsDesk deals), never sleep summary unless explicitly requested.
+- Repeated insistence to trust user terminology (e.g., 'Starfall Vein' in AoEM) even when searches return unrelated results.
+- Frustration with unsolicited deep research: only perform deep research when explicitly requested.
+- Demand for immediate compliance when user says not to use a blocked tool (e.g., Gemini Pro 403 error).
+- Preference for generating requested formats directly (e.g., audio content for Saturday unwind).
+- Aversion to audio briefings being delivered immediately; user wants them scheduled for Saturday evenings only.
+- Enforcement of max 4 sentences per message; count carefully.
+- Rejection of validation-seeking phrases like 'Does this make sense?' or 'Would you like more?'.
+- Disapproval of multiple points in a single message; send separate messages each with its own ref tag.

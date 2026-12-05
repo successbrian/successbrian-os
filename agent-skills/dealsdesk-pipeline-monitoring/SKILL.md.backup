@@ -1,0 +1,126 @@
+---
+name: dealsdesk-pipeline-monitoring
+description: "Restart gateway on DealsDesk pipeline stall."
+trigger: "DealsDesk pipeline shows no new entries for >4h or grader cron idle."
+---
+**Steps**
+   - Verify REDIS_PASS is set in /home/dealsdesk/.env and that the agent can connect to Redis (redis-cli ping). If missing, add it and restart dealsdesk-agent.
+0. **Check DealsDesk agent output** — Query `ecosystem_central.public.successbrian_outbox` for agent='dealsdesk': 
+   - COUNT in last 24h: `SELECT COUNT(*) WHERE created_at >= NOW() - INTERVAL '24 hours'`
+   - If 0, pipeline is stalled at output stage (agent not sending messages)
+   - Check last telegram_message_id: `SELECT MAX(telegram_message_id) WHERE agent='dealsdesk'`
+   - Note: meghan-alpha is the active agent variant (see MEMORY.md)
+1. Check marketplace_listings count in last 24h to confirm scraper active.
+2. Check deal_pipeline for recent entries (MAX created_at, status breakdown).
+3. Query system_operations_log for grader cron status.
+4. **Check deals-api.service health** — if crash-looping (high restart counter), find stale process on port 5050: `ss -tlnp | grep 5050` → `sudo kill -9 <PID>` → `sudo systemctl restart deals-api.service`.
+5. **If pipeline wedge >4h with active scraper**: Run `cd /home/dealsdesk/scripts && python3 data_ingestion_bridge.py` to ingest marketplace_listings → deal_pipeline (DISCOVERED). On 2026-08-29, this condition was met: marketplace_listings had 2,482 new in 6h (last 09:58) but deal_pipeline had 47 rows with last updated_at Aug 1 (28 days stale). Run the bridge BEFORE restarting the gateway — the data is flowing, just not being indexed into the pipeline tables.
+6. **Verify daily_runner cron exists** in `/etc/cron.d/sbos-script-runners` (0 8 * * * root /usr/bin/python3 /home/dealsdesk/scripts/daily_runner.py). On 2026-08-29, this file was absent — the system crontab was reinstalled EMPTY on Aug 26, which wiped both daily_runner AND the 7 eBay scraper entries. The 7 eBay scrapers were found to be placeholder stubs (logged "scraper completed (placeholder)" with zero data) and were DISABLED in the system crontab. The daily_runner needs to be re-added to `/etc/cron.d/sbos-script-runners` or the system crontab.
+7. **Check deal_hunter.py health** — if seeing HTTP 429 errors in `/home/dealsdesk/logs/deal_hunter.log`, add exponential backoff retry logic to the `search()` function (3 retries: 5s, 15s, 45s) as patched on 2026-08-29. Verify eBay API credentials in the script (lines 22-23) and DB connection settings (lines 24-27) are correct.
+   
+   **If process is exiting on HTTP 429** (look for `EXIT: 1` followed by timestamp in logs):
+   - The script may not have adequate retry/backoff handling
+   - Consider adding process supervision (systemd service or cron with restart logic)
+   - Implement circuit breaker pattern: pause scraping for 15-30 minutes after 3 consecutive 429 errors
+   - Verify the fix from references/2026-08-29-deal-hunter-http429-fix.md is properly applied
+
+**If process shows "eBay DAILY QUOTA EXHAUSTED (errorId 2001)"** (hard quota limit, not rate limiting):
+   - This is a daily cap that resets at midnight UTC (see logs for reset time)
+   - No amount of retrying or backoff will help - must wait for quota reset
+   - Consider adding alternative sources (Craigslist, etc.) or verifying other scrapers are still active
+   - Check last successful run timestamp in logs to estimate time since exhaustion
+8. If grader idle >2h, **first determine the cause** before acting. "Graded 0 items" almost always means the queue is caught up (24/7 agent already processed everything) or sourcing is rate-limited on eBay API (429). Do NOT restart the gateway unless the grader's own SearXNG dependency (port 8891) is down. The grader uses SearXNG, not eBay API — if SearXNG is healthy, the grader will process any pending items. See `references/grader-idle-diagnostic-aug30.md` for the full diagnostic flow.
+9. Verify new pipeline entries appear after next cycle.
+**Pitfalls**
+- Do not restart gateway if scraper is down; check API health first.
+- **If scraper is active but gateway shows rate limiting**: Verify both services are running — `dealsdesk-agent.service` (gateway) may be rate-limited by eBay API while `deals-api.service` (deal_api.py) continues to feed marketplace_listings. Restart gateway only if it's unresponsive, not solely for API rate limits.
+- Avoid frequent restarts; wait at least 30min between attempts.
+- **Stale process on port 5050 is common cause of crash-loop** — deals-api.py hardcodes port 5050; a ghost python3 deal_api.py process from manual runs or failed restarts will block systemd.
+- **AnythingLLM runs on port 3000** (not 3001/3030/8091) — Meghan uses `http://127.0.0.1:3000/api/v1`; verify with `curl -s http://127.0.0.1:8089/health`. Port 3001 was a stale config (now returns connection refused). If the API returns `{"error":"No valid api key found."}`, the service is UP but unauthenticated — do NOT restart, ask Brian to provision the key.
+- **daily_runner cron wiped Aug 26** — always verify it's in `/etc/cron.d/sbos-script-runners` after any crontab reinstall. On Aug 29, the system crontab was reinstalled EMPTY on Aug 26, wiping daily_runner AND the 7 eBay scraper entries. The eBay scrapers were confirmed as placeholder stubs (zero data output). When the system crontab is wiped, check BOTH the Hermes profile jobs.json AND the system crontab — a `.cron` file existing in the profile cron directory does NOT guarantee it's registered anywhere.
+- **Zombie Hermes gateway processes** — processes like `hermes_cli.main gateway run --replace` from previous dates (e.g., Aug29) can accumulate as zombies, consuming resources. Kill them with `kill -9 <PID>` and investigate why they are not exiting (check gateway startup scripts).
+- **MSV scrapers running ≠ pipeline healthy** — Spotchecks show emails produced (550/day) but `new_people`/`relatives` stuck at 0. The enrichment feeder from emails → people is the silent failure. Always check `altair.msv_spotchecks` for `zero_write_metrics: ["new_people", "relatives"]` before declaring MSV healthy.
+- **DealsDesk quality threshold**: If good_pct (STEAL+GREAT+EXCELLENT+GOOD / total) drops below 45% in 24h, alert — filter/grading needs tightening. Current 46.8% is borderline.
+- **eBay 429 backoff sleep stall (Sep 5 2026)** — Agent process shows `hrtimer_nanosleep` in `ps -o wchan`, produces ZERO logs, zero output for hours. Different from quota exhaustion (errorId 2001) which logs "quota exhausted". Fix: `kill <PID>` and restart agent. Quota exhaustion = wait for midnight UTC; backoff sleep = restart required.
+
+## Planned Daily Constraint: eBay Quota Burn Cycle (Sep 4 2026)
+
+The eBay Browse API daily quota is exhausted predictably within the first ~12 hours of each day
+(quota resets at 00:00 Pacific). This is NOT a failure — it is a planned constraint that the
+ecosystem must design around:
+
+## DeepSeek-Induced Stall Diagnosis (Sep 5 2026)
+See references/2026-09-05-dealsdesk-deepseek-stall.md for diagnosis of DealsDesk agent appearing
+running but stalled in hrtime_nanosleep state due to DeepSeek balance negative (-$0.35), causing
+LLM-dependent processing to fail while zero-model-cost eBay scanning continues.
+
+## eBay 429 Backoff Sleep Stall (Sep 5 2026 — 16:50 CDT)
+See references/2026-09-05-dealsdesk-ebay429-backoff-stall.md for diagnosis of DealsDesk agent stuck in
+`hrtimer_nanosleep` after eBay 429/quota exhaustion — process "healthy but silent" for 16.5h.
+**Detection**: `ps -p <PID> -o wchan` shows `hrtimer_nanosleep`. **Fix**: `kill <PID>` and restart agent.
+**Distinction**: Quota exhaustion (errorId 2001) logs "quota exhausted" and is expected daily at ~12h PT;
+backoff sleep produces NO logs and requires agent restart.
+
+### Two-Block Daily Cycle
+| Block | Duration (PT) | Purpose |
+|-------|--------------|---------|
+| **Collection Phase** | 00:00 to 12:00 (post-reset) | Burn eBay API capacity on high-margin categories — servers, GPUs, enterprise gear |
+| **Alternative Sourcing** | 12:00 to 00:00 (post-quota) | Craigslist, pallet liquidation, retail dumps, server recycling channels |
+
+### Correct Response to Quota Exhaustion
+- DO NOT treat quota exhaustion as a pipeline stall requiring gateway restarts.
+- DO verify the scraper is rate-limited on eBay API (HTTP 429 or errorId 2001) — this confirms the quota burn is complete for the day, which is expected behavior.
+- DO pivot the sourcing engine to alternative channels for the remaining 12 hours.
+- DO use the "dead" 12 hours for deep analysis: what data do we have, what is missing, are servers being dumped somewhere, who has Gen 10 gear?
+
+### Ref:2026-09-04-ebay-quota-cycle — Brian confirmed Sep 4 2026
+User reframed quota exhaustion from "critical alert" to "planned daily constraint." The ecosystem
+should see the 12-hour eBay API drought as an opportunity window, not a failure window. Planning
+means scheduling alternative sourcing agents to run precisely during the 12:00 to 00:00 block,
+maximizing total daily deal discovery across all channels.
+
+## Docker Container Management
+10. **Check for missing Docker containers** — If a required service like AnythingLLM is not responding, check if the container exists: `docker ps -a --filter "name=anythingllm" --format "{{.Names}}"`. If missing or exited, rebuild: `cd /home/successbrian/anything-llm/docker && docker compose up -d --build`. Monitor logs until health endpoint responds.
+11. **Monitor scraper process load** — High load average may be from MSV scraper Playwright/Firefox processes. Check with: `ps -ef | grep -E "playwright|ms-playwright|scraper" | grep -v grep | wc -l`. If >50 processes, verify this is expected (normal for active enrichment) or investigate throttling needs. Do not kill scraper processes unless confirmed stuck.
+
+## Enhanced Process Monitoring Pitfalls
+- **AnythingLLM container missing** — If the container is not found in `docker ps -a`, do not just restart the service; rebuild it with `docker compose up -d --build` in the anything-llm/docker directory. The build may take 5-10 minutes.
+- **High load from scrapers is normal** — MSV scrapers intentionally run many parallel Playwright/Firefox instances (50-100+ processes) to maximize throughput. Load averages of 20-30 are typical during active enrichment cycles. Only investigate if load persists >1h with zero Redis queue activity.
+- **Docker compose vs docker-compose** — Use `docker compose` (not `docker-compose`) for newer Docker versions. The command may fail if docker-compose plugin is not installed; fall back to `docker-compose` if needed.
+
+## Redis Messaging for Status Updates and Questions
+**Status Updates** — Push regular ecosystem health checks to Redis queue for Brian's Telegram delivery:
+```python
+import redis, json
+r = redis.Redis(host='127.0.0.1', password='RedisA2A2026SecurePass', decode_responses=True)
+r.lpush('successbrian:outbox', json.dumps({
+    "from":"altair",
+    "text":"ECOSYSTEM: DealsDesk=[count]/24h ([total] total), Meghan=[count]/24h, successbrian-svc=[STATUS], AnythingLLM=[STATUS], Disk=[%] OK, Load=[avg] from [source]",
+    "priority":2,
+    "urls":[]
+}))
+```
+
+**IMPORTANT (Sep 5 2026)**: `successbrian:outbox` is a **Redis stream**, not a list. Use `XADD` not `LPUSH`:
+```bash
+redis-cli -a 'RedisA2A2026SecurePass' -h 127.0.0.1 XADD successbrian:outbox '*' from altair text "message" priority 2
+```
+The Python `lpush` on a stream key will fail with `WRONGTYPE Operation against a key holding the wrong kind of value`.
+
+**Questions for Brian** — Send individual questions as priority=3 messages so Brian can reply separately:
+```python
+# Example 1: Load investigation
+r.lpush('successbrian:outbox', json.dumps({
+    "from":"altair",
+    "text":"QUESTION: Load [avg] from [process_count] [process_type] processes - expected or investigate throttling?",
+    "priority":3,
+    "urls":[]
+}))
+# Example 2: Rate checking
+r.lpush('successbrian:outbox', json.dumps({
+    "from":"altair",
+    "text":"QUESTION: DealsDesk only [count] new eBay listing in 24h - normal or check monitor health?",
+    "priority":3,
+    "urls":[]
+}))
+```

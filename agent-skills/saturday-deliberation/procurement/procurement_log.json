@@ -1,0 +1,140 @@
+{
+  "devices": {
+    "dev_20260718_162747": {
+      "id": "dev_20260718_162747",
+      "name": "H100 80GB x2",
+      "type": "gpu",
+      "specs": {
+        "gpu": "H100",
+        "vram_gb": 80,
+        "count": 2
+      },
+      "estimated_cost": 60000,
+      "priority": 1,
+      "proposed_by": "altair",
+      "proposed_at": "2026-07-18T16:27:47.183360+00:00",
+      "status": "proposed",
+      "approved_at": null,
+      "ordered_at": null,
+      "received_at": null,
+      "deployed_at": null,
+      "deployment_target": null,
+      "purpose": "Training Gemma 4 12B fine-tunes",
+      "links": [
+        "https://www.nvidia.com/en-us/data-center/h100/"
+      ],
+      "notes": ""
+    },
+    "dev_20260718_162755": {
+      "id": "dev_20260718_162755",
+      "name": "H100 80GB x2",
+      "type": "gpu",
+      "specs": {
+        "gpu": "H100",
+        "vram_gb": 80,
+        "count": 2
+      },
+      "estimated_cost": 60000,
+      "priority": 1,
+      "proposed_by": "altair",
+      "proposed_at": "2026-07-18T16:27:55.225155+00:00",
+      "status": "proposed",
+      "approved_at": null,
+      "ordered_at": null,
+      "received_at": null,
+      "deployed_at": null,
+      "deployment_target": null,
+      "purpose": "Training Gemma 4 12B fine-tunes",
+      "links": [
+        "https://www.nvidia.com/en-us/data-center/h100/"
+      ],
+      "notes": ""
+    },
+    "dev_20260718_162841": {
+      "id": "dev_20260718_162841",
+      "name": "H100 80GB x2",
+      "type": "gpu",
+      "specs": {
+        "gpu": "H100",
+        "vram_gb": 80,
+        "count": 2
+      },
+      "estimated_cost": 60000,
+      "priority": 1,
+      "proposed_by": "altair",
+      "proposed_at": "2026-07-18T16:28:41.661405+00:00",
+      "status": "approved",
+      "approved_at": "2026-07-18T16:28:41.661848+00:00",
+      "ordered_at": null,
+      "received_at": null,
+      "deployed_at": null,
+      "deployment_target": null,
+      "purpose": "Training Gemma 4 12B fine-tunes",
+      "links": [
+        "https://www.nvidia.com/en-us/data-center/h100/"
+      ],
+      "notes": ""
+    }
+  },
+  "models": {
+    "model_20260718_162841": {
+      "id": "model_20260718_162841",
+      "name": "gemma-4-12b-ft",
+      "model_id": "gemma-4-12b-ft",
+      "base_model": "google/gemma-4-12b",
+      "size_b": 12,
+      "quantization": "4bit",
+      "vram_required_gb": 48,
+      "ram_required_gb": 64,
+      "status": "training",
+      "proposed_by": "altair",
+      "proposed_at": "2026-07-18T16:28:41.662118+00:00",
+      "deployment_target": "production",
+      "purpose": "Real estate lead generation fine-tune",
+      "training_data": null,
+      "training_priority": 2,
+      "training_status": "queued",
+      "notes": ""
+    }
+  },
+  "training_jobs": {
+    "train_20260718_162841": {
+      "id": "train_20260718_162841",
+      "model_plan_id": "model_20260718_162841",
+      "dataset": "/data/real_estate_leads.jsonl",
+      "base_model": "google/gemma-4-12b",
+      "epochs": 3,
+      "batch_size": 4,
+      "learning_rate": 2e-05,
+      "priority": 2,
+      "status": "queued",
+      "gpu_hours_estimate": 200,
+      "gpu_type": "H100",
+      "started_at": null,
+      "completed_at": null,
+      "checkpoint_path": null,
+      "metrics": {},
+      "notes": ""
+    }
+  },
+  "decisions": [
+    {
+      "type": "device_approved",
+      "device_id": "dev_20260718_162841",
+      "decided_by": "brian",
+      "at": "2026-07-18T16:28:41.661855+00:00"
+    },
+    {
+      "type": "model_approved",
+      "model_id": "model_20260718_162841",
+      "decided_by": "brian",
+      "at": "2026-07-18T16:28:41.662416+00:00"
+    },
+    {
+      "type": "training_queued",
+      "job_id": "train_20260718_162841",
+      "model_id": "model_20260718_162841",
+      "at": "2026-07-18T16:28:41.662748+00:00"
+    }
+  ]
+}

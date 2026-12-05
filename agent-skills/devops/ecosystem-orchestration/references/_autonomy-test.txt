@@ -1,0 +1,1 @@
+# Test write — if this succeeds, the skill is curator-managed.

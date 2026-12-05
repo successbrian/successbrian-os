@@ -17,12 +17,12 @@ REASON=""
 DB_NETWORK="host=100.118.53.47 user=memory_writer password=Writer2026X dbname=ecosystem_central"
 
 # --- [1] Check if "manage local inference" is already brian-locked ---
-LOCK_STATUS=$(PGPASSWORD=Writer2026X psql "$DB_NETWORK" -tAc \
+LOCK_STATUS=$(psql "$DB_NETWORK" -tAc \
   "SELECT status='brian-locked' FROM public.decision_registry WHERE decision_id='no-local-inference-until-aoostar';" 2>/dev/null)
 
 if [[ "$LOCK_STATUS" == "t" ]]; then
     # --- [2] Cross-reference with AnythingLLM knowledge ---
-    KB_SAYS=$(PGPASSWORD=Writer2026X psql "$DB_NETWORK" -tAc \
+    KB_SAYS=$(psql "$DB_NETWORK" -tAc \
       "SELECT COUNT(*) FROM public.knowledge_bridge WHERE target_agent IN ('all','meghan-alpha') AND message ILIKE '%no-local-until%' AND created_at > NOW() - INTERVAL '1 hour';" 2>/dev/null)
 
     # --- [3] Check live evidence: is local inference running? ---

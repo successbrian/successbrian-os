@@ -3,11 +3,12 @@
 Run after Phase 4 deployment to confirm all 6 initiatives, 41 goals, 80 tasks, 6 graph nodes, 8 edges.
 """
 
+import os
 import subprocess
 import sys
 
 def run_sql(sql):
-    cmd = f"PGPASSWORD='Succe55Brian!2026' psql -h 100.118.53.47 -U successbrian -d ecosystem_central -c \"{sql}\""
+    cmd = f"PGPASSWORD='{os.environ.get('PGPASSWORD', '')}' psql -h 100.118.53.47 -U successbrian -d ecosystem_central -c \"{sql}\""
     return subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=30)
 
 def check(condition, name, detail=""):

@@ -23,7 +23,7 @@ import psycopg2
 
 ECOSYSTEM_HOST = os.environ.get("ECOSYSTEM_HOST", "127.0.0.1")
 ECOSYSTEM_USER = os.environ.get("ECOSYSTEM_USER", "postgres")
-ECOSYSTEM_PASS = os.environ.get("ECOSYSTEM_PASS", "sombalance")
+ECOSYSTEM_PASS = os.environ.get("ECOSYSTEM_PASS")
 
 
 def get_conn():

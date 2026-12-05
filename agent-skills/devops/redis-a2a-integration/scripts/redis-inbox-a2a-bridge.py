@@ -21,7 +21,7 @@ from datetime import datetime
 
 REDIS_HOST = "127.0.0.1"
 REDIS_PORT = 6379
-REDIS_PASS = os.environ.get("REDIS_PASS", "RedisA2A2026SecurePass")
+REDIS_PASS = os.environ.get("REDIS_PASS")
 A2A_HUB = os.environ.get("A2A_HUB", "http://100.118.196.66:18087")
 MY_AGENT_ID = os.environ.get("BRIDGE_AGENT_ID", "altair")
 POLL_INTERVAL = 3

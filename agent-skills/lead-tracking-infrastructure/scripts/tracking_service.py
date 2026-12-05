@@ -19,7 +19,7 @@ import psycopg2
 DB_HOST = os.environ.get("DB_HOST", "127.0.0.1")
 DB_NAME = os.environ.get("DB_NAME", "ecosystem_central")
 DB_USER = os.environ.get("DB_USER", "successbrian")
-DB_PASS = os.environ.get("DB_PASS", os.environ.get("PGPASSWORD", "postgres"))
+DB_PASS = os.environ.get("DB_PASS", os.environ.get("PGPASSWORD"))
 
 PIXEL_GIF = bytes([
     0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00,

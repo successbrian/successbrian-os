@@ -97,3 +97,36 @@ the keepers, and everything else is judged against them.
   for any cron turn that got planner-dispatched unintentionally (the
   hook skips display-kind turns, but not every cron path was
   individually verified). Needs: a first-day review pass.
+
+## 6. From the deleted profiles — items to discuss in planning
+
+The extract-then-delete pass over the A-class dead profiles
+(2026-12-05; second-brain entries 109765–109781) recovered intel
+that raises its own discussion items. All open; nothing decided.
+
+- **The four warm Edina leads** (from oliabo-lead, SB 109767) —
+  recovered, never contacted. To discuss: their place in the January
+  Oliabo/Edina planning.
+- **DealsDesk intel** (SB 109765) — the flip/AI-score formulas and a
+  T4 pricing discrepancy. To discuss: whether the discrepancy changes
+  DealsDesk pricing practice.
+- **real-estate-lead's scoreboard** (SB 109770) — 225 buyers
+  identified Sep 1, zero ever contacted. To discuss: whether real
+  estate is a line to plan (its name sits on the spin-up candidate
+  list) or closed history.
+- **monetizationmgr's goal structure** (SB 109776) — Brian's recorded
+  $5K/$300K structure. To discuss: whether it still stands in current
+  planning.
+- **oliabo-lead's deliverability diagnosis** (SB 109766) — an input
+  to discuss in email-system planning.
+- **The extraction bundles** (on alpha at ~/extraction-2026-12-05/
+  and in the report folder beside the Muse-side extraction report) —
+  the preserved residue of the deleted profiles, including Vera's
+  huddle-loop-noise memory (bundled, deliberately not promoted —
+  SB 109769). To discuss: retention of the bundles, and whether a
+  deeper pass over the sampled material is ever wanted — 1.66M
+  messages and 25,531 session transcripts were sampled, not
+  exhaustively transcribed; memory files were extracted in full.
+- **Candidate names** — the deleted-profile names kept as spin-up
+  roster candidates (SB 109780) are covered in section 1 (agent
+  architecture); noted here as the cross-reference, not duplicated.

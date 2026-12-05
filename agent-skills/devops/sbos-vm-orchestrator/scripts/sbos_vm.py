@@ -53,10 +53,10 @@ except ImportError:
 # Configuration
 # ---------------------------------------------------------------------------
 
-PROXMOX_HOST = os.environ.get("PROXMOX_HOST", "https://node-echo:8006")
-PROXMOX_USER = os.environ.get("PROXMOX_USER", "root@pam")
+PROXMOX_HOST = os.environ.get("PROXMOX_HOST")
+PROXMOX_USER = os.environ.get("PROXMOX_USER")
 PROXMOX_PASSWORD = os.environ.get("PROXMOX_PASSWORD", "")
-DB_DSN = os.environ.get("SBOS_DB_DSN", "host=localhost dbname=ecosystem_central user=successbrian")
+DB_DSN = os.environ.get("SBOS_DB_DSN")
 
 PROFILES = {
     "light":   {"ram_mb": 2048,  "cores": 1, "disk_gb": 10, "gpu": False, "desc": "CLI-only bots (cron, API, A2A)"},

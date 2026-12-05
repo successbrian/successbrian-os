@@ -82,10 +82,10 @@ def send_a2a(to, message, priority="high", msg_type="directive"):
 def escalate_knowledge_bridge(to_agent, message, urgency="critical"):
     """Fallback 2: Write to knowledge_bridge table in ecosystem_central DB."""
     conn = psycopg2.connect(
-        host=os.environ.get("PGHOST", "100.118.53.47"),
-        user=os.environ.get("PGUSER", "successbrian"),
+        host=os.environ.get("PGHOST"),
+        user=os.environ.get("PGUSER"),
         password=os.environ.get("PGPASSWORD", ""),
-        dbname=os.environ.get("PGDATABASE", "ecosystem_central"),
+        dbname=os.environ.get("PGDATABASE"),
         port=int(os.environ.get("PGPORT", "5432")),
     )
     cur = conn.cursor()
@@ -102,10 +102,10 @@ def escalate_knowledge_bridge(to_agent, message, urgency="critical"):
 def escalate_monitoring_health(check_name, status, value, message, threshold=""):
     """Fallback 3: Log to monitoring_system_health table."""
     conn = psycopg2.connect(
-        host=os.environ.get("PGHOST", "100.118.53.47"),
-        user=os.environ.get("PGUSER", "successbrian"),
+        host=os.environ.get("PGHOST"),
+        user=os.environ.get("PGUSER"),
         password=os.environ.get("PGPASSWORD", ""),
-        dbname=os.environ.get("PGDATABASE", "ecosystem_central"),
+        dbname=os.environ.get("PGDATABASE"),
         port=int(os.environ.get("PGPORT", "5432")),
     )
     cur = conn.cursor()

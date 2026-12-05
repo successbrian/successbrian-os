@@ -4,9 +4,9 @@ import os, sys, json, time, urllib.request
 import psycopg2
 from psycopg2.extras import RealDictCursor
 
-PG_CONN = os.environ.get("PG_CONN", "host=/var/run/postgresql dbname=people_unified user=successbrian")
-OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434/api/generate")
-OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "qwen2.5:7b")
+PG_CONN = os.environ.get("PG_CONN")
+OLLAMA_URL = os.environ.get("OLLAMA_URL")
+OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL")
 BATCH_SIZE = int(os.environ.get("BATCH_SIZE", "10"))
 LIMIT = 50
 stats = {'occupations_added': 0}

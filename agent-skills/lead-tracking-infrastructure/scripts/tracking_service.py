@@ -16,9 +16,9 @@ from datetime import datetime, timezone
 from http.server import HTTPServer, BaseHTTPRequestHandler
 import psycopg2
 
-DB_HOST = os.environ.get("DB_HOST", "127.0.0.1")
-DB_NAME = os.environ.get("DB_NAME", "ecosystem_central")
-DB_USER = os.environ.get("DB_USER", "successbrian")
+DB_HOST = os.environ.get("DB_HOST")
+DB_NAME = os.environ.get("DB_NAME")
+DB_USER = os.environ.get("DB_USER")
 DB_PASS = os.environ.get("DB_PASS", os.environ.get("PGPASSWORD"))
 
 PIXEL_GIF = bytes([

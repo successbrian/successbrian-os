@@ -25,10 +25,10 @@ import urllib.request
 from datetime import datetime
 
 # Configuration
-REDIS_HOST = os.environ.get('REDIS_HOST', 'localhost')
+REDIS_HOST = os.environ.get("REDIS_HOST")
 REDIS_PORT = int(os.environ.get('REDIS_PORT', 6379))
 REDIS_PASSWORD = os.environ.get('REDIS_PASSWORD', None)
-A2A_HUB = os.environ.get('A2A_HUB', 'http://100.118.196.66:18087')
+A2A_HUB = os.environ.get("A2A_HUB")
 
 # Connect to Redis
 try:

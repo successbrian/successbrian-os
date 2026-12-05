@@ -9,7 +9,7 @@ from psycopg2.extras import RealDictCursor
 from datetime import datetime, timezone, timedelta
 
 # ── Config ─────────────────────────────────────────────────────────────────
-PG_CONN = os.environ.get("PG_CONN", "host=/var/run/postgresql dbname=people_unified user=successbrian")
+PG_CONN = os.environ.get("PG_CONN")
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] [msv-monitor] %(message)s")
 log = logging.getLogger("msv-performance-monitor")

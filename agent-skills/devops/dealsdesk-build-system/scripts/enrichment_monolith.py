@@ -32,9 +32,9 @@ from psycopg2.extras import RealDictCursor
 import urllib.request
 
 # Config
-PG_CONN = os.environ.get("PG_CONN", "host=/var/run/postgresql dbname=people_unified user=successbrian")
-EC_CONN = os.environ.get("EC_CONN", "host=localhost dbname=ecosystem_central user=successbrian")
-A2A_HUB = os.environ.get("A2A_HUB", "http://100.118.196.66:18087/")
+PG_CONN = os.environ.get("PG_CONN")
+EC_CONN = os.environ.get("EC_CONN")
+A2A_HUB = os.environ.get("A2A_HUB")
 CYCLE_INTERVAL = int(os.environ.get("CYCLE_INTERVAL", "300"))
 BATCH_SIZE = int(os.environ.get("BATCH_SIZE", "500"))
 

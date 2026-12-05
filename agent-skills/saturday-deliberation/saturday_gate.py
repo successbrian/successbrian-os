@@ -12,7 +12,7 @@ import datetime
 import subprocess
 
 # Timezone handling - use system TZ or default to America/Chicago
-TZ_NAME = os.environ.get("SATURDAY_DELIBERATION_TZ", "America/Chicago")
+TZ_NAME = os.environ.get("SATURDAY_DELIBERATION_TZ")
 
 def is_saturday_window():
     """Check if current time is Saturday 8:00-11:59 in target timezone."""

@@ -32,9 +32,9 @@ logger = logging.getLogger(__name__)
 # Configuration
 # ============================================================================
 
-DB_HOST = os.environ.get("DB_HOST", "localhost")
+DB_HOST = os.environ.get("DB_HOST")
 DB_USER = os.environ.get("DB_USER", "altair")
-DB_NAME = os.environ.get("DB_NAME", "ecosystem_central")
+DB_NAME = os.environ.get("DB_NAME")
 DB_PASSWORD = os.environ.get("DB_PASSWORD", "")
 
 # ============================================================================

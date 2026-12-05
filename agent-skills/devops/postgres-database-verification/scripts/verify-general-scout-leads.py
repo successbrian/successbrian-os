@@ -7,6 +7,7 @@ dedup guard. Edit EXPECTED_LEADS before running.
 
 Usage: python3 scripts/verify-general-scout-leads.py
 """
+import os
 import psycopg2
 import subprocess
 import sys
@@ -29,7 +30,7 @@ result = subprocess.run(["python3", "-m", "py_compile", "/home/successbrian/scri
 check(result.returncode == 0, f"general_scout_podcast_scrape_0821.py compiles (rc={result.returncode})")
 
 print("\n2. DB connection (network auth):")
-conn = psycopg2.connect(host="100.118.53.47", port=5432, user="memory_writer", password="Writer2026X", dbname="ecosystem_central", connect_timeout=10)
+conn = psycopg2.connect(host="100.118.53.47", port=5432, user="memory_writer", password=os.environ.get("PGPASSWORD"), dbname="ecosystem_central", connect_timeout=10)
 check(conn is not None, "Connected to ecosystem_central via network")
 cur = conn.cursor()
 

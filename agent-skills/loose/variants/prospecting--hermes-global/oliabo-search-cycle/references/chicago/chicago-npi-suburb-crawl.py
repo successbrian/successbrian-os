@@ -14,6 +14,7 @@ Requires:
     - psycopg2
     - Access to ecosystem_central (memory_writer@TCP) and people_unified (successbrian@local)
 """
+import os
 import urllib.request, urllib.parse, json, time, os
 import psycopg2, psycopg2.extras
 
@@ -160,7 +161,7 @@ def main():
 
     conn_eco = psycopg2.connect(host="127.0.0.1", port=5432,
         dbname="ecosystem_central", user="memory_writer",
-        password="Mem0ry_Wr1t3!2026")
+        password=os.environ.get("PGPASSWORD"))
     conn_people = psycopg2.connect(host="/var/run/postgresql",
         dbname="people_unified", user="successbrian")
 

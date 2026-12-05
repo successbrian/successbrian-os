@@ -15,6 +15,7 @@ Usage:
 
 Prerequisites: psycopg2, /tmp/chicago-npi-results.json (from chicago-npi-crawl.py)
 """
+import os
 import json, psycopg2, psycopg2.extras
 from collections import Counter
 
@@ -26,7 +27,7 @@ def connect_people():
 
 def connect_leads():
     return psycopg2.connect(host="127.0.0.1", port=5432, user="memory_writer",
-                            password="Mem0ry_Wr1t3!2026", dbname="ecosystem_central")
+                            password=os.environ.get("PGPASSWORD"), dbname="ecosystem_central")
 
 
 def precheck_existing(conn, providers):

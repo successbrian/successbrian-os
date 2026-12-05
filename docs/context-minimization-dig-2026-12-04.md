@@ -152,3 +152,16 @@ Sonic plans; Morpheus and Penny execute; Sonic does not chew.
   question for the pilot family pick.
 
 — Spencer, 2026-12-04. Companion to docs/cron-engines-deep-dig-2026-12-04.md.
+
+## Addendum — context routing rule (Brian, 2026-12-04 22:15 CST)
+
+"things that need 65K context run on sonic — we keep lower context
+things on penny and morpheus."
+
+Routing is by context need. In the task-list architecture the planner
+sizes each task when it writes the list, and the size picks the
+engine: 65K-class tasks run on Sonic (98,304 window); lower-context
+tasks stay on Penny/Morpheus (32,768 windows). Sonic's own lane in
+the list is reserved for the 65K class — everything else is written
+for the small engines. Companion to the 2026-11-08 KV tiers (chat
+96K; automated 16K standard / 32K deep).

@@ -79,3 +79,11 @@ engagement, so it starts clean.
   ruling, redesign the step.
 
 — Filed by Spencer, 2026-12-04. PM project: positioning-2027.
+
+## Addendum 2026-12-05 — the speaker/training door (Brian)
+Brian (2026-12-05 03:15 CST): he wants the Sonic-wired Hermes fork article done
+(article_ideas #893), and believes a decent, citable idea presented there can lead
+people who book speakers in the home lab and self-hosted AI agent arena to call on
+him for speeches and trainings going into 2027. Recorded as a positioning channel:
+the article + the clean public fork are the credential pair; the signature topic is
+the frozen-point, stripped, Sonic + queued-REAP build on owned hardware.

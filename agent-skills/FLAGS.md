@@ -61,3 +61,33 @@ Flagged with evidence; live machinery NOT rewritten in this pass:
 - Hermes skills-hub installs (`tools/skills_hub.py`) still land profile-local; only the agent-authored create path was redirected to the shared library.
 - Running Hermes gateways adopt the loader patch at their next restart (Altair's gateway was restarted 2026-12-05 and verified active; the other profile gateways pick it up as they cycle).
 - OpenClaw's prompt catalog still truncates by design (MAX_SKILLS_IN_PROMPT / prompt-char budget); discovery via `openclaw skills list`/`info` covers all 497 skills after the `maxSkillsLoadedPerSource` raise.
+
+## 10. Deletions executed 2026-12-05 (Brian's order: "delete them")
+
+Deleted from the library (recoverable from git history and the
+2026-12-05 consolidation backup):
+- Fallback era: devops/free-llm-routing, llm-fallback-provider-monitor,
+  devops/kilocode-model-selector, devops/kilocode-model-health-check,
+  devops/kilocode-model-health-monitor, devops/kilocode-model-sync-hygiene.
+- Huddle family (huddles retired as a practice, Brian 2026-12-05 11:04):
+  huddle, huddle-deliberation-system, huddle-execution-patterns,
+  huddle-management, huddle-management-system, huddle-system,
+  devops/huddle-daily-cycle, devops/huddle-deliberation,
+  systems/huddle-cycle-operations, systems/huddle-scan-session-notes,
+  systems/huddle-system.
+- Dated snapshots: memory-aug2026, prospecting/forex-scout-tier-history,
+  prospecting/business-credit-scout-sep2026,
+  prospecting/business-credit-scout-cycle-aug27-hn-sweep,
+  prospecting/business-credit-scout-showhn-github.
+- Superseded generations: brian-communication/SKILL.md retired
+  (brian-communication-refined is canonical) — its unique sub-skills
+  (snappy-intake, altair-operating-rhythm, daily-talker,
+  fine-detail-gap-scan) are NOT superseded and were KEPT.
+  devops/llm-failure-auto-fixer handled the same way against
+  llm-failure-auto-fixer-enhanced.
+- HELD, not deleted: the "bannered" group. The Sonic-only banner inside
+  ~41 SKILL.md files retires the DeepSeek MATERIAL in those bodies; the
+  skills themselves include live ones (saturday-deliberation,
+  lead-generation/gotbackup-lead-operations, monitoring/production-*,
+  devops/meghan-ceo-dream-cycle, devops/brain-delegation). Deleting the
+  group would delete live operations. Awaiting Brian's separate call.

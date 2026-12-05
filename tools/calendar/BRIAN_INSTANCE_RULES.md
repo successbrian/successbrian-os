@@ -68,6 +68,10 @@ work is done by 06:40. The 06:40-07:00 window is Brian's transition:
 move the Idemia laptop off the desk, bring the Crew 2 laptop onto the
 desk to switch jobs, and eat a quick breakfast before the 07:00 Crew 2
 start. Deadlines landing on that morning are set to 06:40, never 07:00.
+A Saturday Crew 2 shift creates this shape also (Brian, 2026-12-05):
+the gates code fires the span on either trigger - a Friday-evening
+Idemia shift the night before, or a shift starting 07:00 that
+Saturday (the Crew 2 signature).
 (Brian-instance rule, like the Wednesday rules — not a product feature.)
 At 07:00 the ecosystem records what Brian completed by the 06:40
 cutoff and works out a way forward from the new assets (blogging

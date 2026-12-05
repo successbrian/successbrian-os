@@ -718,14 +718,18 @@ def _sleep_spans(day0, days, shifts=()):
 
 
 def _transition_spans(day0, days, shifts=()):
-    """The 6:40 cutoff spans (Brian, 2026-12-05): on the Saturday
-    morning after a Friday-evening Idemia shift, 06:40-07:00 is his
-    transition - Idemia laptop off the desk, Crew 2 laptop on, a quick
-    breakfast before the 07:00 Crew 2 start. The span is protected:
-    the gap finder never offers it as open time, and work planned for
-    that Saturday morning carries a 06:40 effective deadline. Like the
-    sleep anchors, the span hangs off the shift it serves: no
-    Friday-evening shift on the calendar -> no transition span.
+    """The 6:40 cutoff spans (Brian, 2026-12-05): on a Saturday
+    morning shaped by the Friday-evening Idemia shift, 06:40-07:00 is
+    his transition - Idemia laptop off the desk, Crew 2 laptop on, a
+    quick breakfast before the 07:00 Crew 2 start. The span is
+    protected: the gap finder never offers it as open time, and work
+    planned for that Saturday morning carries a 06:40 effective
+    deadline. Two triggers create the shape (Brian, 2026-12-05: a
+    Saturday Crew 2 shift creates it also): a Friday-evening shift
+    (17:00-21:00 start) the night before, OR a shift starting at
+    07:00 that Saturday (the Crew 2 signature). Like the sleep
+    anchors, the span hangs off the shifts it serves: neither trigger
+    on the calendar -> no transition span.
     At 07:00 the ecosystem records what was completed by 06:40 and
     plans forward from the new assets (BRIAN_INSTANCE_RULES.md).
     """
@@ -739,6 +743,8 @@ def _transition_spans(day0, days, shifts=()):
         fri = d - dt.timedelta(days=1)
         served = any(a.date() == fri and 17 <= a.hour <= 21
                      for a, b in local_shifts)
+        served = served or any(a.date() == d and a.hour == 7
+                                for a, b in local_shifts)
         if not served:
             continue
         a = dt.datetime.combine(d, dt.time(6, 40), tzinfo=TZ)
@@ -885,6 +891,12 @@ def selftest():
           "the 6:40 transition span appears after a Friday-evening shift")
     check(_transition_spans(fri0, 2, ()) == [],
           "no Friday-evening shift -> no transition span")
+    crew2_sat = [(dt.datetime(2026, 12, 5, 7, 0, tzinfo=TZ),
+                  dt.datetime(2026, 12, 5, 15, 30, tzinfo=TZ))]
+    check(len(_transition_spans(fri0, 2, crew2_sat)) == 1,
+          "a Saturday Crew 2 shift creates the 6:40 shape on its own")
+    check(len(_transition_spans(fri0, 2, fri_shift + crew2_sat)) == 1,
+          "both triggers together still make one transition span")
     print("SELFTEST %s: %d failure(s)"
           % ("FAILED" if fails else "OK", len(fails)))
     return 1 if fails else 0

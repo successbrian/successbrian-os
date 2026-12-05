@@ -46,3 +46,18 @@ calendar_gates terms); a true emergency overrides.
 
 First application: the missed 2026-12-02 sitting (Oliabo leads +
 sending home/rules, DEC2-DECISION-SHEET D1-D15) sits on Wed 2026-12-09.
+
+## December-January notes (Brian, 2026-12-05)
+
+- Thu 2026-12-31: likely works until 02:00 (his standing Thu Idemia
+  shape). A 00-12 shift on Jan 1 was therefore not takeable.
+- Christmas Day (Fri 2026-12-25): Brian plans to spend it with Kari
+  and Savannah in Spring Lake Park — chill family time. On his
+  life_calendar as a personal event.
+- Fri 2027-01-01: likely off Crew 2 and Idemia (all Christmas/NY
+  overtime slots taken by others). A work day by his choice: ecosystem,
+  blogging (the ClawBox article beat), and settling major pressing
+  issues. On his life_calendar as a personal event.
+- Brian reviews his Dec/Jan schedule during his Sat 2026-12-05 Crew 2
+  shift; differences to the normal flow get recorded as he reports
+  them.

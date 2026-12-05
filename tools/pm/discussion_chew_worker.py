@@ -71,6 +71,16 @@ PROJECT_KEY = "ecosystem-future-planning"
 SOURCE = "discussion-chew-worker"
 BUS_PRIORITY = 2  # filler lane (Brian 2026-11-15): planning rounds, backlog passes
 PACKET_VERSION = 3  # v3 = two-pass (draft -> deepen); v1/v2 single-pass get re-chewed
+# PACKET ASSEMBLY is a replaceable module (Brian, 2026-12-05 13:22):
+# the build_prompt / build_deepen_prompt / resolve_sources functions
+# below implement the INTERIM assembly standard (the 13:09 quality
+# bar). A deep dig is re-speccing packet assembly (multi-step Sonic +
+# Morpheus assembly; the whole picture for Einstein; generous async
+# windows) - when its standard lands
+# (research_notes/reap-packet-deep-dig-20261205), drop it in here in
+# place of these functions; the worker plumbing (dispatch / consume /
+# write-back / timer) does not change.
+ASSEMBLY_STANDARD = "interim-2026-12-05-quality-bar"
 MAX_DISPATCH_PER_RUN = 3
 STALE_DISPATCH_HOURS = 24   # dispatched, no reply in 24h -> treat as lost, re-chew
 FAILED_RETRY_HOURS = 6      # failed pass -> quiet backoff before one re-chew
@@ -570,6 +580,7 @@ def dispatch(tasks, dry=False, limit=MAX_DISPATCH_PER_RUN):
                 "probe_id": probe_id, "event_id": event_id,
                 "round": round_no, "priority": BUS_PRIORITY,
                 "packet_version": PACKET_VERSION,
+                "assembly": ASSEMBLY_STANDARD,
                 "dispatched_at": now.isoformat(timespec="seconds")}})
         S.log(f"chew dispatched: pm_steps {t['id']} -> bus event "
               f"{event_id} (probe {probe_id}, priority {BUS_PRIORITY}, "

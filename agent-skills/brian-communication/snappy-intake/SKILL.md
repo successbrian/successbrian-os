@@ -5,6 +5,37 @@ version: 1.0.0
 tags: [intake, snappy, sbos, background, model-routing]
 ---
 
+
+## THE CODED PATH — built 2026-12-05 (Brian's commission)
+
+This loop is no longer instructions only; it is machinery, shared by
+both built-in agents (thin agents, shared machinery):
+
+- **Common core** — `successbrian-os/tools/intake/snappy_core.py`:
+  one intake = one row in `successbrian_os.snappy_intakes` (the
+  correlation record) + goal/note via `altair_intake.py` + one PM
+  task in `successbrian_os.tasks`. Jobs register in
+  `successbrian_os.snappy_intake_jobs` with `source_ref =
+  'snappy:<intake_id>'` on the queue rows.
+- **Shim** — `tools/intake/intake_api.py`, 127.0.0.1:8012
+  (snappy-intake-api.service), the people_api pattern: POST /intake,
+  GET /deliveries.
+- **Follow-up worker** — `tools/intake/snappy_worker.py`
+  (snappy-followup.timer, every minute): plans worker-owned intakes
+  on Sonic, writes the steps as real jobs (penny/morpheus/sonic
+  queues, Einstein REAP packets at bus priority 5), assembles the
+  result when all jobs are terminal, closes the PM task, leaves a
+  second-brain intel note, and delivers back to the owning agent.
+- **Surfaces (the kept set, Brian 2026-12-05)**: Altair — TUI +
+  Telegram via the Hermes `snappy_ack` hook (the planner context in
+  run_agent.py routes execution through the task-delegation
+  protocol and registers jobs against the intake id), RoadChat web
+  + TUI via the altair mode -> shim (deliveries polled; offline the
+  message spools to the road outbox). Meghan — Telegram only: her
+  AGENTS.md standing instruction runs the same core ingest, and the
+  worker returns results through the OpenClaw `snappy-followup`
+  hook mapping into her session.
+
 ## Task delegation — the general law (Brian's ruling, 2026-12-05)
 
 Every surface runs Sonic — heartbeats, chats, spun-up agents, wakeups, Telegram — and every Sonic process writes tasks instead of grinding inline: Sonic's job is to decompose, dispatch, integrate, and respond fast. This skill follows the canonical protocol in the `task-delegation` skill: when its work is substantive (multi-step research, extraction, enrichment, verification, bulk processing), decompose it into written tasks and route each by tier — Einstein (REAP via gamma-bus feeder packets) for judgment/deep verification, Sonic for the ~65K-context work only it can hold, Morpheus/Penny for lower-context bulk (32K windows, scaled horizontally) — write them through tools/sbos_common.py (penny_enqueue / morpheus_enqueue; build_reap_packet + dispatch_reap_packet for Einstein), collect the results from the queues, and integrate them in the Sonic turn.
@@ -67,8 +98,9 @@ default to fast capture + background execution.
 4b. **WHEN UNSURE** (hard-coded): never guess, never go silent. Immediately (a) fire background
    investigation to close the gap, AND (b) ask Brian exactly ONE question at a time. Loop
    one-at-a-time until the ask is clear, then execute. Never a wall of questions.
-4. **BACKGROUND** — kick off the actual work with `delegate_task` (runs on kilo-auto/free —
-   fast + free) or `terminal(background=true, notify_on_complete=true)` for scripts. Only do
+4. **BACKGROUND** — kick off the actual work as WRITTEN TASKS per the task-delegation
+   protocol (penny/morpheus/sonic queues, Einstein REAP packets), with
+   `delegate_task` or `terminal(background=true, notify_on_complete=true)` for scripts. Only do
    deep analysis INLINE when Brian explicitly asks for it right now; otherwise background it.
 
 ## Planner mode — the 5-step loop the background subagent runs
@@ -81,13 +113,19 @@ Pitfalls. Record it to SBOS, then fan out:
 1. **INGEST** — parse Brian's intent into (a) new goal, (b) task/action item, (c) note.
 2. **WRITE PLAN** — a bullet-point step plan to SBOS via the same helper:
    `altair_intake.py all --title '<plan>' --note '<steps>' --priority high --initiative 15 --worker altair`
-3. **EXECUTE** — run each plan step as a PARALLEL subagent via `delegate_task`
-   (role=orchestrator). Each child subagent gets its own isolated terminal session.
+3. **EXECUTE** — route each plan step per the task-delegation protocol:
+   bulk work as written jobs via `tools/sbos_common.py` (`penny_enqueue` /
+   `morpheus_enqueue`, kind 'snappy-step', `source_ref 'snappy:<intake id>'`),
+   context-heavy work via `sonic_enqueue`, judgment calls as Einstein REAP
+   packets (bus priority 5). Register EVERY job against the intake:
+   `snappy_core.py register --intake <id> --engine <e> --job <job_id>`.
+   `delegate_task` only for in-session subagent work needing your own tools.
 4. **REPORT** — summarize results to Brian as ONE message with findings.
 5. **QUESTIONS** — if a step needs Brian input, surface ONE question at a time (never a wall).
 
-Routing: planner's own reasoning = Sonic (qwen-a3b); child subagents = free models via
-`delegation.model`.
+Routing: everything runs on Sonic and the local run models (Penny /
+Morpheus) plus Einstein for judgment — Sonic-only, no fallbacks, no
+cloud lanes (Brian, 2026-12-04/05).
 
 ## 90% RULE — HARD-CODED (Brian's standing order, do not deviate)
 
@@ -109,25 +147,29 @@ leave no trail until it's polished. Log the in-progress shape, then let it refin
 
 ## Model routing (hard-coded)
 
-| Job | Model |
+| Job | Route |
 |-----|-------|
-| Interactive deep thought / analysis | Sonic (qwen-a3b, local) |
-| Background / delegated work | kilo-auto/free (via kilocode) — set in `delegation.model` |
-| Cron / fire-and-forget | kilo-auto/free or free kilocode models |
-| Fallback chain (12 free models) | configured in `fallback_providers` |
+| Chat / planning / integration | Sonic (qwen-a3b, local) — the only chat model |
+| Bounded background work (32K context) | Penny / Morpheus queues (run models) |
+| Judgment / deep verification | Einstein via REAP bus packets |
+| Fallbacks | NONE — Sonic-only everywhere (Brian, 2026-12-04/05) |
 
-Rule: Sonic = deep thought. Everything repetitive/background goes to free models so
-Sonic capacity is preserved for what actually needs it. (DeepSeek cloud removed 2026-12-05 — Sonic is the base model.)
+Rule: every process writes tasks; Sonic decomposes, dispatches, integrates,
+and responds fast. (Kilo and the free-model chains were removed with the
+DeepSeek cloud sweep, 2026-12-05.)
 
-## SBOS write targets (ecosystem_central.public, localhost = Alpha SBOS 100.118.53.47)
+## SBOS write targets (ecosystem_central, via `altair_intake.py` — one table per piece)
 
-- `public.goals` — top-level goals. **id = MAX(id)+1** (sequence is out of sync). status ∈
-  active/completed/cancelled/blocked (NOT planning). priority ∈ low/medium/high/critical.
-  No `lead_agent` column — use `created_by`.
-- `public.sbostasks` — actionable tasks. task_type ∈ goal_step/standalone/recurring/cron/
-  n8n_workflow/n8n_node. worker_type MUST match `public.delegation_worker_types` (16 types).
-- `public.initiatives` — top bets (type ∈ ongoing/finite). Initiative 15 = master integration.
-- Notes → `/home/agents/workspace/memory/YYYY-MM-DD.md` (daily, append).
+- goal → `successbrian_os.sbos_goals`; task → `successbrian_os.tasks` (the live
+  queue dispatchers poll); note → `/home/agents/workspace/memory/YYYY-MM-DD.md`
+  (append); decision → `altair.brian_decisions`; learning →
+  `altair.brian_learnings`; session → `altair.agent_sessions`; intel →
+  `public.second_brain`.
+- Snappy correlation → `successbrian_os.snappy_intakes` +
+  `successbrian_os.snappy_intake_jobs` (written by `snappy_core.py`, never by hand).
+- (The old `public.goals` / `public.sbostasks` / `public.initiatives` MAX(id)+1
+  targets in earlier drafts of this skill are superseded — the helper's targets
+  above are canonical since 2026-10-01.)
 
 ## Pitfalls
 

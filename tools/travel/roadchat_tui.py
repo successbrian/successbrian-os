@@ -5,7 +5,7 @@ The TUI twin of roadchat.py: same engines, same tools, no browser.
 Line-based on purpose — it works over any SSH session, in tmux, on a
 console with nothing else alive. Pure Python 3 stdlib.
 
-    python3 roadchat_tui.py [--engine penny|morpheus]
+    python3 roadchat_tui.py [--engine penny|morpheus|altair]
 
 Commands inside the chat:
     /penny /morpheus   switch engine
@@ -34,6 +34,58 @@ ENGINES = {"penny": 11438, "morpheus": 11437}
 PEOPLE_API = "http://127.0.0.1:8011"
 PEOPLE_SNAPSHOT = os.path.join(os.path.expanduser("~"), "sbos-road",
                                "people-snapshot.json")
+
+# Snappy Intake (Brian 2026-12-05): altair mode sends the line into
+# the common intake path (shim on 127.0.0.1:8012, same tunnel-mouth
+# doctrine as the people shim) and prints the fast ack; follow-up
+# deliveries are polled before every prompt and printed as they land.
+# Offline, the line spools to the road outbox, labeled.
+import time
+import uuid
+
+INTAKE_API = "http://127.0.0.1:8012"
+SNAPPY_SURFACE = "roadchat-tui"
+OUTBOX_DIR = os.path.join(os.path.expanduser("~"), "sbos-road",
+                          "outbox")
+
+
+def snappy_send(text):
+    try:
+        req = urllib.request.Request(
+            INTAKE_API + "/intake",
+            data=json.dumps({"surface": SNAPPY_SURFACE,
+                             "agent": "altair",
+                             "session_key": SNAPPY_SURFACE,
+                             "text": text}).encode(),
+            headers={"Content-Type": "application/json"}, method="POST")
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            return json.loads(resp.read().decode()).get("ack") \
+                or "Taken in."
+    except Exception:
+        try:
+            os.makedirs(OUTBOX_DIR, exist_ok=True)
+            env = {"kind": "snappy_intake", "surface": SNAPPY_SURFACE,
+                   "text": text,
+                   "queued_at": time.strftime("%Y-%m-%dT%H:%M:%S")}
+            fn = "snappy-%s.json" % uuid.uuid4().hex[:12]
+            with open(os.path.join(OUTBOX_DIR, fn), "w") as fh:
+                json.dump(env, fh)
+        except Exception:
+            pass
+        return ("Home link is down — spooled in the road outbox; "
+                "files as an intake when the link returns. "
+                "[ref:snappy-roadchat-tui]")
+
+
+def snappy_poll():
+    try:
+        url = (INTAKE_API + "/deliveries?surface=" + SNAPPY_SURFACE
+               + "&session_key=" + SNAPPY_SURFACE + "&take=1")
+        with urllib.request.urlopen(url, timeout=10) as resp:
+            return json.loads(resp.read().decode()).get("deliveries",
+                                                         [])
+    except Exception:
+        return []
 
 
 def stream_chat(engine, messages):
@@ -163,9 +215,10 @@ def main(argv):
     if "--selftest" in argv:
         assert set(ENGINES) == {"penny", "morpheus"}
         assert callable(do_people)
+        assert callable(snappy_send)
         print("selftest: OK")
         return 0
-    engine = "morpheus"
+    engine = "altair"
     if "--engine" in argv:
         engine = argv[argv.index("--engine") + 1]
     messages = []
@@ -174,8 +227,10 @@ def main(argv):
     print("**** SBOS TRAVEL CONSOLE ****")
     print("READY.")
     print("RoadChat TUI — engine: %s. /status, /score, /people, "
-          "/penny, /morpheus, /quit." % engine)
+          "/penny, /morpheus, /altair, /quit." % engine)
     while True:
+        for d in snappy_poll():
+            print("altair> %s" % d.get("result", ""))
         try:
             line = input("you> ").strip()
         except (EOFError, KeyboardInterrupt):
@@ -185,7 +240,7 @@ def main(argv):
             continue
         if line == "/quit":
             return 0
-        if line in ("/penny", "/morpheus"):
+        if line in ("/penny", "/morpheus", "/altair"):
             engine = line[1:]
             print("  engine: %s" % engine)
             continue
@@ -205,6 +260,9 @@ def main(argv):
                 do_score(input("  json> "))
             except (EOFError, KeyboardInterrupt):
                 print()
+            continue
+        if engine == "altair":
+            print("altair> %s" % snappy_send(line))
             continue
         messages.append({"role": "user", "content": line})
         try:

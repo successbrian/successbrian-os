@@ -64,6 +64,81 @@ ROAD_DIR = os.path.join(os.path.expanduser("~"), "sbos-road")
 PEOPLE_SNAPSHOT = os.path.join(ROAD_DIR, "people-snapshot.json")
 OUTBOX_DIR = os.path.join(ROAD_DIR, "outbox")
 
+# The Snappy Intake adapter (Brian 2026-12-05): RoadChat's Altair
+# surface. Chatting "to Altair" here does not stream an engine — the
+# message goes into the common intake path on alpha (the shim on
+# :8012, same tunnel-mouth doctrine as the people shim), Altair
+# answers with the fast ack, and the follow-up lands later through
+# the deliveries poll in the page. When the shim is unreachable the
+# message spools to the road outbox, labeled, so nothing is lost.
+import time
+import uuid
+
+INTAKE_API = "http://127.0.0.1:8012"
+SNAPPY_SURFACE = "roadchat-web"
+
+
+def snappy_intake(text):
+    """POST one Brian message to the common intake path; returns the
+    ack text. Offline: spool to the outbox and say so."""
+    try:
+        req = urllib.request.Request(
+            INTAKE_API + "/intake",
+            data=json.dumps({"surface": SNAPPY_SURFACE,
+                             "agent": "altair",
+                             "session_key": SNAPPY_SURFACE,
+                             "text": text}).encode(),
+            headers={"Content-Type": "application/json"}, method="POST")
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            out = json.loads(resp.read().decode())
+        return out.get("ack") or "Taken in."
+    except Exception:
+        try:
+            os.makedirs(OUTBOX_DIR, exist_ok=True)
+            env = {"kind": "snappy_intake", "surface": SNAPPY_SURFACE,
+                   "text": text,
+                   "queued_at": time.strftime("%Y-%m-%dT%H:%M:%S")}
+            fn = "snappy-%s.json" % uuid.uuid4().hex[:12]
+            with open(os.path.join(OUTBOX_DIR, fn), "w") as fh:
+                json.dump(env, fh)
+        except Exception:
+            pass
+        return ("Home link is down — your message is spooled in the "
+                "road outbox and files as an intake when the link "
+                "returns. [ref:snappy-roadchat-web]")
+
+
+def snappy_deliveries():
+    try:
+        url = (INTAKE_API + "/deliveries?surface=" + SNAPPY_SURFACE
+               + "&session_key=" + SNAPPY_SURFACE + "&take=1")
+        with urllib.request.urlopen(url, timeout=10) as resp:
+            return json.loads(resp.read().decode()).get("deliveries",
+                                                         [])
+    except Exception:
+        return []
+
+
+def sse_text(text):
+    chunk = {"choices": [{"delta": {"content": text}}]}
+    yield ("data: " + json.dumps(chunk) + "\n\n").encode()
+    yield b"data: [DONE]\n\n"
+
+
+def last_user_text(messages):
+    for m in reversed(messages or []):
+        if m.get("role") != "user":
+            continue
+        c = m.get("content")
+        if isinstance(c, str):
+            return c
+        if isinstance(c, list):
+            parts = [p.get("text", "") for p in c
+                     if isinstance(p, dict)
+                     and p.get("type") == "text"]
+            return " ".join(p for p in parts if p)
+    return ""
+
 
 def engine_chat(payload, engine):
     """Stream an OpenAI-compatible chat completion from an engine.
@@ -415,6 +490,7 @@ PAGE = r"""<!doctype html>
 <header>
   <b>RoadChat</b>
   <select id="engine">
+    <option value="altair">Altair · snappy intake</option>
     <option value="morpheus">Morpheus · deep</option>
     <option value="penny">Penny · fast</option>
   </select>
@@ -588,6 +664,9 @@ async function sendChat(){
   }
 }
 document.getElementById('send').onclick=sendChat;
+async function pollSnappy(){ try{ const r=await (await fetch('/api/snappy/deliveries')).json();
+  (r.deliveries||[]).forEach(d=>{ add('assistant', d.result); messages.push({role:'assistant',content:d.result}); }); }catch(e){} }
+setInterval(pollSnappy, 20000);
 text.addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendChat();} });
 document.getElementById('statusBtn').onclick=showStatus;
 const c64Btn=document.getElementById('c64Btn');
@@ -812,6 +891,11 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(run_brain(q))
             except Exception as e:
                 self._json({"error": str(e)}, 500)
+        elif self.path.startswith("/api/snappy/deliveries"):
+            try:
+                self._json({"deliveries": snappy_deliveries()})
+            except Exception as e:
+                self._json({"error": str(e)}, 500)
         else:
             self._json({"error": "not found"}, 404)
 
@@ -820,6 +904,18 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 data = self._read_json()
                 engine = data.get("model", DEFAULT_ENGINE)
+                if engine == "altair":
+                    self.send_response(200)
+                    self.send_header("Content-Type",
+                                     "text/event-stream")
+                    self.send_header("Cache-Control", "no-cache")
+                    self.end_headers()
+                    ack = snappy_intake(
+                        last_user_text(data.get("messages", [])))
+                    for line in sse_text(ack):
+                        self.wfile.write(line)
+                        self.wfile.flush()
+                    return
                 if engine not in ENGINES:
                     return self._json({"error": "unknown engine"}, 400)
                 payload = {"model": engine,
@@ -866,6 +962,7 @@ def main():
         assert "view-people" in PAGE and "/api/people" in PAGE
         assert callable(run_people) and callable(run_person)
         assert callable(run_people_note)
+        assert "snappy" in PAGE and callable(snappy_intake)
         print("selftest: OK (engines %s, port %d)"
               % (", ".join(sorted(ENGINES)), PORT))
         return 0

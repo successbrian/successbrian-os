@@ -3,7 +3,7 @@ set -euo pipefail
 
 BASE_URL="https://here.now"
 CREDENTIALS_FILE="$HOME/.herenow/credentials"
-API_KEY="${HERENOW_API_KEY:-}"
+: "${API_KEY:=${HERENOW_API_KEY:-}}"
 API_KEY_SOURCE="none"
 if [[ -n "${HERENOW_API_KEY:-}" ]]; then
   API_KEY_SOURCE="env"

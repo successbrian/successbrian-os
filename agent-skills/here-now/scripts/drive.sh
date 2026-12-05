@@ -3,8 +3,8 @@ set -euo pipefail
 
 BASE_URL="https://here.now"
 CREDENTIALS_FILE="$HOME/.herenow/credentials"
-API_KEY="${HERENOW_API_KEY:-}"
-DRIVE_TOKEN="${HERENOW_DRIVE_TOKEN:-}"
+: "${API_KEY:=${HERENOW_API_KEY:-}}"
+: "${DRIVE_TOKEN:=${HERENOW_DRIVE_TOKEN:-}}"
 ALLOW_NON_HERENOW_BASE_URL=0
 MAX_FILE_BYTES=$((500 * 1024 * 1024))
 

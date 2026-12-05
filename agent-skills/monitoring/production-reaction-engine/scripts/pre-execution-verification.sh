@@ -53,7 +53,7 @@ echo ""
 
 # 4. Cooldown check (DISTINCT ON prevents 100+ duplicate rows per pair)
 echo "--- 4. Recent Outbox Escalations (6h) ---"
-PGPASSWORD=sombalance psql -h 127.0.0.1 -U postgres -d ecosystem_central -t -c "
+psql -h 127.0.0.1 -U postgres -d ecosystem_central -t -c "
 SELECT DISTINCT ON (a.pipeline_name, a.metric_name)
     a.pipeline_name, a.metric_name, o.created_at::text
 FROM production_alerts a

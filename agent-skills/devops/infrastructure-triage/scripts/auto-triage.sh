@@ -52,12 +52,12 @@ case "$ACTION" in
         sudo systemctl stop ollama 2>/dev/null
         for p in $(pgrep -x llama-server); do sudo kill -9 $p 2>/dev/null; done
         # Log to knowledge_bridge for fleet visibility (correct column: target_agent)
-        PGPASSWORD=Writer2026X psql "$DB_NETWORK" -c \
+        psql "$DB_NETWORK" -c \
           "INSERT INTO public.knowledge_bridge(target_agent, source_agent, message) VALUES('all','altair-auto-triage','STOPPED ollama autonomously: $REASON');" 2>/dev/null
         ;;
     ESCALATE)
         echo "  → ESCALATE: inserting need-brian-confirm task into decision_registry"
-        PGPASSWORD=Writer2026X psql "$DB_NETWORK" -c \
+        psql "$DB_NETWORK" -c \
           "INSERT INTO public.decision_registry (decision_id, category, decision, status, confidence, source_agents, source) VALUES ('triage-manage-local-inference','infrastructure','Auto-triage detected local inference running without a brian-locked decision confirming intent','need-brian-confirm',95,ARRAY['altair'],'auto-triage');" 2>/dev/null
         ;;
 esac

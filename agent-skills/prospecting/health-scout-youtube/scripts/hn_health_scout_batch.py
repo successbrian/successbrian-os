@@ -12,15 +12,15 @@ import os
 import time
 
 DB = {'host': '127.0.0.1', 'user': 'successbrian', 'dbname': 'people_unified'}
-PGPASSWORD = ''
+pg_password = os.environ.get("PGPASSWORD")
 pgpass_path = os.path.expanduser('/home/successbrian/.pgpass')
 if os.path.exists(pgpass_path):
     with open(pgpass_path) as f:
-        PGPASSWORD = f.read().strip()
+        pg_password = f.read().strip()
 
 def psql(sql, timeout=15):
     env = os.environ.copy()
-    if PGPASSWORD: env['PGPASSWORD'] = PGPASSWORD
+    if pg_password: env['PGPASSWORD'] = pg_password
     r = subprocess.run(
         ['psql', '-h', DB['host'], '-U', DB['user'], '-d', DB['dbname'], '-t', '-A', '-c', sql],
         capture_output=True, text=True, timeout=timeout, env=env,

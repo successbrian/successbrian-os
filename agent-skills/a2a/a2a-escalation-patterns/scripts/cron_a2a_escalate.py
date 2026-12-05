@@ -7,7 +7,7 @@ Usage:
     python3 cron_a2a_escalate.py "meghan-alpha" "ALERT: message body" critical
 
 Usage in cron:
-    PGHOST=100.118.53.47 PGUSER=successbrian PGPASSWORD='Succe55Brian!2026' \\
+    PGHOST=100.118.53.47 PGUSER=successbrian PGPASSWORD='<your-pgpassword>' \\
       PGDATABASE=ecosystem_central python3 /path/to/cron_a2a_escalate.py \\
       "meghan-alpha" "ALERT message" critical
 

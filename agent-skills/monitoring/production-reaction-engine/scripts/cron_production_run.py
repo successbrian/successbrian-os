@@ -15,13 +15,13 @@ Actions:
    - Problem confirmed, fix is defined
    - Escalate to Brian if fix doesn't resolve and no cooldown active
 """
-import psycopg2, subprocess, json, sys
+import psycopg2, subprocess, json, sys, os
 from datetime import datetime
 
-ECOSYSTEM = dict(host='127.0.0.1', port=5432, dbname='ecosystem_central',
-                 user='successbrian', password='sombalance')
+ECOSYSTEM = dict(host='/var/run/postgresql', dbname='ecosystem_central',
+                 user='successbrian')
 PEOPLE = dict(host='127.0.0.1', port=5432, dbname='people_unified',
-              user='memory_writer', password='Mem0ry_Wr1t3!2026')
+              user='memory_writer', password=os.environ.get("PGPASSWORD"))
 
 conn = psycopg2.connect(**ECOSYSTEM)
 conn.autocommit = True

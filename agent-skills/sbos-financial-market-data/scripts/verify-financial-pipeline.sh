@@ -3,8 +3,8 @@
 # Usage: bash verify-financial-pipeline.sh [PGPASSWORD]
 # Verifies market markers, unified report, and data freshness after any pipeline run.
 
-PGPASS="${1:-Mem0ry_Wr1t3!2026}"
-export PGPASSWORD="$PGPASS"
+# DB password: pass as $1, or set PGPASSWORD in the environment. Never a literal here.
+if [ -n "${1:-}" ]; then export PGPASSWORD="$1"; fi
 DB="ecosystem_central"
 USER="successbrian"
 HOST="localhost"

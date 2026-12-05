@@ -69,7 +69,7 @@ if [ -f "$ENV_FILE" ]; then
   source "$ENV_FILE"
   if [ -n "$PGHOST" ] && [ -n "$PGPORT" ] && [ -n "$PGDATABASE" ] && [ -n "$PGUSER" ]; then
     echo "Testing PgBouncer connection..."
-    PGPASSWORD="$PGPASSWORD" psql -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$PGDATABASE" -c "SELECT 'PgBouncer connection OK' as status;" 2>/dev/null || echo "Connection test failed"
+    psql -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$PGDATABASE" -c "SELECT 'PgBouncer connection OK' as status;" 2>/dev/null || echo "Connection test failed"
   fi
 fi
 

@@ -15,7 +15,7 @@ python3 --version || echo "FAIL: Python not found"
 echo "Checking DB connection..."
 if [ -f "/opt/mantis/config/database.env" ]; then
     source /opt/mantis/config/database.env
-    PGPASSWORD="$DB_PASSWORD" psql -h 100.118.53.47 -U "$DB_USER" -d "$DB_NAME" -c "SELECT 1;" 2>/dev/null && echo "OK: DB reachable" || echo "FAIL: DB connection"
+    psql -h 100.118.53.47 -U "$DB_USER" -d "$DB_NAME" -c "SELECT 1;" 2>/dev/null && echo "OK: DB reachable" || echo "FAIL: DB connection"
 else
     echo "WARN: database.env not found at /opt/mantis/config/database.env"
 fi

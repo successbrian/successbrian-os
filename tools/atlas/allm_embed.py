@@ -37,6 +37,18 @@ def _key():
     return None
 
 
+def _stored_filename(filename):
+    """AnythingLLM sanitizes the filename it stores: ':' is
+    stripped ('hermes:vera:cron_X' is stored as
+    'hermesveracron_X'). The catalog row, the old-edition
+    lookup and the upload must all use the STORED name, or
+    the row keys a filename that does not exist in the
+    workspace and old editions are never deleted (QA 816,
+    2026-12-05: 1,252 colon-keyed rows, count regrowing
+    while session-archive filing runs)."""
+    return filename.replace(':', '')
+
+
 def _old_locations(slug, filename):
     # AnythingLLM stores an upload as "<filename>-<uuid>.json";
     # update-embeddings deletes by docpath (the location the
@@ -147,6 +159,7 @@ def embed_latest(slug, filename, text):
     replacing any prior edition. Returns the new
     document location."""
     _require_embeddable(slug, filename, text)
+    filename = _stored_filename(filename)
     key = _key()
     if not key:
         raise RuntimeError("no ANYTHINGLLM_API_KEY in .env")
@@ -206,6 +219,12 @@ def _selftest():
         _check("guard real text: allowed", True)
     except ValueError:
         _check("guard real text: allowed", False)
+    _check("sanitize colon id",
+           _stored_filename("hermes:vera:cron_x_20260811_130050.md")
+           == "hermesveracron_x_20260811_130050.md")
+    _check("sanitize plain name unchanged",
+           _stored_filename("decision-conflicts.md")
+           == "decision-conflicts.md")
     ok = all(o for _, o in checks)
     print("ALLM_EMBED_OK" if ok else "ALLM_EMBED_FAIL")
     return 0 if ok else 1

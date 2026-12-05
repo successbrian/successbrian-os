@@ -585,6 +585,14 @@ def run(dry=False):
         S.log(f"chew worker: task load failed ({e}); skipping cycle")
         return 0
     n_drafted, n_prepared = consume(tasks, dry=dry)
+    if n_drafted or n_prepared:
+        # Consume changed payloads in the DB; reload so dispatch acts
+        # on fresh state (a draft that just landed gets its deepen
+        # packet in the SAME cycle, not one cycle later).
+        try:
+            tasks = [as_task(r) for r in load_tasks()]
+        except Exception:
+            pass
     sent = dispatch(tasks, dry=dry)
     S.log(f"chew cycle: {len(tasks)} in scope, {n_drafted} drafted, "
           f"{n_prepared} prepared, {sent} dispatched")

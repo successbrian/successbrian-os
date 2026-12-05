@@ -168,3 +168,20 @@ own statement. Table rows, roadmap entries, and inventory records are
 claims to check with him — never ownership facts. This plans base is
 only what Brian has attested: the two DL380ps, the two Gertolis, the
 two Aoostars, and bravo (his rack-population statement, 2026-11-24).
+
+## Addendum — 2026-12-05 decisions (Brian)
+
+- RACK: order is a GO (Brian, 2026-12-05 05:21 CST: "we need to decide
+  on a rack, buy it"). The rack stands as decided 2026-11-24: VIVO 25U
+  CART-SR25U. This supersedes the "order awaiting Brian's explicit go"
+  note above.
+- RAM PLAN (Brian, 2026-12-05): the PEOPLE BOX is planned at 64 GB RAM;
+  the PROXMOX BOX at 192 GB — 64 GB of the identical DDR3 sticks move
+  from the people box to the Proxmox box (working assumption: 8 free
+  DIMM slots per box, i.e. 16x 8GB installed; layout confirmed at
+  power-up). Rationale on record: the people workload's hot index set
+  fits 64 GB with the SSD pair serving the tail; Penny/Morpheus scale
+  by instance count, and instances are bought with RAM.
+- PEOPLE BOX ROLE (Brian, 2026-12-05): a database server — and maybe
+  other related functions (his hedge; the related functions are not
+  yet specified).

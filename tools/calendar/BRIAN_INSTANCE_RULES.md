@@ -14,7 +14,15 @@ Brian's week (verified on record):
 
 The weekly decisions sitting (weekly_planning slot: Wednesday 10:00 CT)
 lives in the Wednesday gap: after Tuesday's Crew 2 ends (15:30) and
-before Wednesday's Idemia starts (17:30). No other day in the week
+before Wednesday's Idemia starts (17:30).
+
+WEDNESDAY'S OWN SHAPE (Brian, 2026-12-05 04:54 CST):
+- 10:00-14:00 — work intensive: the sitting, errands, ecosystem work.
+  The sitting lives INSIDE this block and must END by 14:00.
+- 14:00-17:00 — REST for the Idemia shift. A shift-anchored rest span
+  (same family as the Friday and Sunday anchors): it exists because
+  the 17:30 Idemia shift exists; no sitting, prep, or scheduled work
+  runs into it. No other day in the week
 holds a window of this kind — Thu/Fri carry both jobs, Sat is Crew 2,
 Sun is Idemia + the deep-weekly rest window, Mon/Tue are office days.
 

@@ -669,7 +669,7 @@ def run_check(conn, pulse=False):
 # file; the spans below are its code form. Brian-instance only -
 # not product behavior.
 # Brian's named sleep anchors (from his own record - MEMORY.md):
-# he sleeps rarely and in bursts, works until ~2am (Idemia), and has two
+# he sleeps rarely and in bursts, works until ~2am (Idemia), and has three
 # NAMED weekly anchors. These are protected: the gap finder never offers
 # them as open time, and they outrank the generic inter-shift rule.
 #   Friday 16:00-19:00 - pre-shift sleep before Fri Idemia 19:00 -> Sat 07:30
@@ -677,9 +677,14 @@ def run_check(conn, pulse=False):
 #   Sunday from 02:30, at least 4 hours - off the Idemia shift; deep weekly
 #     processes run in this window, results delivered when he is awake
 #     (Brian, 2026-11-28).
+#   Wednesday 14:00-17:00 - rest before the Wed Idemia 17:30 shift, on a
+#     Wednesday he is off Crew 2 (Brian, 2026-12-05: "if I'm off from
+#     Crew 2 on a Weds, but have the 5:30pm Idemia shift, I should rest
+#     1400 to 1700 that day"). The Wednesday sitting ends by 14:00 -
+#     nothing scheduled runs into this span.
 from zoneinfo import ZoneInfo
 TZ = ZoneInfo("America/Chicago")
-SLEEP_ANCHORS = [(4, "16:00", "19:00"), (6, "02:30", "06:30")]  # weekday Mon=0
+SLEEP_ANCHORS = [(4, "16:00", "19:00"), (6, "02:30", "06:30"), (2, "14:00", "17:00")]  # weekday Mon=0
 
 
 def _sleep_spans(day0, days, shifts=()):
@@ -702,6 +707,13 @@ def _sleep_spans(day0, days, shifts=()):
             if wd == 4:  # Friday block serves the Friday-evening shift
                 served = any(a.date() == d and 17 <= a.hour <= 21
                              for a, b in local_shifts)
+            elif wd == 2:  # Wednesday rest serves the Wed 17:30 Idemia
+                # shift, and only on a Wednesday Brian is off Crew 2 -
+                # no daytime shift that day (Brian, 2026-12-05)
+                served = any(a.date() == d and 17 <= a.hour <= 21
+                             for a, b in local_shifts) and not any(
+                                 a.date() == d and a.hour < 17
+                                 for a, b in local_shifts)
             elif wd == 6:  # Sunday block serves the overnight shift's end
                 served = any(b.date() == d and b.hour <= 5
                              for a, b in local_shifts)
@@ -897,6 +909,20 @@ def selftest():
           "a Saturday Crew 2 shift creates the 6:40 shape on its own")
     check(len(_transition_spans(fri0, 2, fri_shift + crew2_sat)) == 1,
           "both triggers together still make one transition span")
+    wed0 = dt.datetime(2026, 12, 2, 0, 0, tzinfo=TZ)  # a Wednesday
+    wed_idemia = [(dt.datetime(2026, 12, 2, 17, 30, tzinfo=TZ),
+                   dt.datetime(2026, 12, 3, 2, 0, tzinfo=TZ))]
+    wspans = _sleep_spans(wed0, 1, wed_idemia)
+    check(len(wspans) == 1 and wspans[0][0].hour == 14
+          and wspans[0][1].hour == 17,
+          "Wednesday rest 14:00-17:00 appears when off Crew 2 with "
+          "the 17:30 Idemia shift")
+    wed_both = wed_idemia + [(dt.datetime(2026, 12, 2, 7, 0, tzinfo=TZ),
+                              dt.datetime(2026, 12, 2, 15, 30, tzinfo=TZ))]
+    check(_sleep_spans(wed0, 1, wed_both) == [],
+          "a Wednesday daytime shift cancels the Wednesday rest anchor")
+    check(_sleep_spans(wed0, 1, ()) == [],
+          "no Wednesday Idemia shift -> no Wednesday rest anchor")
     print("SELFTEST %s: %d failure(s)"
           % ("FAILED" if fails else "OK", len(fails)))
     return 1 if fails else 0

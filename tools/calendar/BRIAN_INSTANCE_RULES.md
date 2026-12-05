@@ -83,5 +83,8 @@ The 6:40 cutoff is implemented in calendar_gates.py as
 _transition_spans(): when a Friday-evening Idemia shift is on the
 calendar, Saturday 06:40-07:00 is a protected span in the gap finder,
 and Saturday-morning work carries the 06:40 effective deadline.
+The Wednesday 14:00-17:00 rest is coded in _sleep_spans()
+(Brian, 2026-12-05): it fires only on a Wednesday Brian is off
+Crew 2 (no daytime shift) that carries the 17:30 Idemia shift.
 Planners (Altair, Meghan, weekly_planning) read this file for the
 Brian-instance rules and meet them in the gates code.

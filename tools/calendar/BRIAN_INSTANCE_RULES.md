@@ -19,6 +19,10 @@ before Wednesday's Idemia starts (17:30).
 WEDNESDAY'S OWN SHAPE (Brian, 2026-12-05 04:54 CST):
 - 10:00-14:00 — work intensive: the sitting, errands, ecosystem work.
   The sitting lives INSIDE this block and must END by 14:00.
+  WHAT FILLS IT (Brian, 2026-12-05 04:54 CST): anyone he needs to
+  call, errands (a trash run is his named example), and everything
+  else he needs to do — ranked by priority and worked in that order.
+  It is his weekly catch-all work block, not sitting-only time.
 - 14:00-17:00 — REST for the Idemia shift. A shift-anchored rest span
   (same family as the Friday and Sunday anchors): it exists because
   the 17:30 Idemia shift exists; no sitting, prep, or scheduled work

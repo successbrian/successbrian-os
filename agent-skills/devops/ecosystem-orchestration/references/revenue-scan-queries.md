@@ -9,7 +9,7 @@ Altair's recurring cron job: scan 5 revenue surfaces and report dollar impact on
 ## Connection String
 
 ```
-PGPASSWORD=R3n3gad3!D3v psql -h localhost -U altair -d ecosystem_central
+PGPASSWORD=your-password-here psql -h localhost -U altair -d ecosystem_central
 ```
 
 Use `--no-align --field-separator='|' -t` for parseable output.

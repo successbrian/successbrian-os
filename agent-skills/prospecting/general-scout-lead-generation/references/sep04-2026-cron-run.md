@@ -84,11 +84,11 @@ Scheduled cron execution of General Scout lead generation on 2026-09-04 (~14:44â
 ## Verification Commands
 ```bash
 # Check source distribution
-PGPASSWORD="${PGPASSWORD:-}" psql -h localhost -U successbrian -d ecosystem_central -c "
+PGPASSWORD=your-password-here psql -h localhost -U successbrian -d ecosystem_central -c "
 SELECT source, COUNT(*) as cnt FROM lead_scraper.oliabo_leads 
 WHERE source LIKE 'general-scout%' GROUP BY source ORDER BY cnt DESC;"
 
 # Verify trigger
-PGPASSWORD="${PGPASSWORD:-}" psql -h localhost -U successbrian -d ecosystem_central -c "
+PGPASSWORD=your-password-here psql -h localhost -U successbrian -d ecosystem_central -c "
 SELECT pg_get_functiondef('lead_scraper.guard_oliabo_leads_insert()'::regprocedure);"
 ```

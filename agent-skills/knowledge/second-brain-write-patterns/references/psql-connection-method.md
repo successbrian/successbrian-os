@@ -14,7 +14,7 @@ psql -h localhost -U successbrian -d altair
 
 **For other users** (e.g. memory_writer for people_unified DB):
 ```bash
-PGPASSWORD=memory_writer psql -h localhost -U memory_writer -d people_unified
+PGPASSWORD=your-password-here psql -h localhost -U memory_writer -d people_unified
 ```
 
 **Why**: The Unix socket uses peer authentication (maps OS username to PG username). Since successbrian is a PostgreSQL ROLE but not a matching OS user for socket auth, TCP (`-h localhost`) is required for password-based auth.

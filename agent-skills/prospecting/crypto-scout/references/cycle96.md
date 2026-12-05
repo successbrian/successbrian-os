@@ -9,10 +9,10 @@
 
 1. **Regenerate dedup from live DB FIRST** (the on-disk dumps are always one cycle stale):
    ```bash
-   PGPASSWORD='' psql -h /var/run/postgresql -U successbrian -d people_unified -t -A \
+   PGPASSWORD=your-password-here psql -h /var/run/postgresql -U successbrian -d people_unified -t -A \
      -c "SELECT lower(email) FROM people.emails WHERE email IS NOT NULL GROUP BY lower(email);" \
      > /tmp/cs_emails.txt
-   PGPASSWORD='' psql -h /var/run/postgresql -U successbrian -d people_unified -t -A \
+   PGPASSWORD=your-password-here psql -h /var/run/postgresql -U successbrian -d people_unified -t -A \
      -c "SELECT first_name || ' ' || last_name FROM people.people WHERE source='crypto-scout' \
          AND first_name IS NOT NULL AND last_name IS NOT NULL;" \
      > /tmp/cs_names.txt

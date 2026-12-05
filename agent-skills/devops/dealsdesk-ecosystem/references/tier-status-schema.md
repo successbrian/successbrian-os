@@ -11,7 +11,7 @@ migration is actually run (recommended one-afternoon task). "Tiers are THE featu
   also the daily-sweep source of truth).
 - Query:
   ```bash
-  PGPASSWORD="..." psql -h /var/run/postgresql -U successbrian -d ecosystem_central -A -t -c "..."
+  PGPASSWORD=your-password-here psql -h /var/run/postgresql -U successbrian -d ecosystem_central -A -t -c "..."
   ```
 - Main table: `marketplace_listings` (~36K rows). Key columns: `deal_tier` (text),
   `status` (text), `discount_pct` (numeric), `market_value`, `price`, `deal_flags`

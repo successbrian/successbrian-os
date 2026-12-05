@@ -46,7 +46,7 @@ set +H; PGPASSWORD='Mem0ry_Wr1t3!2026' psql -h 127.0.0.1 -p 5432 -U memory_write
 
 ```bash
 # !2026 interpreted as history expansion — fails
-PGPASSWORD='***' psql ... -c "SELECT COUNT(*) ... FILTER (WHERE status = 'new')"
+PGPASSWORD=your-password-here psql ... -c "SELECT COUNT(*) ... FILTER (WHERE status = 'new')"
 
 # psycopg2 Python — also fails (same auth issue)
 import psycopg2

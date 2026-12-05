@@ -20,7 +20,7 @@ The collector runs with `cross-env NODE_ENV=production node index.js`. The serve
 ```python
 import urllib.request, json, uuid
 
-API_KEY = "491DN2G-KGR4WP8-NSET7BH-GX0V6VG"
+API_KEY = "your-value-here"
 WORKSPACE = "dealsdesk"
 FILEPATH = "/path/to/file.md"
 

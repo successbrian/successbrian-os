@@ -223,7 +223,7 @@ SELECT schemaname, tablename FROM pg_tables WHERE schemaname NOT IN ('pg_catalog
 \l
 
 -- Check people_unified:
-PGPASSWORD=Succe55Brian!2026 psql -h 127.0.0.1 -p 5432 -U successbrian -d people_unified -c "\dt"
+PGPASSWORD=your-password-here psql -h 127.0.0.1 -p 5432 -U successbrian -d people_unified -c "\dt"
 ```
 
 **Got Backup operational results** (cycle counts, verified leads, rejection rates) are primarily stored in **flat files** in `/home/successbrian/gotbackup-agent-output/`:
@@ -672,7 +672,7 @@ set via localhost connection rather than the `memory_writer` remote connection:
 
 **WORKING connection** (verified Sep 17 2026):
 ```bash
-PGPASSWORD=Succe55Brian!2026 psql -h 127.0.0.1 -p 5432 -U successbrian -d people_unified -c "SELECT ..."
+PGPASSWORD=your-password-here psql -h 127.0.0.1 -p 5432 -U successbrian -d people_unified -c "SELECT ..."
 ```
 - **Host**: `127.0.0.1` (NOT `100.118.53.47`)
 - **Port**: `5432` (local PostgreSQL)

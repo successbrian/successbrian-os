@@ -12,7 +12,7 @@ Bash `export PGPASSWORD` fails due to `!` in `Mem0ry_Wr1t3!2026`. Reliable patte
 
 ```python
 import subprocess, os
-os.environ['PGPASSWORD'] = 'Mem0ry_Wr1t3!2026'
+os.environ['PGPASSWORD'] = "your-password-here"
 r = subprocess.run(['psql', '-h', '127.0.0.1', '-U', 'memory_writer',
                     '-d', 'ecosystem_central', '-t', '-A', '-c', sql],
                    capture_output=True, text=True, timeout=15)

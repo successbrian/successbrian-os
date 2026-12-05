@@ -6,7 +6,7 @@ The `execute_code` tool is BLOCKED in cron mode for subprocess calls (including 
 
 ```bash
 # Read from people_unified (localhost connection):
-PGPASSWORD=Succe55Brian!2026 psql -h 127.0.0.1 -p 5432 -U successbrian -d people_unified -c "SELECT ..."
+PGPASSWORD=your-password-here psql -h 127.0.0.1 -p 5432 -U successbrian -d people_unified -c "SELECT ..."
 
 # Write to altair schema tables (local socket):
 psql -h /var/run/postgresql -U successbrian -d altair -c "INSERT INTO public.knowledge_bridge (target, source, message, created_at) VALUES ('all', 'altair', '<message>', now())"

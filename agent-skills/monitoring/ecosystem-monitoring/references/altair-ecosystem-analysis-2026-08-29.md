@@ -47,5 +47,5 @@ hermes cron list
 grep -n "DealsDesk daily procurement" /home/successbrian/.hermes/profiles/altair/cron/jobs.json
 
 # Push to Redis
-python3 -c "import redis, json; r=redis.Redis(host='127.0.0.1', password='RedisA2A2026SecurePass', decode_responses=True); r.lpush('successbrian:outbox', json.dumps({'from':'altair','text':'...','priority':2,'urls':[]}))"
+python3 -c "import redis, json; r=redis.Redis(host='127.0.0.1', password="your-value-here", decode_responses=True); r.lpush('successbrian:outbox', json.dumps({'from':'altair','text':'...','priority':2,'urls':[]}))"
 ```

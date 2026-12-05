@@ -213,7 +213,7 @@ For automated, technical ecosystem health monitoring (particularly useful for cr
 
 1. **Pre-flight — verify DB connectivity first** — Before running velocity_aggregator.py or querying monitoring tables, confirm the connection works:
    ```bash
-   PGPASSWORD='Mem0y_Wr1t3!2026' psql -h 127.0.0.1 -p 5432 -U successbrian -d ecosystem_central -c "SELECT 1;"
+   PGPASSWORD=your-password-here psql -h 127.0.0.1 -p 5432 -U successbrian -d ecosystem_central -c "SELECT 1;"
    ```
    **⚠️ PGBOUNCER TRAP**: If cron sets PGPORT=6432 (PgBouncer), the `postgres` user has NO trust auth — it fails with `"trust" authentication failed`. Fix: set PGUSER=successbrian (has trust at 6432). See `postgres-database-verification` skill → `references/pgport-pgbouncer-trust-auth-fix-2026-09-16.md`.
    **⚠️ PGPORT ENV VAR**: Inherited PGPORT=6432 causes Unix socket fallback failure. Always specify `-h 127.0.0.1 -p 5432`. See `postgres-database-verification` skill → `references/pgport-env-fallback-2026-09-16.md`.

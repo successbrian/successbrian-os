@@ -70,7 +70,7 @@ leads_db on K11-Alpha (100.118.53.47:5432)
 User: gamma_fleet
 Schema: sbos
 
-PGPASSWORD="gamma_access_2026" psql -h 100.118.53.47 -p 5432 -U gamma_fleet -d leads_db
+PGPASSWORD=your-password-here psql -h 100.118.53.47 -p 5432 -U gamma_fleet -d leads_db
 ```
 
 ## Initial Deployment (Jun 8, 2026)

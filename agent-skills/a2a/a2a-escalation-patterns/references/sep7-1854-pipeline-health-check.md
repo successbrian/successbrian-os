@@ -10,7 +10,7 @@ via A2A + `knowledge_bridge` fallback.
 # Env vars already exported in cron environment:
 PGHOST=100.118.53.47      # NOT "k11" — hostname does not resolve
 PGUSER=successbrian
-PGPASSWORD='Succe55Brian!2026'
+PGPASSWORD=your-password-here
 PGDATABASE=ecosystem_central
 PGPORT=5432
 ```

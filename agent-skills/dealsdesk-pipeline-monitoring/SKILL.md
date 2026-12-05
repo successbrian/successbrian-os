@@ -248,7 +248,7 @@ When the agent logs `eBay DAILY QUOTA EXHAUSTED (errorId 2001)`, treat it as a p
 **Status Updates** — Push regular ecosystem health checks to Redis queue for Brian's Telegram delivery:
 ```python
 import redis, json
-r = redis.Redis(host='127.0.0.1', password='RedisA2A2026SecurePass', decode_responses=True)
+r = redis.Redis(host='127.0.0.1', password="your-value-here", decode_responses=True)
 r.lpush('successbrian:outbox', json.dumps({
     "from":"altair",
     "text":"ECOSYSTEM: DealsDesk=[count]/24h ([total] total), Meghan=[count]/24h, successbrian-svc=[STATUS], AnythingLLM=[STATUS], Disk=[%] OK, Load=[avg] from [source]",

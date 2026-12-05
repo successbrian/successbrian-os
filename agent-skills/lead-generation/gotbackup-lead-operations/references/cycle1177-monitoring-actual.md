@@ -26,8 +26,8 @@ For cslb_contractors leads (240494537, 240494538, 240494546):
 ## DB Connection (Verified Working)
 
 ```bash
-PGPASSWORD=Succe55Brian!2026 psql -h 127.0.0.1 -p 5432 -U successbrian -d people_unified
-PGPASSWORD=Succe55Brian!2026 psql -h /var/run/postgresql -U successbrian -d altair
+PGPASSWORD=your-password-here psql -h 127.0.0.1 -p 5432 -U successbrian -d people_unified
+PGPASSWORD=your-password-here psql -h /var/run/postgresql -U successbrian -d altair
 ```
 
 The `memory_writer` user via `100.118.53.47` FAILS with auth error. Use `successbrian` via localhost instead.

@@ -37,6 +37,6 @@ GLP-1 PCOS podcast, Ozempic prediabetes podcast, semaglutide kidney health podca
 ## Key Lesson
 When psycopg2 times out in cron mode, use psql directly:
 ```bash
-PGPASSWORD='Succe55Brian!2026' psql -h 127.0.0.1 -U successbrian -d people_unified -t -A -c "SQL HERE"
+PGPASSWORD=your-password-here psql -h 127.0.0.1 -U successbrian -d people_unified -t -A -c "SQL HERE"
 ```
 For multi-row inserts, write SQL to a file and run with `-f`.

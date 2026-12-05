@@ -66,16 +66,16 @@
 ## Commands That Worked
 ```bash
 # List tables
-PGPASSWORD=postgres psql -h localhost -d people_unified -U postgres -c "\dt"
+PGPASSWORD=your-password-here psql -h localhost -d people_unified -U postgres -c "\dt"
 
 # Query _fresno_stg
-PGPASSWORD=postgres psql -h localhost -d people_unified -U postgres -c "SELECT first_name, last_name, credentials, city, taxonomy FROM _fresno_stg ORDER BY city, last_name;"
+PGPASSWORD=your-password-here psql -h localhost -d people_unified -U postgres -c "SELECT first_name, last_name, credentials, city, taxonomy FROM _fresno_stg ORDER BY city, last_name;"
 
 # Query oliabo_edina_leads Grade A
-PGPASSWORD=postgres psql -h localhost -d people_unified -U postgres -c "SELECT full_name, role, organization, grade, notes FROM oliabo_edina_leads WHERE grade='A' ORDER BY full_name;"
+PGPASSWORD=your-password-here psql -h localhost -d people_unified -U postgres -c "SELECT full_name, role, organization, grade, notes FROM oliabo_edina_leads WHERE grade='A' ORDER BY full_name;"
 
 # Query lead table (real_estate)
-PGPASSWORD=postgres psql -h localhost -d people_unified -U postgres -c "SELECT full_name, city, state, pipeline, source, notes FROM lead WHERE pipeline='real_estate' LIMIT 30;"
+PGPASSWORD=your-password-here psql -h localhost -d people_unified -U postgres -c "SELECT full_name, city, state, pipeline, source, notes FROM lead WHERE pipeline='real_estate' LIMIT 30;"
 ```
 
 ## Patch Operations Used (Safe)

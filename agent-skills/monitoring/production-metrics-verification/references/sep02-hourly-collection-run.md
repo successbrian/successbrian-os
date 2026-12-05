@@ -53,7 +53,7 @@ ON CONFLICT (pipeline_name, report_date, metric_name) DO UPDATE SET
 **Permission requirement**: `production_daily` requires `memory_writer` or `postgres` role. `successbrian` has read-only access.
 ```bash
 # Working write pattern via localhost TCP + PGPASSWORD
-PGPASSWORD=Mem0ry_Wr1t3!2026 psql -h 127.0.0.1 -U memory_writer -d ecosystem_central -f daily_rollup.sql
+PGPASSWORD=your-password-here psql -h 127.0.0.1 -U memory_writer -d ecosystem_central -f daily_rollup.sql
 ```
 
 ### Read-only Queries (successbrian via Tailscale)

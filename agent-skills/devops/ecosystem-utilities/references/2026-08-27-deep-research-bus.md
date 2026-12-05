@@ -36,7 +36,7 @@ finding → domain agent validates for deeper digging → submitter gets credite
 hermes cron list | grep -A 5 'fleet-research-hook\|research-broadcaster'
 
 # 2. Other agents are submitting
-PGPASSWORD=Writer2026X psql -h 100.118.53.47 -U memory_writer -d ecosystem_central -c \
+PGPASSWORD=your-password-here psql -h 100.118.53.47 -U memory_writer -d ecosystem_central -c \
   "SELECT submitted_by, COUNT(*), MAX(created_at) FROM public.deep_research_ideas
    WHERE created_at > now() - interval '24 hours' GROUP BY submitted_by;"
 
@@ -44,7 +44,7 @@ PGPASSWORD=Writer2026X psql -h 100.118.53.47 -U memory_writer -d ecosystem_centr
 cd /home/dealsdesk/scripts && python3 submit_research_idea.py pick-top --limit 4
 
 # 4. Findings have been broadcast
-PGPASSWORD=Writer2026X psql -h 100.118.53.47 -U memory_writer -d ecosystem_central -c \
+PGPASSWORD=your-password-here psql -h 100.118.53.47 -U memory_writer -d ecosystem_central -c \
   "SELECT COUNT(*) FROM public.knowledge_bridge WHERE source_agent='altair-research-broadcaster';"
 ```
 

@@ -128,7 +128,7 @@ because the niche list partially overlaps with the Aug 24 08:43 batch
 To clean up a poisoned batch before re-running, use `memory_writer`:
 
 ```bash
-PGPASSWORD=Mem0ry_Wr1t3!2026 psql -h 127.0.0.1 -U memory_writer \
+PGPASSWORD=your-password-here psql -h 127.0.0.1 -U memory_writer \
   -d ecosystem_central -t -A -c "
 DELETE FROM lead_scraper.oliabo_leads
 WHERE source='general-scout:podcast-rss'

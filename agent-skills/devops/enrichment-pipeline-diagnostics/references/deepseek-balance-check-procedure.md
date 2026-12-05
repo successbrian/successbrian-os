@@ -48,7 +48,7 @@ Confirm ALL profiles show `kilo-auto/free`. Zero DeepSeek primary configs expect
 ### 5. Check for stale DB entries
 
 ```bash
-PGPASSWORD='Succe55Brian!2026' psql -h 100.118.53.47 -U successbrian -d llm_trainer -c "SELECT agent_name, provider, model, priority FROM altair.agent_fallback_providers WHERE provider ILIKE '%deepseek%' ORDER BY agent_name;"
+PGPASSWORD=your-password-here psql -h 100.118.53.47 -U successbrian -d llm_trainer -c "SELECT agent_name, provider, model, priority FROM altair.agent_fallback_providers WHERE provider ILIKE '%deepseek%' ORDER BY agent_name;"
 ```
 
 ⚠️ This table CAN be stale after DeepSeek deprovisioning. As of Sep 18: 9 agents show DeepSeek priority-1 despite all profiles on free tier. **The catalog is authoritative; the DB is not auto-synced.** Flag stale entries for manual cleanup.

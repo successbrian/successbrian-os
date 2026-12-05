@@ -39,7 +39,7 @@ Result: altair=89, dealsdesk=2, meghan-alpha=8659
 ## Commands Used
 ```bash
 # Outbox query
-PGPASSWORD='TYHPulse2026Secure' psql -h 127.0.0.1 -U successbrian -d ecosystem_central -c "SELECT agent, COUNT(*)..."
+PGPASSWORD=your-password-here psql -h 127.0.0.1 -U successbrian -d ecosystem_central -c "SELECT agent, COUNT(*)..."
 
 # AnythingLLM
 curl -s -m 5 http://127.0.0.1:3001/api/ping
@@ -48,7 +48,7 @@ curl -s -m 5 http://127.0.0.1:3001/api/ping
 df -h / /home; free -h; uptime
 
 # Redis queue push
-python3 -c "import redis, json; r=redis.Redis(host='127.0.0.1', password='RedisA2A2026SecurePass', decode_responses=True); ..."
+python3 -c "import redis, json; r=redis.Redis(host='127.0.0.1', password="your-value-here", decode_responses=True); ..."
 
 # systemctl
 systemctl list-units --type=service | grep -i successbrian

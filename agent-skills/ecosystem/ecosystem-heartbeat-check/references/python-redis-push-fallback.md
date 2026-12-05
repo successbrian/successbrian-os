@@ -7,7 +7,7 @@ When `redis-cli -a` inline quoting gets unwieldy (complex JSON, multi-line messa
 ```python
 # /tmp/push_outbox.py
 import redis, json
-r = redis.Redis(host='127.0.0.1', password='RedisA2A2026SecurePass', decode_responses=True)
+r = redis.Redis(host='127.0.0.1', password="your-value-here", decode_responses=True)
 msg = {"from":"altair","text":"YOUR MESSAGE HERE","priority":2,"urls":[]}
 r.lpush("successbrian:outbox", json.dumps(msg))
 print(f"Pushed: {r.llen('successbrian:outbox')}")

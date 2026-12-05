@@ -10,7 +10,7 @@ In `dealsdesk_agent.py`, the `scan_cycle()` function calls `redis_send()` for ev
 def redis_send(text, priority=2, urls=None):
     import redis as redis_mod
     r = redis_mod.Redis(host="127.0.0.1", port=6379,
-        password="RedisA2A2026SecurePass", decode_responses=True,
+        password="your-value-here", decode_responses=True,
         socket_connect_timeout=3, socket_timeout=3)
     payload = json.dumps({
         "from": "dealsdesk",
@@ -35,7 +35,7 @@ At the end of every main loop cycle (every 15 min), DealsDesk checks its inbox:
 def redis_check_inbox():
     import redis as redis_mod
     r = redis_mod.Redis(host="127.0.0.1", port=6379,
-        password="RedisA2A2026SecurePass", decode_responses=True,
+        password="your-value-here", decode_responses=True,
         socket_connect_timeout=3, socket_timeout=3)
     inbox_key = "successbrian:inbox:dealsdesk"
     msgs = r.lrange(inbox_key, 0, -1)

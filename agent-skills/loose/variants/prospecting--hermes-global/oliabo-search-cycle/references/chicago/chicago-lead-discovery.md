@@ -147,7 +147,7 @@ conn = psycopg2.connect(
     host='127.0.0.1', port=5432,
     dbname='ecosystem_central',
     user='memory_writer',
-    password='Mem0ry_Wr1t3!2026'
+    password="your-value-here"
 )
 
 # people_unified (people table)

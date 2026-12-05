@@ -687,7 +687,7 @@ Pre-run reaction output repeated identical "0" strings ("Velocity events in last
 The `check_revenue_pipeline()` function still prints "Deal pipeline — graded: 2502, scrapped: 5042, sold: 0" even though `ecosystem_central.public.flip_items` has been EMPTY since Aug 29. Live DB: `flip_items` = 0 rows, `deal_pipeline` status counts are real (GRADED=2502, SCRAPPED=5042) but `actual_resale > 0` = 0 sold. The 04:24 incident doc flagged this but the script was never patched.
 - **Live verification query:**
   ```bash
-  PGPASSWORD=sombalance psql -w -h 127.0.0.1 -U successbrian -d ecosystem_central -c "
+  PGPASSWORD=your-password-here psql -w -h 127.0.0.1 -U successbrian -d ecosystem_central -c "
   SELECT count(*) as flip_total, count(*) FILTER (WHERE flip_status='sold') as sold_total,
          count(*) FILTER (WHERE sold_at > NOW() - INTERVAL '24 hours') as sold_24h
   FROM public.flip_items;
@@ -699,7 +699,7 @@ The `check_revenue_pipeline()` function still prints "Deal pipeline — graded: 
 `msv_pipeline.msv_lookup_throughput` (316/2708 = 12%) measures OLD `msv_scraper.py` → `public.msv_results`. All 12 `msv-scraper-*.log` files are 0 bytes since Aug 29. The ACTIVE MSV path is `people_enricher/vera` → `people.people.msv_date` (352/h, 7,265/24h — healthy). The alert metric and the restart action both target the wrong pipeline.
 - **Correct MSV health check:**
   ```bash
-  PGPASSWORD=sombalance psql -w -h 127.0.0.1 -U successbrian -d people_unified -c "
+  PGPASSWORD=your-password-here psql -w -h 127.0.0.1 -U successbrian -d people_unified -c "
   SELECT count(*) FILTER (WHERE msv_date > NOW() - INTERVAL '1 hour') as msv_1h,
          count(*) FILTER (WHERE msv_date > NOW() - INTERVAL '24 hours') as msv_24h,
          max(msv_date) as newest

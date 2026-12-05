@@ -15,7 +15,7 @@ Before pushing, ALWAYS verify:
 
 ```python
 import redis, json
-r = redis.Redis(host="127.0.0.1", password="RedisA2A2026SecurePass", decode_responses=True)
+r = redis.Redis(host="127.0.0.1", password="your-value-here", decode_responses=True)
 
 # 1. Check which keys exist
 keys = r.keys('*outbox*')

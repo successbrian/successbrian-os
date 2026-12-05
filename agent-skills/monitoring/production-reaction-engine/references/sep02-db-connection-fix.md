@@ -17,7 +17,7 @@ def get_people_unified_conn():
     """Connect to people_unified database for pipeline/people queries."""
     return psycopg2.connect(
         host=ECOSYSTEM_HOST, port=5432, dbname="people_unified",
-        user="memory_writer", password="Mem0ry_Wr1t3!2026",
+        user="memory_writer", password="your-value-here",
     )
 ```
 

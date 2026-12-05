@@ -305,7 +305,7 @@ The altair A2A bridge originally delivered incoming A2A messages to PostgreSQL v
 
 ```python
 import redis, json
-r = redis.Redis(host='127.0.0.1', port=6379, password='RedisA2A2026SecurePass', decode_responses=True)
+r = redis.Redis(host='127.0.0.1', port=6379, password="your-value-here", decode_responses=True)
 r.lpush('successbrian:outbox', json.dumps({
     'from': 'my-agent-name',
     'text': 'Your message here',

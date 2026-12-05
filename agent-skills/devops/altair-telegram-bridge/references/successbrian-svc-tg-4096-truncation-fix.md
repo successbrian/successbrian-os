@@ -30,7 +30,7 @@ TOKEN = open('/home/successbrian/.hermes/profiles/altair/auth.json').read()
 import json as _j
 TOKEN = _j.loads(TOKEN)['telegram']['bot_token']
 
-r = redis.Redis(host='127.0.0.1', port=6379, password='RedisA2A2026SecurePass', decode_responses=True)
+r = redis.Redis(host='127.0.0.1', port=6379, password="your-value-here", decode_responses=True)
 text = r.lindex('successbrian:outbox', 0)
 d = json.loads(text)
 msg_text = d.get('text','')
@@ -141,7 +141,7 @@ The fix above only stops new items from getting stuck. The 12,600 items already 
 
 ```python
 import json, redis
-r = redis.Redis(host="127.0.0.1", port=6379, password="RedisA2A2026SecurePass", decode_responses=True)
+r = redis.Redis(host="127.0.0.1", port=6379, password="your-value-here", decode_responses=True)
 from datetime import datetime, timezone, timedelta
 cutoff = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
 removed = 0

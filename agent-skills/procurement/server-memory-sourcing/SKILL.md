@@ -39,7 +39,7 @@ Hardware specs live in `inv_builds.spec_json` (cpu/ram/motherboard); pricing in 
 - Live asking (PicClick mirror): 32GB DDR3 RDIMM 4Rx4 ~$19-40/stick; LRDIMM ~$35-38.
 
 ## Non-eBay price fallback chain (when eBay Browse API 429s)
-1. eBay Browse API `filter=soldItems:true` — works but daily quota is burned by the sweep crons mid-day (429). Only working credential: client `BrianLat-aiprofit-PRD-d0ac58d5e-594f21b8` + secret `PRD-4748874c5ed1-...`.
+1. eBay Browse API `filter=soldItems:true` — works but daily quota is burned by the sweep crons mid-day (429). Only working credential: client `BrianLat-aiprofit-PRD-your-app-id-here` + secret `PRD-4748874c5ed1-...`.
 2. PicClick (eBay mirror, no key): `https://picclick.com/?q=<terms>` — scrape title+price via `\$\s?([0-9]+\.[0-9]{2})`. Live asking, not sold.
 3. Shopify ITAD stores expose `products.json?limit=250&page=N` (no auth) — good for catalog-presence checks.
 4. SearXNG Node Zero `http://100.118.196.66:8888/search?q=...&format=json` — works but tokenizes part numbers to manufacturer names (consumer junk); use for generic discovery, not part-number pricing.

@@ -42,7 +42,7 @@ WHERE telegram_message_id IS NULL AND created_at < NOW() - INTERVAL '2 hours';
 ## Redis Push
 ```python
 import redis, json
-r = redis.Redis(host="127.0.0.1", password="RedisA2A2026SecurePass", decode_responses=True)
+r = redis.Redis(host="127.0.0.1", password="your-value-here", decode_responses=True)
 r.lpush("successbrian:outbox", json.dumps({"from":"altair","text":"...","priority":1,"urls":[]}))
 ```
 

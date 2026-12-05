@@ -142,7 +142,7 @@ from datetime import datetime
 def send_to_sbos_gateway(text: str, priority: int = 2, agent: str = "altair"):
     """Push to Redis outbox for SBOS gateway to pick up."""
     r = redis.Redis(host="127.0.0.1", port=6379,
-                     password="RedisA2A2026SecurePass", decode_responses=True)
+                     password="your-value-here", decode_responses=True)
     
     payload = {
         "from": agent,

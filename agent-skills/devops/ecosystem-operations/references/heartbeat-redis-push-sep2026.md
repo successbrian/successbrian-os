@@ -6,7 +6,7 @@ Every :30 heartbeat pushes findings to `successbrian:outbox` via Redis before th
 
 ```python
 import redis, json
-r = redis.Redis(host="127.0.0.1", password="RedisA2A2026SecurePass", decode_responses=True)
+r = redis.Redis(host="127.0.0.1", password="your-value-here", decode_responses=True)
 ```
 
 ## Push a status summary (priority=2)
@@ -44,7 +44,7 @@ r.lpush("successbrian:outbox", msg)
 ```bash
 python3 -c "
 import redis, json
-r = redis.Redis(host='127.0.0.1', password='RedisA2A2026SecurePass', decode_responses=True)
+r = redis.Redis(host='127.0.0.1', password="your-value-here", decode_responses=True)
 for i in range(r.llen('successbrian:outbox')):
     m = json.loads(r.lindex('successbrian:outbox', i))
     print(f'[{i}] p={m[\"priority\"]} :: {m[\"text\"][:100]}')

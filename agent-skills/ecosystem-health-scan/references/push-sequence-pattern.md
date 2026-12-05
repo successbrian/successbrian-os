@@ -10,7 +10,7 @@ When pushing multiple messages to `successbrian:outbox` incrementally (separate 
 
 ```python
 import redis, json
-r = redis.Redis(host="127.0.0.1", password="RedisA2A2026SecurePass", decode_responses=True)
+r = redis.Redis(host="127.0.0.1", password="your-value-here", decode_responses=True)
 msgs = [
     json.dumps({"from":"altair","text":"status signal","priority":2,"urls":[]}),
     json.dumps({"from":"altair","text":"Q1: question one?","priority":3,"urls":[]}),

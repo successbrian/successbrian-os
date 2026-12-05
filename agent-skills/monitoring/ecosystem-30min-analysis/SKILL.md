@@ -63,7 +63,7 @@ AnythingLLM: curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/api/v1
 ## Redis Push Protocol
 
 import redis, json
-r = redis.Redis(host="127.0.0.1", password="RedisA2A2026SecurePass", decode_responses=True)
+r = redis.Redis(host="127.0.0.1", password="your-value-here", decode_responses=True)
 r.lpush("altair:outbox", json.dumps({"from":"altair","text":"ASCII signal","priority":N,"urls":[]}))
 
 **KEY NAMES — TWO QUEUES** (Sep 19 2026 re-verified at 09:33 CDT):

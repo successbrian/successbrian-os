@@ -4,8 +4,8 @@
 As of Sep 7 09:30 CDT, eBay Browse API quota remains exhausted for BOTH app credentials.
 
 ## Affected Credentials
-- `BrianLat-aiprofit-PRD-d0ac58d5e-594f21b8` (primary)
-- `BrianLat-aiprofit-PRD-d0ac58d5e-4b84-a86e-aac2` (secondary)
+- `BrianLat-aiprofit-PRD-your-app-id-here` (primary)
+- `BrianLat-aiprofit-PRD-your-app-id-here` (secondary)
 
 ## Affected Scripts (8+)
 - dealsdesk_agent.py

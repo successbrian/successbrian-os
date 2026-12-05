@@ -15,7 +15,7 @@ echo '"username" ""' | sudo tee -a /etc/pgbouncer/userlist.txt
 sudo -u postgres /usr/sbin/pgbouncer /etc/pgbouncer/pgbouncer.ini
 
 # 3. Verify
-PGPASSWORD=memory_writer psql -h 127.0.0.1 -p 6432 -U username -d dbname -c "SELECT 1"
+PGPASSWORD=your-password-here psql -h 127.0.0.1 -p 6432 -U username -d dbname -c "SELECT 1"
 ```
 
 ## Known Incident: 2026-09-16

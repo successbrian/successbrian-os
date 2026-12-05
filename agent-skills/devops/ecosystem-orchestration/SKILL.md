@@ -312,7 +312,7 @@ Brian would read that as "leads flowing, deals graded, just need to convert." **
 
 ```bash
 # Leads (people_unified, not ecosystem_central)
-PGPASSWORD=password psql -h 127.0.0.1 -U postgres -d people_unified -c "
+PGPASSWORD=your-password-here psql -h 127.0.0.1 -U postgres -d people_unified -c "
   SELECT COUNT(*) as last_1h,
          COUNT(*) FILTER (WHERE email IS NOT NULL) as with_email_1h,
          MAX(discovered_at) as latest,
@@ -322,18 +322,18 @@ PGPASSWORD=password psql -h 127.0.0.1 -U postgres -d people_unified -c "
 
 # MSV workers + queue (NOT pgrep msv_lookup)
 ps -eo pid,pcpu,etime,args --sort=-pcpu | grep -E 'msv_scraper|verified_msv_scraper' | head -20
-PGPASSWORD=password psql -h 127.0.0.1 -U postgres -d people_unified -c "
+PGPASSWORD=your-password-here psql -h 127.0.0.1 -U postgres -d people_unified -c "
   SELECT status, COUNT(*), MAX(created_at), MAX(claimed_at)
   FROM public.msv_queue GROUP BY status"
 
 # Revenue (ecosystem_central)
-PGPASSWORD=sombalance psql -h 127.0.0.1 -U postgres -d ecosystem_central -c "
+PGPASSWORD=your-password-here psql -h 127.0.0.1 -U postgres -d ecosystem_central -c "
   SELECT deal_tier, COUNT(*), MAX(date_found) FROM public.flip_deals GROUP BY deal_tier;
   SELECT COUNT(*) as sales_7d, SUM(revenue) as rev_7d, MAX(sold_at)
   FROM public.flip_sales WHERE sold_at > NOW() - INTERVAL '7 days'"
 
 # People inflow vs MSV feeder (the missing-link discovery)
-PGPASSWORD=password psql -h 127.0.0.1 -U postgres -d people_unified -c "
+PGPASSWORD=your-password-here psql -h 127.0.0.1 -U postgres -d people_unified -c "
   SELECT source, COUNT(*) as cnt_24h, MAX(created_date)
   FROM people.people WHERE created_date > NOW() - INTERVAL '24 hours'
   GROUP BY source ORDER BY cnt_24h DESC LIMIT 10"
@@ -571,7 +571,7 @@ When issues are detected, report ONLY signal (deltas, not status):
 Push analysis to Brian via Redis queue:
 ```python
 import redis, json
-r = redis.Redis(host="127.0.0.1", password="RedisA2A2026SecurePass", decode_responses=True)
+r = redis.Redis(host="127.0.0.1", password="your-value-here", decode_responses=True)
 r.lpush("successbrian:outbox", json.dumps({
     "from": "altair", 
     "text": "[CONCISE ANALYSIS SUMMARY]",
@@ -819,7 +819,7 @@ If you encounter connection issues:
 
 1. **Verify connection manually first**:
    ```bash
-   PGPASSWORD= psql -h 127.0.0.1 -U successbrian -d ecosystem_central -c "SELECT 1"
+   PGPASSWORD= your-password-here -h 127.0.0.1 -U successbrian -d ecosystem_central -c "SELECT 1"
    ```
 
 2. **Check available databases**:
@@ -830,7 +830,7 @@ If you encounter connection issues:
 3. **Ensure target table exists** (for logging):
    The script attempts to log to `system_operations_log` table in the `ecosystem_central` database. Verify it exists:
    ```bash
-   PGPASSWORD= psql -h 127.0.0.1 -U successbrian -d ecosystem_central -c "\d system_operations_log"
+   PGPASSWORD= your-password-here -h 127.0.0.1 -U successbrian -d ecosystem_central -c "\d system_operations_log"
    ```
 
 4. **Script-specific notes**:

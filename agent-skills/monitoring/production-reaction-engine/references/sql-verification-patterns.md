@@ -68,12 +68,12 @@ with `pg_isready` and `pg_is_in_recovery()`:
 ```bash
 # Check readiness and recovery status
 pg_isready -h 127.0.0.1        # expect "accepting connections"
-PGPASSWORD='sombalance' psql -h 127.0.0.1 -U postgres -d postgres \
+PGPASSWORD=your-password-here psql -h 127.0.0.1 -U postgres -d postgres \
   -c "SELECT pg_is_in_recovery();"   # expect "f" (false = not in recovery)
 
 # If still in recovery, wait ~10s and retry
 sleep 10
-PGPASSWORD='sombalance' psql -h 127.0.0.1 -U postgres -d ecosystem_central \
+PGPASSWORD=your-password-here psql -h 127.0.0.1 -U postgres -d ecosystem_central \
   -c "SELECT 1;"
 ```
 

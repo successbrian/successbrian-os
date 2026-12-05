@@ -625,7 +625,7 @@ Store in: `leads_db.oliabo_edina_leads` (or per-campaign table)
 3. Embed into relevant workspace(s)
 
 ```bash
-API_KEY="brx-f0e823115544-437ca8b9d060"  # successbrian-agents key
+API_KEY="your-value-here"  # successbrian-agents key
 BASE_URL="http://localhost:3001"
 
 # Upload doc and attach to one or more workspaces

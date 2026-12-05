@@ -180,7 +180,7 @@ The extractor can report "No unprocessed results" even when 326K+ results are un
 **Detection** (run all 3 together to distinguish real-idle from broken):
 ```bash
 # 1. Are there untracked results?
-PGPASSWORD=Mem0ry_Wr1t3!2026 psql -h 127.0.0.1 -p 5432 -d ecosystem_central -t -A -c "
+PGPASSWORD=your-password-here psql -h 127.0.0.1 -p 5432 -d ecosystem_central -t -A -c "
   SELECT COUNT(*) FROM pipeline.searxng_results r
   LEFT JOIN altair.searxng_side_finding_tracking t ON r.id = t.searxng_result_id
   WHERE t.searxng_result_id IS NULL;"
@@ -191,7 +191,7 @@ grep -c "LLM extraction" /home/successbrian/logs/serendipity_extractor.log
 # If "No unprocessed" >> recent runs AND "LLM extraction" errors appear → broken
 
 # 3. Are captures being created?
-PGPASSWORD=Mem0ry_Wr1t3!2026 psql -h 127.0.0.1 -p 5432 -d ecosystem_central -t -A -c "
+PGPASSWORD=your-password-here psql -h 127.0.0.1 -p 5432 -d ecosystem_central -t -A -c "
   SELECT status, COUNT(*) FROM altair.serendipity_captures GROUP BY status;"
 # All completed + 0 pending = pipeline dormant (broken extractor, not idle)
 ```

@@ -8,7 +8,7 @@ Brian wants hourly analysis messages at :30 past each hour, delivered via Redis 
 - **Queue:** Push to `successbrian:outbox` with `{"from":"altair","text":"...","priority":1,"urls":[]}`
 - **Push method — both work:**
   - **redis-cli (system Python):** `redis-cli -a RedisA2A2026SecurePass --no-auth-warning LPUSH successbrian:outbox '{"from":"altair","text":"...","priority":2,"urls":[]}'` — single-quote JSON, keep `text` free of single quotes.
-  - **Python redis module (verified 2026-08-27):** `python3 -c "import redis, json; r=redis.Redis(host='127.0.0.1', password='RedisA2A2026SecurePass', decode_responses=True); r.lpush('successbrian:outbox', json.dumps({'from':'altair','text':'...','priority':3,'urls':[]}))"` — works in cron context. **Use Python when text contains single quotes/apostrophes.**
+  - **Python redis module (verified 2026-08-27):** `python3 -c "import redis, json; r=redis.Redis(host='127.0.0.1', password="your-value-here", decode_responses=True); r.lpush('successbrian:outbox', json.dumps({'from':'altair','text':'...','priority':3,'urls':[]}))"` — works in cron context. **Use Python when text contains single quotes/apostrophes.**
 - **Push each QUESTION as its own priority=3 message** — one at a time so Brian can reply individually. Confirm with `LLEN successbrian:outbox`; successbrian-svc drains to Telegram within seconds/minutes (queue returns to 0).
 - **Telegram delivery:** `successbrian-svc` daemon picks up, sends to chat 1116052367, records message_id in PostgreSQL
 

@@ -16,7 +16,7 @@ The primary hotdir scan (`grep -rl "R720|DDR3 server|..." collector/hotdir/works
 
 1. **Check existing open questions** — query for still-open conflicts from prior audits:
    ```bash
-   PGPASSWORD=Mem0ry_Wr1t3!2026 psql -h 127.0.0.1 -U memory_writer -d ecosystem_central -c "
+   PGPASSWORD=your-password-here psql -h 127.0.0.1 -U memory_writer -d ecosystem_central -c "
    SELECT id, LEFT(question_text, 80) as q, created_at FROM public.questions
    WHERE source_agent='altair' AND status='open' AND question_text ILIKE '%stale%'
       OR question_text ILIKE '%outdated%' OR question_text ILIKE '%R720%'

@@ -38,7 +38,7 @@ The Postgres port is NOT published to host. Connect via Docker network IP:
 
 ```bash
 # From host
-PGPASSWORD='n8n_password' psql -h 172.19.0.2 -U n8n -d n8n
+PGPASSWORD=your-password-here psql -h 172.19.0.2 -U n8n -d n8n
 
 # From inside n8n-fresno container (no psql installed by default)
 docker exec n8n-fresno sh -c "apk add --no-cache postgresql-client && PGPASSWORD='n8n_password' psql -h n8n-db -U n8n -d n8n"
@@ -203,7 +203,7 @@ Key events:
 
 ```bash
 # Check recent executions
-PGPASSWORD='n8n_password' psql -h 172.19.0.2 -U n8n -d n8n -c "
+PGPASSWORD=your-password-here psql -h 172.19.0.2 -U n8n -d n8n -c "
 SELECT id, \"workflowId\", status, \"startedAt\", \"workflowVersionId\" 
 FROM execution_entity 
 WHERE \"workflowId\" = 'HSOuUVWR6odQ6RPN' 

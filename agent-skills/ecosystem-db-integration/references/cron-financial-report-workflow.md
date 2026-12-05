@@ -10,7 +10,7 @@ Workflow for processing SBOS unified financial reports in cron jobs.
 psql -h /var/run/postgresql -U successbrian -d altair
 
 # WORKS from cron:
-PGPASSWORD="" psql -h localhost -p 5432 -U successbrian -d altair
+PGPASSWORD=your-password-here psql -h localhost -p 5432 -U successbrian -d altair
 ```
 
 The local Postgres cluster (16/main, port 5432) accepts TCP but not Unix socket connections from cron contexts. The .pgpass file at `/home/successbrian/.pgpass` has all needed credentials for localhost:5432 databases.

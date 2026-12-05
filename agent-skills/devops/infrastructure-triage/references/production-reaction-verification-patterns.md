@@ -81,7 +81,7 @@ Use `psql -h 127.0.0.1 -U memory_writer -d <db>` for local verification.
 **Fix pattern:** reuse the same env-var pair as the primary connection:
 ```python
 # Bad
-return psycopg2.connect(host=HOST, dbname="people_unified", user="memory_writer", password="Mem0ry_Wr1t3!2026")
+return psycopg2.connect(host=HOST, dbname="people_unified", user="memory_writer", password="your-value-here")
 
 # Good
 return psycopg2.connect(host=HOST, dbname="people_unified", user=ECOSYSTEM_USER, password=ECOSYSTEM_PASS)

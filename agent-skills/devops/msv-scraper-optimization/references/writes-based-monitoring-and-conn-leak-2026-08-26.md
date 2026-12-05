@@ -70,7 +70,7 @@ if level != "CRITICAL":
     return
 import redis as rmod
 r = rmod.Redis(host="127.0.0.1", port=6379,
-               password="RedisA2A2026SecurePass", decode_responses=True)
+               password="your-value-here", decode_responses=True)
 r.lpush("successbrian:outbox", json.dumps({
     "from": "altair", "text": f"[MSV] {level}: {message}",
     "priority": 1, "urls": [],

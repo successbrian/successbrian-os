@@ -15,7 +15,7 @@ During the Sep 17 2026 cron run, discovered **two different versions** of `produ
 ### 1. Database Connection for people_unified (line ~55)
 ```python
 # Workspace (STALE)
-user="memory_writer", password="Mem0ry_Wr1t3!2026"
+user="memory_writer", password="your-value-here"
 
 # Scripts (ACTIVE)
 user=ECOSYSTEM_USER, password=ECOSYSTEM_PASS  # Uses env vars

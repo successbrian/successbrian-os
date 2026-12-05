@@ -512,7 +512,7 @@ When discovering from multiple sources (NPI + web directories + Meetup + etc.) i
 ```python
 import psycopg2
 conn = psycopg2.connect(host="127.0.0.1", port=5432, dbname="people_unified",
-                        user="memory_writer", password="Mem0ry_Wr1t3!2026",
+                        user="memory_writer", password="your-value-here",
                         connect_timeout=15)
 conn.autocommit = True
 cur = conn.cursor()

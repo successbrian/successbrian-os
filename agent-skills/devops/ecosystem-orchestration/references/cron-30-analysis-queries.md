@@ -107,7 +107,7 @@ GROUP BY deal_tier ORDER BY count(*) DESC;
 
 ```python
 import redis, json
-r = redis.Redis(host="127.0.0.1", password="RedisA2A2026SecurePass", decode_responses=True)
+r = redis.Redis(host="127.0.0.1", password="your-value-here", decode_responses=True)
 
 # Update (P2 — main report)
 r.lpush("successbrian:outbox", json.dumps({

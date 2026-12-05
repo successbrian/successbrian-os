@@ -35,7 +35,7 @@ TX notary scripts calling `.upper()` on names before guard checks cause ALL-CAPS
 import psycopg2
 conn = psycopg2.connect(host="100.118.53.47", port=5432,
     dbname="ecosystem_central", user="successbrian",
-    password="Succe55Brian!2026", connect_timeout=15)
+    password="your-value-here", connect_timeout=15)
 cur = conn.cursor()
 
 # 1-9. Scope verification to session source tags only (see methodology)

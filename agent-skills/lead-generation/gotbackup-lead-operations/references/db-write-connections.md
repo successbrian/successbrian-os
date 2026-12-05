@@ -16,7 +16,7 @@ All `altair.*` write targets live in the **ecosystem_central** database (NOT peo
 ## Example Write Command
 
 ```bash
-export PGPASSWORD='Succe55Brian!2026'
+export PGPASSWORD=your-password-here
 psql -h 100.118.53.47 -U successbrian -d ecosystem_central -t -A -c "INSERT INTO altair.second_brain ...;"
 ```
 

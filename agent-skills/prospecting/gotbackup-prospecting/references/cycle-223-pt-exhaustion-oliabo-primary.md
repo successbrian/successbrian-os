@@ -38,7 +38,7 @@ The `lead_scraper.oliabo_leads` table in `people_unified` (3+ million rows) has 
 
 **Query pattern (cron-safe):**
 ```sql
-PGPASSWORD='' psql -h 127.0.0.1 -U postgres -d people_unified -t -A -c \
+PGPASSWORD=your-password-here psql -h 127.0.0.1 -U postgres -d people_unified -t -A -c \
   "SELECT id, full_name, email, phone, city, state, notes 
    FROM lead_scraper.oliabo_leads 
    WHERE email IS NOT NULL 

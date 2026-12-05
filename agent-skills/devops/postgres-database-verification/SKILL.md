@@ -846,7 +846,7 @@ Embedded in `lib.db_connect` defaults, `submit_research_idea.py`, `altair-deep-r
 **The correct first try for any new fleet script:**
 
 ```bash
-PGPASSWORD=Writer2026X psql -h 100.118.53.47 -U memory_writer -d ecosystem_central -c "SELECT 1"
+PGPASSWORD=your-password-here psql -h 100.118.53.47 -U memory_writer -d ecosystem_central -c "SELECT 1"
 ```
 
 If that connects, you're in the right network/role/DB and won't get the "permission denied" surprise. Add the same `host/user/password` to a Python `psycopg2.connect(**DB)` dict and you're done.

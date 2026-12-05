@@ -98,13 +98,13 @@ ps -eo pid,pcpu,etime,args --sort=-pcpu | grep -E 'msv_scraper|verified_msv_scra
 # pcpu < 1% + etime > 30min = IDLE (not stalled)
 
 # 2. Queue state — is there work to do?
-PGPASSWORD=sombalance psql -h 127.0.0.1 -U postgres -d people_unified -c "
+PGPASSWORD=your-password-here psql -h 127.0.0.1 -U postgres -d people_unified -c "
   SELECT status, COUNT(*), MAX(created_at), MAX(claimed_at)
   FROM public.msv_queue GROUP BY status"
 # pending COUNT > 0 but MAX(created_at) = months ago → stale queue, NOT worker issue
 
 # 3. Feeder check — is people.people being fed to msv_queue?
-PGPASSWORD=sombalance psql -h 127.0.0.1 -U postgres -d people_unified -c "
+PGPASSWORD=your-password-here psql -h 127.0.0.1 -U postgres -d people_unified -c "
   SELECT COUNT(*) FILTER (WHERE created_date > NOW() - INTERVAL '24 hours') as people_24h,
          (SELECT COUNT(*) FROM public.msv_queue
             WHERE status='pending' AND created_at > NOW() - INTERVAL '24 hours') as new_queue_24h

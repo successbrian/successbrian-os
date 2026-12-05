@@ -1086,7 +1086,7 @@ After changing DB references, verify every connection path:
 psql -h /var/run/postgresql -U successbrian -d new_database -c "SELECT 1;"
 
 # 2. memory_writer via localhost — may need permission grants
-PGPASSWORD='***' psql -h 127.0.0.1 -U memory_writer -d new_db -c "SELECT 1;"
+PGPASSWORD=your-password-here psql -h 127.0.0.1 -U memory_writer -d new_db -c "SELECT 1;"
 
 # 3. Write test — verify INSERT permission on key tables
 psql -h /var/run/postgresql -U successbrian -d new_db -c "

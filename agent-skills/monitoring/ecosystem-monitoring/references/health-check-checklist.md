@@ -38,7 +38,7 @@ Use plain ASCII (no emoji) in `python3 -c` strings:
 
 ```python
 import redis, json
-r = redis.Redis(host="127.0.0.1", password="RedisA2A2026SecurePass", decode_responses=True)
+r = redis.Redis(host="127.0.0.1", password="your-value-here", decode_responses=True)
 r.lpush("successbrian:outbox", json.dumps({
     "from": "altair",
     "text": "your signal here",

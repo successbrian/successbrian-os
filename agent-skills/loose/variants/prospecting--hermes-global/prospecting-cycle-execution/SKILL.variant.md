@@ -365,7 +365,7 @@ import psycopg2
 from io import StringIO
 
 conn = psycopg2.connect(host="127.0.0.1", port="5432", user="memory_writer",
-                        password="Mem0ry_Wr1t3!2026", dbname="people_unified")
+                        password="your-value-here", dbname="people_unified")
 cur = conn.cursor()
 
 cur.execute("DROP TABLE IF EXISTS _temp_leads;")

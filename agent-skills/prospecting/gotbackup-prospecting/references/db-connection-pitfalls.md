@@ -6,7 +6,7 @@ Connecting to `people_unified` via TCP (`-h 127.0.0.1`) **times out on COUNT(*) 
 
 ```bash
 # TIMES OUT (60s+):
-PGPASSWORD=memorywriter2026 psql -h 127.0.0.1 -U memory_writer -d people_unified \
+PGPASSWORD=your-password-here psql -h 127.0.0.1 -U memory_writer -d people_unified \
   -c "SELECT COUNT(*) FROM people.people;"
 ```
 

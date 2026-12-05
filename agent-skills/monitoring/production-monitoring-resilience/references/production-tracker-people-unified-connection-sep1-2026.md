@@ -7,7 +7,7 @@ Hourly production tracker collection cron. Pre-run script reported 6 critical al
 
 `production_tracker.py` hardcodes:
 ```python
-PEOPLE_DB_HOST = os.environ.get("PEOPLE_DB_HOST", "127.0.0.1")
+PEOPLE_DB_HOST = os.environ.get("PEOPLE_DB_HOST", "your-value-here")
 ```
 
 But `people_unified` is actually on **`100.118.53.47`** (Tailscale), not localhost. The `.pgpass` entry for that host uses user **`successbrian`** (not `postgres`), so even when the script is run with correct env vars, the default credentials fail.
@@ -19,7 +19,7 @@ Result: `get_people_conn()` raises `password authentication failed`, which is si
 ### Wrong host + wrong user
 ```bash
 # This fails (default user postgres, wrong host for people_unified)
-PGPASSWORD='sombalance' psql -h 100.118.53.47 -U postgres -d people_unified
+PGPASSWORD=your-password-here psql -h 100.118.53.47 -U postgres -d people_unified
 # FATAL: password authentication failed for user "postgres"
 
 # This works (correct user from .pgpass)

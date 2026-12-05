@@ -56,7 +56,7 @@ curl -s http://localhost:44503/health && curl -s http://localhost:44503/v1/model
 # Push to Redis queue (5 messages: 1 critical, 2 status, 2 questions)
 python3 -c "
 import redis, json
-r = redis.Redis(host='127.0.0.1', password='RedisA2A2026SecurePass', decode_responses=True)
+r = redis.Redis(host='127.0.0.1', password="your-value-here", decode_responses=True)
 # ... push messages
 "
 ```

@@ -35,7 +35,7 @@
 
 ```bash
 # Live lead pipeline (primary)
-PGPASSWORD=sombalance psql -w -h 127.0.0.1 -U successbrian -d people_unified -c "
+PGPASSWORD=your-password-here psql -w -h 127.0.0.1 -U successbrian -d people_unified -c "
 SELECT pipeline, count(*), 
        count(*) FILTER (WHERE email IS NOT NULL AND email != '') as with_email,
        count(*) FILTER (WHERE status='enriched') as enriched,
@@ -43,14 +43,14 @@ SELECT pipeline, count(*),
 FROM public.lead WHERE created_at > NOW() - INTERVAL '24 hours' GROUP BY pipeline;"
 
 # MSV enrichment (correct path)
-PGPASSWORD=sombalance psql -w -h 127.0.0.1 -U successbrian -d people_unified -c "
+PGPASSWORD=your-password-here psql -w -h 127.0.0.1 -U successbrian -d people_unified -c "
 SELECT count(*) FILTER (WHERE msv_date > NOW() - INTERVAL '1 hour') as msv_1h,
        count(*) FILTER (WHERE msv_date > NOW() - INTERVAL '24 hours') as msv_24h,
        max(msv_date) as newest
 FROM people.people WHERE msv_date IS NOT NULL;"
 
 # Revenue reality
-PGPASSWORD=sombalance psql -w -h 127.0.0.1 -U successbrian -d ecosystem_central -c "
+PGPASSWORD=your-password-here psql -w -h 127.0.0.1 -U successbrian -d ecosystem_central -c "
 SELECT count(*) as flip_total, count(*) FILTER (WHERE flip_status='sold') as sold_total,
        count(*) FILTER (WHERE sold_at > NOW() - INTERVAL '24 hours') as sold_24h
 FROM public.flip_items;

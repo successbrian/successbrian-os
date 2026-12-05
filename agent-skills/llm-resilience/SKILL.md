@@ -241,7 +241,7 @@ When updating worker scripts to use intelligent LLM fallback logic, follow these
 def call_kilocode(prompt: str) -> Optional[str]:
     """Primary: call KiloCode gateway API (no API key required for free models)."""
     key = os.environ.get("KILOCODE_API_KEY", "")
-    kilocode_model = os.environ.get("KILOCODE_MODEL", "kilo-auto/free")
+    kilocode_model = os.environ.get("KILOCODE_MODEL", "your-value-here")
 
     def try_model(model_name: str) -> Optional[str]:
         """Try a specific model, return response or None on failure."""

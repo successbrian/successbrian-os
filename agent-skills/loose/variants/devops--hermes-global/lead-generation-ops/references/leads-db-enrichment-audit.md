@@ -9,7 +9,7 @@ Whenever someone asks: *"Can our new tools enrich our existing leads?"* or *"Wha
 ```bash
 # leads_db is on K11-Alpha, port 5432 (standard PG)
 # Auth: pg_hba.conf scram-sha-256 (Tailscale IP)
-PGPASSWORD="gamma_access_2026" psql -h 100.118.53.47 -p 5432 -U gamma_fleet -d leads_db -c "<query>"
+PGPASSWORD=your-password-here psql -h 100.118.53.47 -p 5432 -U gamma_fleet -d leads_db -c "<query>"
 ```
 
 ## Audit Steps (in order)

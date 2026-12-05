@@ -40,7 +40,7 @@
   - general-scout:podcast-rss: updated today 02:55
 - **Check command**:
   ```bash
-  PGPASSWORD=password psql -h 127.0.0.1 -U memory_writer -d leads_db -t -A -c "
+  PGPASSWORD=your-password-here psql -h 127.0.0.1 -U memory_writer -d leads_db -t -A -c "
   SELECT source, COUNT(*) as total, 
          MAX(created_at) as latest,
          EXTRACT(EPOCH FROM (NOW() - MAX(created_at)))/3600 as hours_ago
@@ -72,7 +72,7 @@
   - searxng_query_queue: check table structure for correct column names
 - **Check commands**:
   ```bash
-  PGPASSWORD=password psql -h 127.0.0.1 -U memory_writer -d leads_db -t -A -c "
+  PGPASSWORD=your-password-here psql -h 127.0.0.1 -U memory_writer -d leads_db -t -A -c "
   SELECT COUNT(*) as total_rows, 
          MAX(scraped_at) as latest_scrape, 
          COUNT(*) FILTER (WHERE scraped_at > NOW() - INTERVAL '1 hour') as last_1h,
@@ -80,7 +80,7 @@
   FROM ecosystem_central.pipeline.searxng_results;
   "
 
-  PGPASSWORD=password psql -h 127.0.0.1 -U memory_writer -d leads_db -t -A -c "
+  PGPASSWORD=your-password-here psql -h 127.0.0.1 -U memory_writer -d leads_db -t -A -c "
   SELECT COUNT(*) as total, 
          COUNT(*) FILTER (WHERE processed = false) as pending,
          MIN(created_at) as oldest_pending
@@ -93,8 +93,8 @@
 - **People table**: located in `people.people` schema (not `people.people_pool`)
 - **Check**:
   ```bash
-  PGPASSWORD=password psql -h 127.0.0.1 -U memory_writer -d leads_db -t -A -c "\dt people.*"
-  PGPASSWORD=password psql -h 127.0.0.1 -U memory_writer -d leads_db -t -A -c "\dt enrichment_queue"
+  PGPASSWORD=your-password-here psql -h 127.0.0.1 -U memory_writer -d leads_db -t -A -c "\dt people.*"
+  PGPASSWORD=your-password-here psql -h 127.0.0.1 -U memory_writer -d leads_db -t -A -c "\dt enrichment_queue"
   ```
 
 ### 7. REDIS/A2A MESSAGING

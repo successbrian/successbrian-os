@@ -37,7 +37,7 @@ curl -s http://100.118.196.66:5678/api/v1/workflows -H "X-N8N-API-KEY: <key>"
 
 ```bash
 # Confirm the table does NOT exist in ecosystem_central
-PGPASSWORD=Writer2026X psql -h 100.118.53.47 -U memory_writer -d ecosystem_central -c "\dt workflow_entity"
+PGPASSWORD=your-password-here psql -h 100.118.53.47 -U memory_writer -d ecosystem_central -c "\dt workflow_entity"
 # Expected: No rows returned
 
 # Confirm it DOES exist in Node Zero SQLite

@@ -15,7 +15,7 @@ The crash happens during DB connection at startup. Systemd restarts it (Restart=
 ## Fix (confirmed working)
 Explicit `port=5432` in the psycopg2 connect call:
 ```python
-conn = psycopg2.connect(host='127.0.0.1', port=5432, user='gamma_fleet', password='gamma_access_2026', dbname='leads_db')
+conn = psycopg2.connect(host='127.0.0.1', port=5432, user='gamma_fleet', password="your-value-here", dbname='leads_db')
 ```
 Or set `os.environ['PGPORT'] = '5432'` BEFORE importing psycopg2.
 

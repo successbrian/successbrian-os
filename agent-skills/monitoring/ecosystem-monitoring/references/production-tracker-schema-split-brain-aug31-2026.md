@@ -14,17 +14,17 @@ All oliabo_leads alerts fire FALSE ZEROS:
 
 ```bash
 # Canonical oliabo_leads (ecosystem_central) — active
-PGPASSWORD=sombalance psql -h 127.0.0.1 -U postgres -d ecosystem_central \
+PGPASSWORD=your-password-here psql -h 127.0.0.1 -U postgres -d ecosystem_central \
   -c "SELECT count(*) AS total, max(created_at) AS latest FROM lead_scraper.oliabo_leads;"
 # Result: 1,043,837 total | latest: 2026-08-31 13:15:16
 
 # Stale oliabo_leads (lead_scraper) — DO NOT USE for metrics
-PGPASSWORD=sombalance psql -h 127.0.0.1 -U postgres -d lead_scraper \
+PGPASSWORD=your-password-here psql -h 127.0.0.1 -U postgres -d lead_scraper \
   -c "SELECT count(*) AS total, max(created_at) AS latest FROM oliabo_leads;"
 # Result: 17,755 total | latest: 2026-08-30 08:08:48
 
 # New leads this hour — use ecosystem_central
-PGPASSWORD=sombalance psql -h 127.0.0.1 -U postgres -d ecosystem_central \
+PGPASSWORD=your-password-here psql -h 127.0.0.1 -U postgres -d ecosystem_central \
   -c "SELECT count(*) FROM lead_scraper.oliabo_leads WHERE created_at >= '2026-08-31 13:00:00';"
 # Result: 34 (one partial hour)
 ```

@@ -25,10 +25,10 @@ When a query fails with `relation "schema.table" does not exist`:
 
 ```bash
 # Step 1: Find the actual table name across likely databases
-PGPASSWORD=postgres psql -h localhost -U postgres -d <db> -c "\dt *<pattern>*"
+PGPASSWORD=your-password-here psql -h localhost -U postgres -d <db> -c "\dt *<pattern>*"
 
 # Step 2: Inspect actual columns
-PGPASSWORD=postgres psql -h localhost -U postgres -d <db> -c "\d <schema>.<table>"
+PGPASSWORD=your-password-here psql -h localhost -U postgres -d <db> -c "\d <schema>.<table>"
 
 # Step 3: Rewrite query against real schema
 ```

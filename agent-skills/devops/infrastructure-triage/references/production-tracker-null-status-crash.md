@@ -39,7 +39,7 @@ Patch file: `~/.hermes/scripts/production_tracker.py`, line ~219-222.
 cd /home/successbrian && python3 .hermes/scripts/production_tracker.py
 # Expect: "Collected 46 metrics across 5 pipelines", exit 0
 
-PGPASSWORD=sombalance psql -h 127.0.0.1 -U postgres -d ecosystem_central -c \
+PGPASSWORD=your-password-here psql -h 127.0.0.1 -U postgres -d ecosystem_central -c \
   "SELECT count(*), max(recorded_at) FROM production_hourly WHERE recorded_at >= NOW() - INTERVAL '15 minutes'"
 # Expect: count > 0, recorded_at within 5 min
 ```

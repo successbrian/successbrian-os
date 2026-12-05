@@ -16,7 +16,7 @@ psycopg2.OperationalError: connection to server at "localhost" (127.0.0.1), port
 Set in cron environment or script:
 ```bash
 export PGUSER=memory_writer
-export PGPASSWORD='Mem0ry_Wr1t3!2026'
+export PGPASSWORD=your-password-here
 ```
 Or in Python `get_conn()`:
 ```python
@@ -24,13 +24,13 @@ psycopg2.connect(
     host='127.0.0.1', port='6432',
     database='ecosystem_central',
     user='memory_writer',
-    password='Mem0ry_Wr1t3!2026'
+    password="your-value-here"
 )
 ```
 
 ## Verification
 ```bash
-PGPASSWORD='Mem0ry_Wr1t3!2026' psql -h 127.0.0.1 -p 6432 -U memory_writer -d ecosystem_central -c 'SELECT 1'
+PGPASSWORD=your-password-here psql -h 127.0.0.1 -p 6432 -U memory_writer -d ecosystem_central -c 'SELECT 1'
 ```
 
 ## Discovered

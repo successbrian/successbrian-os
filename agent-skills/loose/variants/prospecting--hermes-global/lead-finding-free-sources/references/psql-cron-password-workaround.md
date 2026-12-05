@@ -38,7 +38,7 @@ set +H; PGPASSWORD='Mem0ry_Wr1t3!2026' psql -h 127.0.0.1 -p 5432 \
 
 ```bash
 # ❌ Env var in subshell — ! gets consumed even in single-quoted string
-PGPASSWORD='Mem0ry_Wr1t3!2026' psql -h 127.0.0.1 -U memory_writer \
+PGPASSWORD=your-password-here psql -h 127.0.0.1 -U memory_writer \
   -d ecosystem_central -c "SELECT COUNT(*) FROM leads;"
 
 # ❌ Python subprocess with os.environ — also fails
@@ -48,7 +48,7 @@ subprocess.run(['psql', ...], env=env)  # intermittent auth failure
 
 # ❌ psycopg2 with TCP connection — fails (same `!` issue or pg_hba.conf rejection)
 conn = psycopg2.connect(host="127.0.0.1", user="memory_writer",
-                        password="Mem0ry_Wr1t3!2026", dbname="ecosystem_central")
+                        password="your-value-here", dbname="ecosystem_central")
 ```
 
 ## Universal Socket Connection (No Password)

@@ -44,7 +44,7 @@ LIMIT 10
 """Search for Oliabo events and health/wellness events in Atlanta area."""
 import urllib.request, urllib.parse, json
 
-SEARXNG = os.environ.get('SEARXNG_URL', "http://100.118.196.66:8888/search")
+SEARXNG = os.environ.get('SEARXNG_URL', "your-value-here")
 
 def search(q):
     url = f"{SEARXNG}?q={urllib.parse.quote(q)}&format=json&language=en-US&pageno=1"

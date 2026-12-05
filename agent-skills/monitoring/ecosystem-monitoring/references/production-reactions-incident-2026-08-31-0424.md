@@ -68,7 +68,7 @@ The reaction engine should:
 ## Reproduction command (for next cron run)
 
 ```bash
-PGPASSWORD=memory_writer psql -w -h 127.0.0.1 -U memory_writer -d people_unified -c "
+PGPASSWORD=your-password-here psql -w -h 127.0.0.1 -U memory_writer -d people_unified -c "
 SELECT 'public.lead' as src, count(*), count(*) FILTER (WHERE email IS NOT NULL AND email != '') as with_email,
        count(*) FILTER (WHERE status='enriched') as enriched
 FROM public.lead WHERE created_at > NOW() - INTERVAL '1 hour'
@@ -76,7 +76,7 @@ UNION ALL
 SELECT 'lead_scraper.oliabo_leads', count(*), 0, 0
 FROM lead_scraper.oliabo_leads WHERE discovered_at > NOW() - INTERVAL '1 hour';"
 
-PGPASSWORD=successbrian psql -w -h 127.0.0.1 -U successbrian -d ecosystem_central -c "
+PGPASSWORD=your-password-here psql -w -h 127.0.0.1 -U successbrian -d ecosystem_central -c "
 SELECT count(*) as total, count(*) FILTER (WHERE flip_status='sold' AND sold_at > NOW() - INTERVAL '24 hours') as sold_24h
 FROM public.flip_items;"
 

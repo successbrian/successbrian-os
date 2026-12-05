@@ -97,7 +97,7 @@ psql -d ecosystem_central -c "SELECT COUNT(*) FROM public.action_items WHERE wor
 
 # Fix PG connection issues (unset conflicting env vars first)
 unset PGPASSWORD PGSERVICE PGSERVICEFILE PGHOST PGPORT PGDATABASE PGUSER PGCLUSTER
-PGPASSWORD='Mem0ry_Wr1t3!2026' psql -h 127.0.0.1 -U memory_writer -d ecosystem_central -c "SELECT 1;"
+PGPASSWORD=your-password-here psql -h 127.0.0.1 -U memory_writer -d ecosystem_central -c "SELECT 1;"
 ```
 
 ### Postgres Connection Gotchas (Session 2026-09-04)

@@ -15,14 +15,14 @@ ps -eo pid,pcpu,etime,args --sort=-pcpu | grep -E 'msv_scraper|verified_msv_scra
   awk '{ if ($2 < 1) idle++; else if ($2 < 50) low++; else hot++ } END { print "idle(<1%):", idle+0, " low(1-50%):", low+0, " hot(>50%):", hot+0 }'
 
 # 2. Queue state
-PGPASSWORD=password psql -h 127.0.0.1 -U postgres -d people_unified -t -c "
+PGPASSWORD=your-password-here psql -h 127.0.0.1 -U postgres -d people_unified -t -c "
   SELECT 'pending: ' || COUNT(*) FILTER (WHERE status='pending') ||
          ', completed: ' || COUNT(*) FILTER (WHERE status='completed') ||
          ', last_added: ' || COALESCE(MAX(created_at)::text, 'never')
   FROM public.msv_queue"
 
 # 3. Feeder health (people.people → msv_queue)
-PGPASSWORD=password psql -h 127.0.0.1 -U postgres -d people_unified -t -c "
+PGPASSWORD=your-password-here psql -h 127.0.0.1 -U postgres -d people_unified -t -c "
   SELECT 'people_24h: ' || (SELECT COUNT(*) FROM people.people WHERE created_date > NOW() - INTERVAL '24 hours') ||
          ', new_queue_24h: ' || (SELECT COUNT(*) FROM public.msv_queue WHERE created_at > NOW() - INTERVAL '24 hours')
   FROM (SELECT 1) x"

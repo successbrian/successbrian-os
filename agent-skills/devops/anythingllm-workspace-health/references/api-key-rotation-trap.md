@@ -24,7 +24,7 @@ disagree silently. Always cross-reference all three before declaring a key "vali
 1. **SQLite `api_keys` table** in the `anythingllm` database — single source of truth.
    List live keys:
    ```bash
-   PGPASSWORD="Mem0ry_Wr1t3!2026" psql -h 127.0.0.1 -U memory_writer -d anythingllm \
+   PGPASSWORD=your-password-here psql -h 127.0.0.1 -U memory_writer -d anythingllm \
      -t -A -c "SELECT id, name, secret FROM api_keys;"
    ```
    Live keys today (Aug 27 2026):

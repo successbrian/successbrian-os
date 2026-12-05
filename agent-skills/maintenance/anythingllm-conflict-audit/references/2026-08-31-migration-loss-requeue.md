@@ -18,7 +18,7 @@ old Q-number. The old Q-numbers no longer exist as pending rows.
 Dedup MUST run against the live table:
 
 ```bash
-PGPASSWORD='Writer2026X' psql -h 100.118.53.47 -U memory_writer -d ecosystem_central -c "
+PGPASSWORD=your-password-here psql -h 100.118.53.47 -U memory_writer -d ecosystem_central -c "
 SELECT id, status, source_agent, left(question_text,70)
 FROM ecosystem_central.public.questions
 WHERE question_text ILIKE '%housekeeper%' OR question_text ILIKE '%gamma%'

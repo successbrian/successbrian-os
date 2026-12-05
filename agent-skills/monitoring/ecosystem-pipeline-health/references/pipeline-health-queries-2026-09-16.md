@@ -4,7 +4,7 @@ Session: 2026-09-16 15:13 CDT. Verified working queries against ecosystem_centra
 
 ## Connection
 ```bash
-PGPASSWORD=successbrian psql -h 127.0.0.1 -U postgres -d ecosystem_central
+PGPASSWORD=your-password-here psql -h 127.0.0.1 -U postgres -d ecosystem_central
 ```
 
 ## All 6 Checks (verified)

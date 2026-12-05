@@ -65,7 +65,7 @@ resolve_alert(
 systemctl status <scheduler-service>
 
 # Layer 2: followup job queries right table?
-PGPASSWORD= psql -h /var/run/postgresql -U successbrian -d <db> \
+PGPASSWORD= your-password-here -h /var/run/postgresql -U successbrian -d <db> \
   -c "SELECT COUNT(*) FROM <actual_table> WHERE <condition>"
 
 # count > 0 → scheduler sick → restart scheduler
@@ -81,7 +81,7 @@ PGPASSWORD= psql -h /var/run/postgresql -U successbrian -d <db> \
 **Fix:**
 ```bash
 # Check alternate path health first
-PGPASSWORD= psql -h /var/run/postgresql -U successbrian -d people_unified \
+PGPASSWORD= your-password-here -h /var/run/postgresql -U successbrian -d people_unified \
   -c "SELECT count(*) FROM people WHERE msv_date > NOW() - INTERVAL '1 hour'"
 
 # Alternate healthy (100+/hr): legacy scraper is dead infra -> SILENT_FIX
@@ -113,7 +113,7 @@ resolve_alert(
 **Fix:**
 ```bash
 # Kill idle connections
-PGPASSWORD= psql -h /var/run/postgresql -U successbrian -d postgres -c "
+PGPASSWORD= your-password-here -h /var/run/postgresql -U successbrian -d postgres -c "
 SELECT pid, usename, state, now() - state_change AS idle
 FROM pg_stat_activity
 WHERE state = 'idle' AND state_change < now() - INTERVAL '10 minutes'
@@ -181,7 +181,7 @@ ps aux --sort=-%mem | head -10
 **Fix:**
 ```bash
 # Queue starvation vs worker failure
-PGPASSWORD= psql -h /var/run/postgresql -U successbrian -d ecosystem_central \
+PGPASSWORD= your-password-here -h /var/run/postgresql -U successbrian -d ecosystem_central \
   -c "SELECT status, COUNT(*) FROM lead_scraper.oliabo_leads
       WHERE created_at > NOW() - INTERVAL '1 hour' GROUP BY status"
 

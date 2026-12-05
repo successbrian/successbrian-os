@@ -121,7 +121,7 @@ r = subprocess.run(
 
 **DO — use single quotes for inline PGPASSWORD in terminal:** (works for simple queries)
 ```bash
-PGPASSWORD='Mem0ry_Wr1t3!2026' psql -h 127.0.0.1 -U memory_writer -d ecosystem_central -c "SQL"
+PGPASSWORD=your-password-here psql -h 127.0.0.1 -U memory_writer -d ecosystem_central -c "SQL"
 ```
 
 **DON'T — use export:** The `!` is expanded even inside export.

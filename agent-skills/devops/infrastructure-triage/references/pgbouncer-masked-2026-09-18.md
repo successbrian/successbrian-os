@@ -20,7 +20,7 @@ sudo systemctl reset-failed pgbouncer.service
 sudo systemctl start pgbouncer.service
 # Verify:
 ss -tlnp | grep 6432
-PGPASSWORD=successbrian psql -h 127.0.0.1 -p 6432 -U successbrian -d people_unified -c "SELECT 1"
+PGPASSWORD=your-password-here psql -h 127.0.0.1 -p 6432 -U successbrian -d people_unified -c "SELECT 1"
 # Then restart affected scrapers:
 for i in 1 2 3 4 5 6 7 8 9 10; do
   sudo systemctl reset-failed "verified-msv-scraper@$i.service"

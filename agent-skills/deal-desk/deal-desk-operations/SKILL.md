@@ -139,7 +139,7 @@ When backup integrity flags an issue, run this diagnostic sequence to confirm pi
 
 1. **Check agent_learnings freshness** — both sources:
    ```sql
-   PGPASSWORD=Writer2026X psql -h 100.118.53.47 -U memory_writer -d ecosystem_central \
+   PGPASSWORD=your-password-here psql -h 100.118.53.47 -U memory_writer -d ecosystem_central \
      -c "SELECT source, created_at FROM agent_learnings WHERE source IN ('sbos_task_router','ecosystem_integrator') ORDER BY created_at DESC LIMIT 5;"
    ```
 2. **Check for systemd services** — either may have a systemd unit:
@@ -152,7 +152,7 @@ When backup integrity flags an issue, run this diagnostic sequence to confirm pi
    ```
 4. **Clean duplicate Brian Todos** — keep only the most recent, delete the rest:
    ```sql
-   PGPASSWORD=Writer2026X psql -h 100.118.53.47 -U memory_writer -d ecosystem_central \
+   PGPASSWORD=your-password-here psql -h 100.118.53.47 -U memory_writer -d ecosystem_central \
      -c "DELETE FROM brian_todo WHERE action = 'Check: ecosystem pipelines may be stuck' AND created_at < (SELECT MAX(created_at) FROM brian_todo WHERE action = 'Check: ecosystem pipelines may be stuck');"
    ```
 

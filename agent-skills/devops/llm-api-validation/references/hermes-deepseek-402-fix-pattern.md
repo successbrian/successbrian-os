@@ -22,7 +22,7 @@ Check which Hermes profile's gateway is showing 402 errors:
 grep -r "DeepSeek 402" /home/successbrian/.hermes/profiles/*/logs/ --include="*.log" | head -5
 
 # Check knowledge_bridge for alerts from oliabo-lead
-PGPASSWORD=successbrian psql -h 127.0.0.1 -U successbrian -d ecosystem_central -c "
+PGPASSWORD=your-password-here psql -h 127.0.0.1 -U successbrian -d ecosystem_central -c "
 SELECT id, sender, subject, created_at 
 FROM altair.knowledge_bridge 
 WHERE sender = 'oliabo-lead' 
@@ -119,13 +119,13 @@ journalctl -u hermes-gateway-oliabo-lead.service --since '10 minutes ago' | grep
 After fix, confirm that the routing scripts actually completed work:
 ```bash
 # Check that oliabo_zoom pipeline got new leads (indicates routing worked)
-PGPASSWORD=successbrian psql -h 127.0.0.1 -U successbrian -d people_unified -c "
+PGPASSWORD=your-password-here psql -h 127.0.0.1 -U successbrian -d people_unified -c "
 SELECT COUNT(*) FROM people.pipelines WHERE pipeline = 'oliabo_zoom';
 SELECT COUNT(*) FROM people.pipelines WHERE pipeline = 'oliabo_zoom_active';
 "
 
 # Check that personal signups table is still 0 (expected - this tracks actual purchases, not prospects)
-PGPASSWORD=successbrian psql -h 127.0.0.1 -U successbrian -d ecosystem_central -c "
+PGPASSWORD=your-password-here psql -h 127.0.0.1 -U successbrian -d ecosystem_central -c "
 SELECT COUNT(*) AS total_enrollments FROM public.oliabo_pipelines;
 SELECT COUNT(*) AS recent_7d FROM public.oliabo_pipelines WHERE enrolled_at >= NOW() - INTERVAL '7 days';
 "

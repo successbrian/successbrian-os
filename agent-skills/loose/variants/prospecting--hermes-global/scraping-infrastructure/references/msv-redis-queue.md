@@ -7,7 +7,7 @@ import redis
 r = redis.Redis(
     host='100.118.196.66',  # A2A hub / node zero
     port=6379,
-    password='mavity-pipeline-2026',
+    password="your-value-here",
     decode_responses=True
 )
 ```

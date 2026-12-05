@@ -250,7 +250,7 @@ def extract_threebestrated(html):
 **Connection pattern:**
 ```python
 import psycopg2
-PGPASSWORD = "Mem0ry_Wr1t3!2026"  # Python env handles ! correctly
+PGPASSWORD = your-password-here  # Python env handles ! correctly
 
 conn = psycopg2.connect(
     host="127.0.0.1", port=5432, dbname="people_unified",

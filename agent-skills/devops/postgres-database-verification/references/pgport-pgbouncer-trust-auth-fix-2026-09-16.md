@@ -11,7 +11,7 @@ PGHOST=localhost PGPORT=6432 PGUSER=successbrian PGPASSWORD='Mem0ry_Wr1t3!2026' 
 ```
 Or for Python scripts:
 ```python
-psycopg2.connect(host="localhost", port=6432, database="ecosystem_central", user="successbrian", password="Mem0ry_Wr1t3!2026")
+psycopg2.connect(host="localhost", port=6432, database="ecosystem_central", user="successbrian", password="your-value-here")
 ```
 
 ## Affected

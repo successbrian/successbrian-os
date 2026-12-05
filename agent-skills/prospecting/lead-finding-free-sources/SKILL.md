@@ -612,7 +612,7 @@ r = subprocess.run(cmd, capture_output=True, text=True, timeout=10,
 ### PG Connection — gamma_fleet (leads_db, 100.118.53.47:5432)
 
 ```bash
-PGPASSWORD='***' psql -h 100.118.53.47 -U gamma_fleet -d leads_db -c "SQL"
+PGPASSWORD=your-password-here psql -h 100.118.53.47 -U gamma_fleet -d leads_db -c "SQL"
 ```
 
 ### PG Connection — postgres superuser (local socket)

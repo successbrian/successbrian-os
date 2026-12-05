@@ -1756,8 +1756,8 @@ The `.pgpass` file keeps the password out of shell context entirely. psql reads 
 
 ```bash
 # These appear to work sometimes but fail intermittently due to ! expansion:
-export PGPASSWORD='***'   # ❌ Can still fail
-PGPASSWORD='***' psql ... # ❌ Can still fail
+export PGPASSWORD=your-password-here   # ❌ Can still fail
+PGPASSWORD=your-password-here psql ... # ❌ Can still fail
 ```
 
 Do not spend time debugging intermittent auth failures. Use Python subprocess instead.

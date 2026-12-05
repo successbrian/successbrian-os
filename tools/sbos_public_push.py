@@ -35,6 +35,26 @@ import sbos_common  # noqa: E402
 REPO = os.path.expanduser("~/successbrian-os")
 WORKER = "sbos-public-push"
 
+# Operator hold (B40, 2026-12-05): a file at this path holds the public
+# push even when the diff scan is clean. The scan only sees the cumulative
+# diff, not a literal inside an unpushed commit's own tree: dda4f99 carries
+# the DB password, and the diff hides it once a later commit scrubs it —
+# but a push would still publish that commit's tree. The hold stays until
+# the password is rotated (B40-3); then the file is removed and the push
+# goes through on the next hourly run. Path overridable for tests via
+# SBOS_PUSH_HOLD_FILE.
+HOLD_FILE = os.environ.get("SBOS_PUSH_HOLD_FILE",
+                           os.path.expanduser("~/.sbos_public_push_hold"))
+
+
+def operator_hold():
+    """Return the hold reason string, or None when no hold is in place."""
+    try:
+        with open(HOLD_FILE, encoding="utf-8") as f:
+            return f.read().strip()[:200] or "operator hold (no reason given)"
+    except OSError:
+        return None
+
 PATTERNS = [
     ("credential assignment",
      re.compile(r"(?i)\b(password|passwd|api_key|client_secret|"
@@ -125,6 +145,14 @@ def run(dry=False):
         print("public push: nothing unpushed")
         if not dry:
             heartbeat("ok", "0 unpushed commits; public copy current")
+        return 0
+    # Operator hold (B40): checked before the scan so a clean diff can
+    # never push while history still carries a live literal.
+    hold = operator_hold()
+    if hold:
+        print(f"public push HELD by operator hold: {hold}")
+        if not dry:
+            heartbeat("held", f"push held by operator hold: {hold}")
         return 0
     # .env hygiene: must be ignored and untracked.
     tracked = git("ls-files", "--error-unmatch", ".env").returncode == 0
@@ -229,6 +257,23 @@ def selftest():
     check("pg env assignment caught",
           "PGPASSWORD env assignment" in pg_kinds, True)
     check("pg mention ignored", len(pg_hits), 3)
+    # Operator hold (B40): absent file -> no hold; present file -> reason.
+    import tempfile
+    global HOLD_FILE
+    saved_hold = HOLD_FILE
+    hold_path = os.path.join(tempfile.gettempdir(),
+                             "sbos_push_hold_selftest.txt")
+    try:
+        os.unlink(hold_path)
+    except OSError:
+        pass
+    HOLD_FILE = hold_path
+    check("operator hold absent", operator_hold(), None)
+    with open(hold_path, "w", encoding="utf-8") as f:
+        f.write("test hold reason")
+    check("operator hold present", operator_hold(), "test hold reason")
+    os.unlink(hold_path)
+    HOLD_FILE = saved_hold
     print("PUBLIC PUSH SELFTEST:", "OK" if not failures
           else f"FAILED: {failures}")
     return 0 if not failures else 1

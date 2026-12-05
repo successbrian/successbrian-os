@@ -23,7 +23,7 @@
 - **Configured Hub:** `http://100.118.53.47:18087` (K11-Alpha)
 - **Should Be:** `http://100.118.196.66:18087` (Node Zero)
 - **File:** `/home/successbrian/scripts/altair_a2a_bridge.py`
-- **Line 19:** `A2A_HUB = os.environ.get("A2A_HUB", "http://100.118.53.47:18087/")`
+- **Line 19:** `A2A_HUB = os.environ.get("A2A_HUB", "your-value-here")`
 
 ## Recommended Priority Order
 

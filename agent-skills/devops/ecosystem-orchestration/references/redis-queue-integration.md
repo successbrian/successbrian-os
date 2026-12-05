@@ -12,7 +12,7 @@
 
 ```python
 import redis, json
-r = redis.Redis(host="127.0.0.1", password="RedisA2A2026SecurePass", decode_responses=True)
+r = redis.Redis(host="127.0.0.1", password="your-value-here", decode_responses=True)
 r.lpush("successbrian:outbox", json.dumps({
     "from": "agentname",
     "text": "message",

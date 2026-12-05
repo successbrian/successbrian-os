@@ -55,7 +55,7 @@ So 256 `Non-Tech` + ~48 ungraded NULL-tier listings slip past the auto-drop enti
 
 DB is on the Node Zero local socket — see `daily_sweep.py`:
 ```
-PGPASSWORD="GOMTIsgyJ95Nr2C@mqm2fGl9" psql -h /var/run/postgresql -U successbrian -d ecosystem_central
+PGPASSWORD=your-password-here psql -h /var/run/postgresql -U successbrian -d ecosystem_central
 ```
 
 ```sql

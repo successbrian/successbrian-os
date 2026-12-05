@@ -2212,16 +2212,6 @@ def handoff_stalls():
                             "WHERE node_type='atlas_task' AND status "
                             "IN ('queued','open')"))),
         "the whole Atlas work queue")
-    add("v4pro handoffs (successbrian_os.v4pro_handoffs)",
-        lambda: (pg_one("SELECT count(*) FROM "
-                        "successbrian_os.v4pro_handoffs WHERE status "
-                        "NOT IN ('done','complete','completed')"),
-                 age(pg_one("SELECT min(created_at) FROM "
-                            "successbrian_os.v4pro_handoffs WHERE "
-                            "status NOT IN ('done','complete',"
-                            "'completed')"))),
-        "worker handoff queue (statuses other than done counted, "
-        "failed included — read the table for the split)")
     add("PM steps open (successbrian_os.pm_steps)",
         lambda: (pg_one("SELECT count(*) FROM successbrian_os.pm_steps "
                         "WHERE status IN ('queued','running',"

@@ -163,8 +163,8 @@ def inbox_recent(limit: int = 10) -> str:
 
 @mcp.tool()
 def lyra_chain_status() -> str:
-    """Lyra worker chain status: halted?, queue depth, recent completions,
-    V4 balance. The fast way to see if the machine is running."""
+    """Lyra worker chain status: halted?, queue depth, recent completions.
+    The fast way to see if the machine is running."""
     out = []
     rows, err = _psql(
         "SELECT key, value FROM successbrian_os.chain_controls "
@@ -172,19 +172,6 @@ def lyra_chain_status() -> str:
     if not err and rows:
         out.append("controls: " + ", ".join(
             "%s=%s" % tuple(r.split("\t")) for r in rows))
-    rows, err = _psql(
-        "SELECT status, count(*) FROM successbrian_os.v4pro_handoffs "
-        "WHERE created_at > now() - interval '24 hours' "
-        "GROUP BY status;")
-    if not err and rows:
-        out.append("handoffs (24h): " + ", ".join(
-            "%s=%s" % (r.split("\t")[0], r.split("\t")[1]) for r in rows))
-    rows, err = _psql(
-        "SELECT usd, available FROM successbrian_os.v4pro_balance_history "
-        "ORDER BY checked_at DESC LIMIT 1;")
-    if not err and rows:
-        usd, avail = rows[0].split("\t")
-        out.append("V4 balance: $%s (available=%s)" % (usd, avail))
     rows, err = _psql(
         "SELECT count(*) FROM successbrian_os.v4pro_worker_learnings "
         "WHERE status = 'active';")

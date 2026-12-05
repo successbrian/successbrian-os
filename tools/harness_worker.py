@@ -19,7 +19,9 @@ WHY: Brian 2026-10-12: "deepseek v4 pro needs to run the coding harness when
 CALLED BY: system cron — v4pro 12,42 * * * *; sonic 7,37 * * * * (successbrian).
            Staggered off the heartbeat (:05/:35) and handoff worker (:00/:15/:30/:45).
 NOTES:
-  - V4 Pro availability ONLY from v4pro_router.get_availability() (checker table),
+  - V4 Pro availability ONLY from the checker table, read by the local
+    get_availability() probe below (inlined 2026-12-05 when
+    tools/v4pro_router.py was deleted with the v4pro lane),
     re-checked before EVERY API call. Never spends when stale or $0.
     Queued jobs wait; they are never failed for lack of credits.
   - Key: DEEPSEEK_API_KEY from /home/successbrian/.hermes/.env (the
@@ -57,7 +59,42 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from v4pro_router import get_availability  # noqa: E402
+def get_availability():
+    """Read the latest V4 Pro checker row from
+    successbrian_os.v4pro_balance_history. Returns dict; never raises.
+    Inlined 2026-12-05 (was v4pro_router.get_availability; that module
+    was deleted with the v4pro lane). Usable = fresh (<60 min) AND
+    available AND usd > 0. The state checker no longer runs, so the
+    preserved history goes stale and this returns usable=False --
+    the v4pro engine idles, exactly as it did on a stale row."""
+    try:
+        sql = ("SELECT EXTRACT(EPOCH FROM now() - checked_at), available, "
+               "COALESCE(usd, 0) FROM successbrian_os.v4pro_balance_history "
+               "ORDER BY checked_at DESC LIMIT 1;")
+        r = subprocess.run(PSQL + ["-c", sql], capture_output=True,
+                           text=True, timeout=30)
+        if r.returncode != 0 or not r.stdout.strip():
+            return {"fresh": False, "available": False, "usd": 0.0,
+                    "usable": False, "reason": "no checker rows"}
+        age_s, avail, usd = r.stdout.strip().split("\t")
+        age_s, usd = float(age_s), float(usd)
+        fresh = age_s < 60 * 60
+        available = avail.strip().lower() == "t"
+        if not fresh:
+            reason = "checker row is stale (%.0f min old)" % (age_s / 60)
+        elif not available:
+            reason = "checker reports unavailable"
+        elif usd <= 0:
+            reason = "balance is $0.00"
+        else:
+            reason = "available ($%.2f)" % usd
+        return {"fresh": fresh, "available": available, "usd": usd,
+                "usable": fresh and available and usd > 0,
+                "age_minutes": round(age_s / 60, 1), "reason": reason}
+    except Exception as e:  # noqa: BLE001
+        return {"fresh": False, "available": False, "usd": 0.0,
+                "usable": False,
+                "reason": "availability read failed: %s" % e}
 import sbos_common  # SBOS common routines — Batch A migration (2026-10-27)
 
 PSQL = ["psql", "-h", "localhost", "-U", "successbrian", "-d", "ecosystem_central",

@@ -26,7 +26,6 @@ import sbos_common as sc
 
 TERMINAL_MAIN = {
     'successbrian_os.qwen_task_queue': {'done', 'completed', 'cancelled'},
-    'successbrian_os.v4pro_handoffs': {'done', 'cancelled', 'failed'},
     'successbrian_os.work_queue': {'done', 'cancelled'},
     'successbrian_os.pending_questions': {'answered', 'dropped'},
     'public.ai_task_queue': {'completed', 'duplicated', 'cancelled'},
@@ -34,7 +33,6 @@ TERMINAL_MAIN = {
 }
 LABEL_MAIN = {
     'successbrian_os.qwen_task_queue': ('title', 'created_at', 'finished_at'),
-    'successbrian_os.v4pro_handoffs': ('task_summary', 'created_at', 'completed_at'),
     'successbrian_os.work_queue': ('title', 'created_at', 'updated_at'),
     'successbrian_os.pending_questions': ('question', 'created_at', 'updated_at'),
     'public.ai_task_queue': ('action', 'created_at', 'completed_at'),

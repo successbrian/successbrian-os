@@ -5,22 +5,15 @@ chat_work_launch.py — One-command background launch for Altair chat work.
 WHY (Brian, 2026-10-29): Altair chat must never sit and mull over routing.
 The routing decision lives HERE, in code, not in the model's head:
 
-  - DeepSeek V4 Pro usable (fresh checker row, available, usd > 0):
-    the plan Sonic wrote in chat is queued as ONE V4 Pro handoff.
-    v4pro_handoff_worker (cron */15) executes it in the background and
-    re-checks the balance before every API call.
-  - DeepSeek NOT usable:
-    the plan is queued to successbrian_os.qwen_task_queue, drained by
+  - The plan is queued to successbrian_os.qwen_task_queue, drained by
     qwen-task-worker (Sonic) in the background.
-    Plan steps prefixed "DEEP:" are ADDITIONALLY queued as a V4 Pro
-    handoff (summary suffix "(deep steps)") — the handoff worker never
-    fails queued items for lack of credits, so they execute when the
-    balance returns. That is the "something larger if needed" path.
 
 Altair's whole job is: write the plan (max 7 steps, one line each),
 call this once, and report the JSON result to Brian in chat.
-Availability truth comes only from v4pro_router.get_availability()
-(v4pro_balance_history; stale >60 min = unusable). Never hardcoded.
+(The DeepSeek V4 Pro handoff path was removed 2026-12-05 on Brian's
+ruling -- Sonic is the only lane. A "DEEP:" step prefix is still
+accepted for compatibility and stripped; the step runs on Sonic as
+part of the plan like any other.)
 
 Usage:
   chat_work_launch.py --summary "one line" --plan "step 1
@@ -37,7 +30,6 @@ import sys
 import os
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from v4pro_router import get_availability  # noqa: E402
 import sbos_common  # noqa: E402
 
 
@@ -70,56 +62,22 @@ def main():
         return 2
     plan_text = "\n".join("- " + s for s in steps)
 
-    avail = get_availability()
-    usable = bool(avail.get("usable"))
-
     if args.dry_run:
-        target = "v4pro" if usable else "sonic"
         print(json.dumps({
-            "dry_run": True, "target": target,
-            "deep_steps": len(deep), "v4pro": avail,
+            "dry_run": True, "target": "sonic",
+            "deep_steps": len(deep),
         }))
         print("LAUNCHER_OK")
         return 0
 
-    if usable:
-        ask = ("Execute this plan, written by Sonic in Altair chat:\n"
-               + plan_text)
-        hid = sbos_common.handoff_enqueue(
-            args.requested_by, args.kind, args.summary,
-            context=("DeepSeek balance at launch: $%.2f (usable). "
-                     "Launched from Altair chat via chat_work_launch."
-                     % avail.get("usd", 0.0)),
-            sonic_draft=plan_text, ask=ask)
-        print("launched to DeepSeek V4 Pro (background): handoff #%s" % hid)
-        print(json.dumps({"launched": "v4pro", "id": int(hid),
-                          "summary": args.summary, "steps": len(steps)}))
-        print("LAUNCHER_OK")
-        return 0
-
-    desc = ("Plan from Altair chat (DeepSeek not usable: %s).\n"
+    desc = ("Plan from Altair chat.\n"
             "Execute in the background and record the result.\n\n%s"
-            % (avail.get("reason", "unknown"), plan_text))
+            % plan_text)
     tid = sbos_common.add_queue_task(
         args.summary, desc, source="altair-chat", priority=3)
-    deep_id = None
-    if deep:
-        deep_text = "\n".join("- " + s for s in deep)
-        deep_id = sbos_common.handoff_enqueue(
-            args.requested_by, args.kind,
-            args.summary + " (deep steps)",
-            context=("Parked from Altair chat: DeepSeek not usable at "
-                     "launch (%s). Runs when the balance returns."
-                     % avail.get("reason", "unknown")),
-            sonic_draft=deep_text,
-            ask=("Execute only these deep-reasoning steps from the "
-                 "Altair chat plan:\n" + deep_text))
-    msg = "launched to Sonic background queue: task %s" % tid
-    if deep_id:
-        msg += "; deep steps parked for DeepSeek: handoff #%s" % deep_id
-    print(msg)
+    print("launched to Sonic background queue: task %s" % tid)
     print(json.dumps({"launched": "sonic", "id": str(tid),
-                      "deep_handoff_id": (int(deep_id) if deep_id else None),
+                      "deep_handoff_id": None,
                       "summary": args.summary, "steps": len(steps)}))
     print("LAUNCHER_OK")
     return 0

@@ -3,16 +3,28 @@
 Brian 2026-10-17 (v2 spec): invalidation over deletion; deterministic
 dedupe + one V4 semantic curation pass. Called by cron weekly.
 """
-import importlib.util
 import subprocess
 import sys
 
-spec = importlib.util.spec_from_file_location(
-    "whw", "/home/successbrian/successbrian-os/tools/v4pro_handoff_worker.py")
-whw = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(whw)
+# PSQL / pq / chain_halted were borrowed from v4pro_handoff_worker.py
+# until 2026-12-05, when that module was deleted with the v4pro lane;
+# the three helpers are inlined here verbatim (they only touch the
+# preserved chain_controls / learnings tables).
+PSQL = ["psql", "-h", "localhost", "-U", "successbrian", "-d", "ecosystem_central",
+        "-v", "ON_ERROR_STOP=1", "-t", "-A", "-F", "\t"]
 
-PSQL, pq = whw.PSQL, whw.pq
+
+def pq(s):
+    """Quote a Python string as a Postgres string literal."""
+    return "'" + str(s or "").replace("'", "''") + "'"
+
+
+def chain_halted():
+    r = subprocess.run(PSQL + ["-c",
+        "SELECT value FROM successbrian_os.chain_controls "
+        "WHERE key = 'lyra_chain_halted';"],
+        capture_output=True, text=True, timeout=30)
+    return r.stdout.strip().lower() == "true"
 
 
 def q(sql):
@@ -139,7 +151,7 @@ def semantic_curation():
 
 
 def main():
-    if whw.chain_halted():
+    if chain_halted():
         print("chain halted — curation idle")
         return 0
     deterministic_dedupe()

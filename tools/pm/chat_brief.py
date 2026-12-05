@@ -82,50 +82,19 @@ def build(cur, conn):
         return f"Blockers: {n} held for Brian — top: {held[0]['title']}"
     lines.append("- " + section(blockers, conn))
 
-    def deepseek():
-        cur.execute(
-            """SELECT usd, available, checked_at
-                 FROM successbrian_os.v4pro_balance_history
-                ORDER BY checked_at DESC LIMIT 1""")
-        r = cur.fetchone()
-        if not r:
-            return "DeepSeek: no balance readings on record"
-        state = "available" if r["available"] else "EMPTY — gameplan mode"
-        return (f"DeepSeek: ${float(r['usd']):.2f} ({state}, "
-                f"checked {r['checked_at']:%H:%M})")
-    lines.append("- " + section(deepseek, conn))
 
     def route():
-        cur.execute(
-            """SELECT usd, available, checked_at,
-                      EXTRACT(EPOCH FROM now() - checked_at)/60 AS age_min
-                 FROM successbrian_os.v4pro_balance_history
-                ORDER BY checked_at DESC LIMIT 1""")
-        r = cur.fetchone()
         rule = ("Do not deliberate routing - this line IS the decision. "
                 "For WORK (not a question): write the plan (max 7 steps, "
-                "one line each; prefix a step DEEP: only if it needs deep "
-                "reasoning), then run ONE command: python3 "
+                "one line each), then run ONE command: python3 "
                 "~/successbrian-os/tools/chat_work_launch.py "
                 "--summary '<one line>' --plan '<steps, one per line>'; "
                 "then tell Brian the plan + the launch receipt, "
                 "immediately, and stop. Never do the work in chat, never "
                 "wait on the background. A question you can answer "
                 "directly: just answer - no plan, no launch.")
-        if not r:
-            return ("ROUTE: DeepSeek NO READING - the launcher sends "
-                    "plans to the Sonic background queue. " + rule)
-        usd = float(r["usd"])
-        fresh = float(r["age_min"]) < 60
-        if fresh and r["available"] and usd > 0:
-            head = (f"ROUTE: DeepSeek V4 Pro FUNDED (${usd:.2f}) - the "
-                    "launcher sends plans to DeepSeek V4 Pro in the "
-                    "background. ")
-        else:
-            head = (f"ROUTE: DeepSeek NOT usable (${usd:.2f}) - the "
-                    "launcher sends plans to the Sonic background queue; "
-                    "DEEP: steps park for DeepSeek until funded. ")
-        return head + rule
+        return ("ROUTE: Sonic - the launcher sends plans to the Sonic "
+                "background queue. " + rule)
     lines.append("- " + section(route, conn))
 
     def subagents():

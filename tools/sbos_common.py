@@ -731,70 +731,6 @@ def add_queue_task(title: str, description: str, source: str = "discovery",
     return task_id
 
 
-# ------------------------------------------------------- v4pro handoffs
-# The handoff lifecycle (enqueue / claim / get / mark / release) lived
-# in v4pro_handoff_worker.py, v4pro_router.py and podcast_friday_kickoff
-# as separate hand-built SQL. One definition now (Batch C, 2026-10-27).
-
-def handoff_enqueue(requested_by: str, task_kind: str, task_summary: str,
-                    context: str = "", sonic_draft: str = "",
-                    ask: str = "", constraints: str = "") -> int:
-    """Queue one DeepSeek V4 Pro handoff; returns its id."""
-    return pg_one(
-        """INSERT INTO successbrian_os.v4pro_handoffs
-             (requested_by, task_kind, task_summary, context, sonic_draft,
-              ask, constraints, status)
-           VALUES (%s, %s, %s, %s, %s, %s, %s, 'queued') RETURNING id""",
-        (requested_by, task_kind, task_summary, context, sonic_draft,
-         ask, constraints))
-
-
-def handoff_claim(limit: int = 3):
-    """Atomically claim up to `limit` queued handoffs (FOR UPDATE SKIP
-    LOCKED — parallel workers never get the same row). Returns ids."""
-    rows = pg_rows(
-        """UPDATE successbrian_os.v4pro_handoffs SET status = 'working'
-            WHERE id IN (SELECT id FROM successbrian_os.v4pro_handoffs
-                          WHERE status = 'queued' ORDER BY created_at
-                          LIMIT %s FOR UPDATE SKIP LOCKED)
-            RETURNING id""",
-        (int(limit),))
-    return [int(r[0]) for r in rows]
-
-
-def handoff_get(hid: int) -> dict:
-    """The worker's view of one handoff (text fields, None -> '')."""
-    row = pg_one(
-        """SELECT task_kind, task_summary, context, sonic_draft, ask,
-                  constraints
-             FROM successbrian_os.v4pro_handoffs WHERE id = %s""",
-        (int(hid),))
-    keys = ["kind", "summary", "context", "draft", "ask", "constraints"]
-    if row is None:
-        return dict(zip(keys, [""] * 6))
-    return dict(zip(keys, [("" if v is None else str(v)) for v in row]))
-
-
-def handoff_mark(hid: int, status: str, result: str = "",
-                 error: str = "") -> None:
-    """Finish a handoff: status + result/error + completed_at.
-    Truncation matches the worker's historical caps."""
-    pg_exec(
-        """UPDATE successbrian_os.v4pro_handoffs
-              SET status = %s, v4pro_result = %s, error = %s,
-                  completed_at = now()
-            WHERE id = %s""",
-        (status, (result or "")[:20000], (error or "")[:1000], int(hid)))
-
-
-def handoff_release(hid: int) -> None:
-    """Put a claimed handoff back to queued (checker unavailable)."""
-    pg_exec(
-        "UPDATE successbrian_os.v4pro_handoffs SET status = 'queued' "
-        "WHERE id = %s",
-        (int(hid),))
-
-
 # ------------------------------------------------------- knowledge bridge
 # altair.knowledge_bridge is the agents' message bus (Brian 2026-10-24:
 # sender, target, subject, body, urgency, read_at). 25 files read/write
@@ -952,22 +888,7 @@ def selftest() -> int:
         pg_exec("DELETE FROM successbrian_os.qwen_task_queue WHERE title = %s",
                 (tag,))
 
-    # Handoff + bridge round-trips (selftest rows, cleaned up after).
-    try:
-        hid = handoff_enqueue("sbos-common-selftest", "selftest",
-                              "sbos_common handoff round-trip",
-                              ask="ignore")
-        got = handoff_get(hid)
-        handoff_mark(hid, "cancelled", result="selftest")
-        st = pg_one(
-            "SELECT status FROM successbrian_os.v4pro_handoffs WHERE id = %s",
-            (hid,))
-        check("handoff enqueue/get/mark", got["summary"].startswith(
-            "sbos_common handoff") and st == "cancelled")
-        pg_exec("DELETE FROM successbrian_os.v4pro_handoffs WHERE id = %s",
-                (hid,))
-    except Exception as e:
-        check(f"handoff round-trip raised {e}", False)
+    # Bridge round-trip (selftest row, cleaned up after).
     try:
         bid = bridge_send("sbos-selftest", "sbos-selftest",
                           "sbos_common bridge round-trip", "ignore")

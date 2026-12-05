@@ -31,7 +31,6 @@ from datetime import date, timedelta
 
 # SBOS common routines — Batch C migration (2026-10-27).
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import sbos_common  # noqa: E402
 
 PSQL = ["psql", "-h", "localhost", "-U", "postgres", "-d", "ecosystem_central",
         "-v", "ON_ERROR_STOP=1", "-t", "-A"]
@@ -95,32 +94,6 @@ def main(argv):
     print("podcast tasks for %s: %d present (%d created this run)"
           % (sat, int(total), created))
 
-    # --- Dialogue handoff (idempotent) ---
-    summary = "%s dialogue packet" % label
-    existing_h = q("SELECT count(*) FROM successbrian_os.v4pro_handoffs "
-                   "WHERE task_summary=%s AND status IN ('queued', 'done');"
-                   % pq(summary))
-    if existing_h.isdigit() and int(existing_h) >= 1:
-        print("dialogue handoff already queued/done for %s — skip" % sat)
-        return 0
-    # Batch C migration (2026-10-27): the insert delegates to
-    # sbos_common.handoff_enqueue (the dedupe check above stays local).
-    sbos_common.handoff_enqueue(
-        "podcast-kickoff", "atlas-research", summary,
-        context=("Write the dialogue packet for this week's Saturday podcast "
-                 "(Brian's private learning feed). Research the week's biggest "
-                 "ecosystem threads from the second brain, Atlas, and recent "
-                 "handoffs. Write ~1300-1500 words as Alex/Jordan dialogue "
-                 "(Alex: / Jordan: labeled lines). Check the pronunciation log "
-                 "at /home/successbrian/tts-clone/pronunciation.md first."),
-        ask="Dialogue packet only. Output the full script as dialogue lines.",
-        constraints=("Private learning feed, never audience content. File the "
-                     "script where the TTS step can find it."))
-    queued = q("SELECT count(*) FROM successbrian_os.v4pro_handoffs "
-               "WHERE task_summary=%s AND status='queued';" % pq(summary))
-    if not queued.isdigit() or int(queued) < 1:
-        raise RuntimeError("handoff verification failed for %s" % label)
-    print("queued dialogue handoff for %s" % sat)
     return 0
 
 

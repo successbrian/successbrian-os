@@ -237,8 +237,16 @@ Full survey: docs/affiliate-services-survey-2026-12-05.md
   Brian's call, one at a time.
 - Whether the posting queue's Substack browser door ships at all,
   and how it is labeled.
-- PM registration: this plan is filed as a doc; whether it
-  becomes a PM project (like positioning-2027) is Brian's call.
+- PM registration: DONE 2026-12-05 (Brian asked whether it was
+  wired in; it was not, docs only - now it is). PM project
+  `skin-marketing-systems` (pm_projects, owner spencer, status
+  active - the PM table has no planned status; the Atlas node
+  carries planned), Atlas proj:skin-marketing-systems with
+  edges part_of proj:trafficstreemz, extends
+  proj:sbos-content-system, feeds launch:trafficstreemz-30; both
+  docs registered as Atlas doc nodes (documents / supports); a
+  project_filed event sits in ecosystem_events per the PM master
+  contract.
 - Related standing designs this touches: the content system
   (tools/content/CONTENT_SYSTEM_SPEC.md), the go system + events
   spec (tools/events/EVENTS_SYSTEM_SPEC.md), the DashNex public

@@ -1,0 +1,32 @@
+# Brian instance calendar rules
+
+SCOPE: These are BRIAN-SPECIFIC features of Brian's version of his
+calendar — configuration of his instance, NOT SuccessBrian OS product
+features. Another owner's instance anchors the same machinery to
+their own week. (Brian, 2026-12-05 04:51 CST.)
+
+## The Wednesday sitting, and why it rolls Wednesday to Wednesday
+
+Brian's week (verified on record):
+- Crew 2: Mon/Tue office + Thu/Fri/Sat WFH, 07:00-15:30.
+  **Wednesday is the only weekday with no Crew 2 block.**
+- Idemia: Wed/Thu 17:30-02:00, Fri 19:00-07:30, Sun 02:00-14:30.
+
+The weekly decisions sitting (weekly_planning slot: Wednesday 10:00 CT)
+lives in the Wednesday gap: after Tuesday's Crew 2 ends (15:30) and
+before Wednesday's Idemia starts (17:30). No other day in the week
+holds a window of this kind — Thu/Fri carry both jobs, Sat is Crew 2,
+Sun is Idemia + the deep-weekly rest window, Mon/Tue are office days.
+
+RULE (Brian, 2026-12-05 04:50 CST: "the weds issues roll weds to weds
+unless something HAS TO go on a specific day or Brian dies painfully"):
+a Wednesday-sitting item that is missed or not immediately critical
+carries forward to the NEXT WEDNESDAY (+7 days) — never to the next
+day, and never onto a one-off free day. This is a specialization of
+the carry-forward law (2026-10-27): the carry target for sitting-class
+items is the next occurrence of the only window that can hold them.
+Exceptions: an item bound to a specific date keeps its date (FIRM in
+calendar_gates terms); a true emergency overrides.
+
+First application: the missed 2026-12-02 sitting (Oliabo leads +
+sending home/rules, DEC2-DECISION-SHEET D1-D15) sits on Wed 2026-12-09.

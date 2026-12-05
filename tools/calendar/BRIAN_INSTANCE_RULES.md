@@ -23,6 +23,10 @@ WEDNESDAY'S OWN SHAPE (Brian, 2026-12-05 04:54 CST):
   call, errands (a trash run is his named example), and everything
   else he needs to do — ranked by priority and worked in that order.
   It is his weekly catch-all work block, not sitting-only time.
+  STANDING ITEMS for the block (Brian, 2026-12-05 04:56 CST):
+  trash runs, scheduled appropriately — the Wednesday frame is his
+  chosen slot for them; a grocery order (also a good time for it);
+  and sometimes runs to the Bountiful Harvest food shelf.
 - 14:00-17:00 — REST for the Idemia shift. A shift-anchored rest span
   (same family as the Friday and Sunday anchors): it exists because
   the 17:30 Idemia shift exists; no sitting, prep, or scheduled work

@@ -663,6 +663,11 @@ def run_check(conn, pulse=False):
 
 
 
+# Brian-instance rules live in BRIAN_INSTANCE_RULES.md beside this
+# file (Wednesday sitting shape, the Wednesday roll, the 6:40
+# cutoff). Planners (Altair, Meghan, weekly_planning) honor that
+# file; the spans below are its code form. Brian-instance only -
+# not product behavior.
 # Brian's named sleep anchors (from his own record - MEMORY.md):
 # he sleeps rarely and in bursts, works until ~2am (Idemia), and has two
 # NAMED weekly anchors. These are protected: the gap finder never offers
@@ -712,6 +717,36 @@ def _sleep_spans(day0, days, shifts=()):
     return out
 
 
+def _transition_spans(day0, days, shifts=()):
+    """The 6:40 cutoff spans (Brian, 2026-12-05): on the Saturday
+    morning after a Friday-evening Idemia shift, 06:40-07:00 is his
+    transition - Idemia laptop off the desk, Crew 2 laptop on, a quick
+    breakfast before the 07:00 Crew 2 start. The span is protected:
+    the gap finder never offers it as open time, and work planned for
+    that Saturday morning carries a 06:40 effective deadline. Like the
+    sleep anchors, the span hangs off the shift it serves: no
+    Friday-evening shift on the calendar -> no transition span.
+    At 07:00 the ecosystem records what was completed by 06:40 and
+    plans forward from the new assets (BRIAN_INSTANCE_RULES.md).
+    """
+    out = []
+    d0 = day0.astimezone(TZ).date()
+    local_shifts = [(a.astimezone(TZ), b.astimezone(TZ)) for a, b in shifts]
+    for i in range(days + 1):
+        d = d0 + dt.timedelta(days=i)
+        if d.weekday() != 5:  # Saturday
+            continue
+        fri = d - dt.timedelta(days=1)
+        served = any(a.date() == fri and 17 <= a.hour <= 21
+                     for a, b in local_shifts)
+        if not served:
+            continue
+        a = dt.datetime.combine(d, dt.time(6, 40), tzinfo=TZ)
+        b = dt.datetime.combine(d, dt.time(7, 0), tzinfo=TZ)
+        out.append((a, b))
+    return out
+
+
 def run_gaps(conn, days=14):
     start = dt.datetime.now(dt.timezone.utc).replace(
         hour=0, minute=0, second=0, microsecond=0)
@@ -730,6 +765,7 @@ def run_gaps(conn, days=14):
         if etype == "shift":
             shifts.append((s, e))
     busy.extend(_sleep_spans(start, days, shifts))
+    busy.extend(_transition_spans(start, days, shifts))
     for s, e, note in usable_gaps(busy, shifts, start, end):
         hrs = (e - s).total_seconds() / 3600
         print("%s %s → %s  %.1fh  %s"
@@ -840,6 +876,15 @@ def selftest():
     check(any("orphan" in c for c in confs),
           "a travel day touching nothing is flagged as an "
           "orphan")
+    fri0 = dt.datetime(2026, 12, 4, 0, 0, tzinfo=TZ)  # a Friday
+    fri_shift = [(dt.datetime(2026, 12, 4, 19, 0, tzinfo=TZ),
+                  dt.datetime(2026, 12, 5, 7, 30, tzinfo=TZ))]
+    tspans = _transition_spans(fri0, 2, fri_shift)
+    check(len(tspans) == 1 and tspans[0][0].hour == 6
+          and tspans[0][0].minute == 40 and tspans[0][1].hour == 7,
+          "the 6:40 transition span appears after a Friday-evening shift")
+    check(_transition_spans(fri0, 2, ()) == [],
+          "no Friday-evening shift -> no transition span")
     print("SELFTEST %s: %d failure(s)"
           % ("FAILED" if fails else "OK", len(fails)))
     return 1 if fails else 0

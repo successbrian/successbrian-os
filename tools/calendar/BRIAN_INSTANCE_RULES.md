@@ -73,3 +73,11 @@ At 07:00 the ecosystem records what Brian completed by the 06:40
 cutoff and works out a way forward from the new assets (blogging
 assets or others) those completions created — Brian is on his Crew 2
 shift by then; the thinking waits for him in chat.
+
+## Wiring (2026-12-05)
+The 6:40 cutoff is implemented in calendar_gates.py as
+_transition_spans(): when a Friday-evening Idemia shift is on the
+calendar, Saturday 06:40-07:00 is a protected span in the gap finder,
+and Saturday-morning work carries the 06:40 effective deadline.
+Planners (Altair, Meghan, weekly_planning) read this file for the
+Brian-instance rules and meet them in the gates code.

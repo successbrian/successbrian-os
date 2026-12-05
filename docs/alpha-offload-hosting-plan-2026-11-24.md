@@ -185,3 +185,9 @@ two Aoostars, and bravo (his rack-population statement, 2026-11-24).
 - PEOPLE BOX ROLE (Brian, 2026-12-05): a database server — and maybe
   other related functions (his hedge; the related functions are not
   yet specified).
+- PLACEMENT (Brian, 2026-12-05): the rack goes in his BEDROOM (Chaska
+  home); a space gets cleaned for it there. Uplink: WiFi to the main
+  modem in the living room — no wired run. Planning consequences: the
+  one-time corpus migration rides the WiFi bridge (slow, one-time);
+  daily query traffic is light. Bedroom circuit capacity and server
+  noise are Brian's to judge; both noted to him 2026-12-05.

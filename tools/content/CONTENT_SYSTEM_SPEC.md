@@ -621,3 +621,7 @@ This answers Item 1 of the combined discrepancy review (Substack library/search 
 - **Settled:** many articles will live on Substack — it is a real home for a large part of the collection, not merely a newsletter copy of the owned site. s5 designs the Substack publication as that home (deep pieces first, interlinked, per the 2026-11-28 13:48 ruling), at real scale.
 - **Settled:** what goes there is NOT fixed — the assignment of articles to Substack may change over time (fluid, revisable; the system manages the selection as things evolve). No step may freeze a permanent article-to-Substack assignment rule from this answer.
 - **Not ruled:** an exclusive search-hub designation for either Substack or the owned site. The binary framing is superseded by this answer. The **open join in §D3** (how Substack deep pieces relate to the Wix blog fleet) remains open, but in this fluid sense — a selection the system manages and revises — not as a pending binary awaiting a hub verdict. Nothing in this addendum, and no build step under it, may presume an exclusive-hub resolution in either direction.
+
+## Series template
+
+Document-driven series (hubs + flow + outliers) follow  (codified 2026-12-05, Brian's order). First worked example: the Upline series.

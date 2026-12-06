@@ -136,17 +136,29 @@ def budget_prompt(text, tier_tokens=SONIC_KV_AUTO):
 
 
 # ------------------------------------------------- feeder packet standard
-# B2 (assembly Phase 1; Brian's sizing law, 2026-11-13): every REAP
-# deep pass is ONE section, <=500 completion tokens — the PROVEN
-# ceiling on gamma's 900s runway (1600-token passes completed 0/10,
-# 500-token passes 16/16, 2026-11-12). Facts travel WHOLE: evidence
-# is trimmed at sentence boundaries, never cut mid-fact. Every
-# packet carries its provenance, so a returned result traces back
-# to the item, section, and chain position that produced it.
+# B2 (assembly Phase 1, 2026-11-13): every REAP deep pass is ONE
+# section, sized by REAP_MAX_TOKENS below. Facts travel WHOLE:
+# evidence is trimmed at sentence boundaries, never cut mid-fact.
+# Every packet carries its provenance, so a returned result traces
+# back to the item, section, and chain position that produced it.
+# HISTORY: the original ceiling was 500 completion tokens, set
+# agent-side from a November reliability experiment (500-token
+# passes completed 16/16 while 1600-token passes completed 0/10,
+# 2026-11-12). It was never Brian's ruling, and it was proven for
+# reliability only, never for answer quality: at 500 tokens the
+# 2026-12-05 chewing passes burned the whole budget mid-reasoning
+# and returned stubs ("SETTLED:" and nothing after it).
+# BRIAN'S RULING (2026-12-06): the ceiling is 4000. Brian had said
+# many times to give Einstein more than 500 tokens ("i never set
+# that low of a threshold, YOU did"); his standing instruction is
+# generous budgets for the judgment seat. An inherited constant is
+# a design, not a ruling, and never outranks his stated want.
+# Passes stop on their own when done; the ceiling is headroom,
+# not a target.
 # The first consumer is overdue_relevance; agent_board follows in
 # a later queue item (its payload already carries section +
 # commons_item_id in the same spirit).
-REAP_MAX_TOKENS = 500
+REAP_MAX_TOKENS = 4000
 REAP_PACKET_STANDARD = "feeder-packet-v1"
 
 
@@ -184,8 +196,8 @@ def build_reap_packet(prompt, *, source, probe_id, section=None,
     bus payload dict gamma's REAP handler consumes.
 
     The envelope is fixed: prompt + max_tokens (<= REAP_MAX_TOKENS,
-    enforced — a bigger ask raises instead of silently shipping a
-    pass the 900s runway cannot finish) + thinking + probe_id,
+    enforced — a bigger ask raises instead of silently shipping an
+    unbounded pass) + thinking + probe_id,
     plus provenance fields (source, section, chain position, item
     ref, standard version, build time). Extra keys are tolerated
     by the handler (agent_board already sends commons_item_id /
@@ -196,8 +208,8 @@ def build_reap_packet(prompt, *, source, probe_id, section=None,
     if max_tokens > REAP_MAX_TOKENS:
         raise ValueError(
             f"max_tokens {max_tokens} exceeds the feeder packet "
-            f"ceiling {REAP_MAX_TOKENS} (gamma 900s runway; "
-            f"split the pass into sections instead)")
+            f"ceiling {REAP_MAX_TOKENS} (Brian's 2026-12-06 "
+            f"ruling; split the pass into sections instead)")
     return {
         "prompt": prompt,
         "max_tokens": max_tokens,
@@ -844,12 +856,13 @@ def selftest() -> int:
                                      "completion_tokens": 4},
                            "model": "m"})["total_tokens"] == 7)
 
-    # Feeder packet standard (B2): one section, <=500 tokens,
-    # facts whole, provenance on every packet.
+    # Feeder packet standard (B2): one section, <=4000 tokens
+    # (Brian's 2026-12-06 ruling), facts whole, provenance on
+    # every packet.
     pkt = build_reap_packet("do the thing", source="selftest",
                             probe_id="selftest-1", item_ref="task#1")
-    check("packet defaults to the 500-token ceiling",
-          pkt["max_tokens"] == REAP_MAX_TOKENS == 500)
+    check("packet defaults to the 4000-token ceiling",
+          pkt["max_tokens"] == REAP_MAX_TOKENS == 4000)
     check("packet carries provenance",
           pkt["packet_standard"] == REAP_PACKET_STANDARD
           and pkt["source"] == "selftest"
@@ -858,7 +871,7 @@ def selftest() -> int:
           and pkt["built_at"] and pkt["chain_index"] == 0)
     try:
         build_reap_packet("p", source="t", probe_id="t",
-                          max_tokens=501)
+                          max_tokens=4001)
         check("packet above the ceiling raises", False)
     except ValueError:
         check("packet above the ceiling raises", True)

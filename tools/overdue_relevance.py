@@ -772,8 +772,8 @@ def selftest():
           "reap_event_id" in RELEVANCE_DDL
           and "reap_text" in RELEVANCE_DDL)
     check("per-run cap is bounded", 0 < MAX_PER_RUN <= 10)
-    check("reap token budget fits the 900s runway",
-          REAP_MAX_TOKENS <= 500)
+    check("reap token budget is Brian's ruled ceiling (2026-12-06)",
+          REAP_MAX_TOKENS == 4000)
     check("reap jobs ride below the clerk lane",
           REAP_PRIORITY < 5)
     print("SELFTEST", "PASS" if ok else "FAIL")

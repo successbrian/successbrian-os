@@ -4,7 +4,7 @@
 Per money line (GotBackup 40/mo, TrafficStreemz $30, ContactFlowCRM $20,
 the ~$1k/30-day stranger track) compile visits -> contacts -> revenue
 from the live record into one REAP packet per line (the B2 feeder-packet
-standard: <=500 max_tokens, facts whole, provenance fields), and file
+standard: <=4000 max_tokens, facts whole, provenance fields), and file
 each compile to successbrian_os.knowledge_index with kind='compile'
 (the B6 residue contract - residue_inventory.py reads that kind, so a
 filed compile lights up the decision stream automatically).
@@ -585,11 +585,11 @@ def selftest() -> None:
     # 2. Packet ceiling enforced by the shared standard (B2).
     try:
         build_reap_packet("x", source="selftest", probe_id="t",
-                          max_tokens=501)
+                          max_tokens=4001)
         raise AssertionError("over-ceiling packet must raise")
     except ValueError:
         pass
-    steps.append("packet ceiling enforced (501 raises)")
+    steps.append("packet ceiling enforced (4001 raises)")
 
     # 3. All-UNKNOWN gather formats with OWED, invents nothing.
     fake = {"key": "stranger-1k", "name": "Stranger $1k track",
@@ -605,7 +605,7 @@ def selftest() -> None:
         "nothing invented as zero"
     assert len(owed) == 3, f"three owed legs (got {owed})"
     pkt = build_packet_for(fake, "2026-11-13", brief)
-    assert pkt["max_tokens"] == 500 and \
+    assert pkt["max_tokens"] == 4000 and \
         pkt["probe_id"] == "standing-compile-stranger-1k-2026-11-13-f2", \
         "packet shape + probe_id"
     assert pkt["prompt"].startswith("Classify this one item"), \
@@ -683,7 +683,7 @@ def selftest() -> None:
         assert rebuilt["prompt"].startswith("Classify this one item"), \
             "rebuilt prompt is the classify template"
         assert rebuilt["probe_id"] == probe3 and \
-            rebuilt["max_tokens"] == 500, "rebuilt packet shape"
+            rebuilt["max_tokens"] == 4000, "rebuilt packet shape"
         assert rebuilt["item_ref"] == canonical3, "rebuilt item_ref"
         dry = dispatch_lines(["gotbackup"], dry=True, day=probe_day2)
         assert dry["would_dispatch"] == 1, "dry-run would dispatch"

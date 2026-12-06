@@ -51,9 +51,12 @@ HARD RULES (Brian's commission):
     retry storms, no failure spam; log and move on). Per-item
     completion window is 24h; gamma's 900s per-pass runway is a
     per-pass limit, not a deadline - time is bought with sections.
-  - REAP_MAX_TOKENS is NOT raised here (500 proven for reliability
-    2026-11-12, never for quality; a visibly flattening budget is
-    reported as a finding, not patched over).
+  - Einstein passes ride the shared REAP_MAX_TOKENS ceiling,
+    raised to 4000 by Brian's ruling (2026-12-06: generous budgets
+    for the judgment seat; the 500 cap was agent-side, proven for
+    reliability only, and the 2026-12-05 chew run showed it
+    returning stubs - that finding is on record, not patched over
+    silently).
 
 Run by the discussion-chew.timer user timer every 30 minutes.
 State lives on each task's payload under 'assembly' (plus the

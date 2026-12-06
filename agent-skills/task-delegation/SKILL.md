@@ -66,7 +66,7 @@ packet = S.build_reap_packet(prompt, source="<your-source>", probe_id="<unique-i
 event_id = S.dispatch_reap_packet(packet, source="<your-source>", target="gamma", priority=4)
 ```
 
-- Packet ceiling: `max_tokens <= REAP_MAX_TOKENS` (500) per packet — a bigger ask raises. Split deep work into sections/chains (`section`, `chain_index`, `chain_total`) instead of writing one giant packet.
+- Packet ceiling: `max_tokens <= REAP_MAX_TOKENS` (4000) per packet — a bigger ask raises. The 4000 ceiling is Brian's ruling (2026-12-06: generous budgets for the judgment seat; the old 500 cap was an agent-side standard, never his). Split deep work into sections/chains (`section`, `chain_index`, `chain_total`) instead of writing one giant packet.
 - Bus priority lanes (Brian, 2026-11-15 — pick ON PURPOSE; silently inheriting the default is the named failure): 30/20/10 = live chat work; 5 = the intake pipeline; **4 = project work with a waiting deliverable (the dispatch default)**; 3 = recurring upkeep that can wait a cycle; 1–2 = pure filler.
 - Correlate Einstein's output by `probe_id`; verdicts return through the bus / second-brain like other REAP passes. A verdict is a judgment input to the delegating agent — it is integrated and reported, never auto-executed past the agent's own review.
 

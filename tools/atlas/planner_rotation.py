@@ -488,11 +488,12 @@ def do_dispatch(cur, look, dry_run=False):
                     "prompt over the packet budget; blocker filed")
         packet = sbos_common.build_reap_packet(
             prompt, source=f"goal_coverage:{lid}",
-            probe_id=step_key, max_tokens=500)
+            probe_id=step_key,
+            max_tokens=sbos_common.REAP_MAX_TOKENS)
         if dry_run:
             _mark_dispatched(cur, lid, "dry-run:reap-packet-ready")
             return ("dry-run:reap-packet-ready",
-                    "packet builds within the 500-token ceiling; "
+                    "packet builds within the 4000-token ceiling; "
                     "no bus insert in dry-run")
         event_id = sbos_common.dispatch_reap_packet(
             packet, source=f"goal_coverage:{lid}")

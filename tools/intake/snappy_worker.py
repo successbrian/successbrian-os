@@ -110,7 +110,8 @@ def enqueue_step(agent, intake_id, idx, step):
         short = S.budget_prompt(prompt, 450)
         probe = f"snappy-{intake_id[:8]}-{idx}"
         packet = S.build_reap_packet(short, source="snappy-intake",
-                                     probe_id=probe, max_tokens=500)
+                                     probe_id=probe,
+                                     max_tokens=S.REAP_MAX_TOKENS)
         eid = S.dispatch_reap_packet(packet, source="snappy-intake",
                                      target="gamma", priority=5)
         C.register_job(intake_id, "reap", eid, kind=title,

@@ -210,7 +210,8 @@ def gamma_deep_pass(job_id, flags, per_cap):
             lines.append(f"DECISION (capture #{cid}): {d}")
     packet = sbos_common.build_reap_packet(
         "\n".join(lines)[:6000], source="ingest-worker",
-        probe_id=f"ingest-job-{job_id}", max_tokens=500)
+        probe_id=f"ingest-job-{job_id}",
+        max_tokens=sbos_common.REAP_MAX_TOKENS)
     eid = sbos_common.dispatch_reap_packet(
         packet, source="ingest-worker", priority=5)  # intake lane
     deadline = time.time() + GAMMA_WAIT_S

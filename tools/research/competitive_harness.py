@@ -81,7 +81,7 @@ import allm_embed   # noqa: E402
 
 SOURCE = "competitive-research-harness"
 REAP_PRIORITY = 4            # bus map: project work tier
-MAX_TOKENS = 500             # sbos_common.REAP_MAX_TOKENS ceiling
+MAX_TOKENS = sbos_common.REAP_MAX_TOKENS  # the one feeder standard
 PAGE_TEXT_CAP = 9000         # chars of extracted text per page
 EVIDENCE_CAP = 30000         # total evidence chars in the packet
 ALLM_WORKSPACE = "successbrian-os"

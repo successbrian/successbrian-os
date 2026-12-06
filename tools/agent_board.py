@@ -272,11 +272,15 @@ def raise_flag(operator: str, agent_key: str, title: str,
 # 2026-11-11). An investigation is an ordinary citizen of that queue:
 # same event type, same priority class. It JOINS the reap queue under
 # the road's existing rules and never preempts paying REAP work — feed
-# the road first. SIZING LAW (Brian, 2026-11-13: "let's not oversize
-# jobs, even for reap 150b" — 1,600-token REAP passes completed 0/10,
-# 500-token passes 16/16): an investigation is a SECTION CHAIN, not one
-# 2,000-token run. The report is four sections — WHAT / EVIDENCE /
-# TRIED / FIXES — one 500-token REAP pass per section, in order. The
+# the road first. SIZING HISTORY: an investigation is a SECTION
+# CHAIN, not one run — the report is four sections (WHAT / EVIDENCE /
+# TRIED / FIXES), one REAP pass per section, in order. The passes
+# were originally capped at 500 tokens from a November reliability
+# experiment (500-token passes completed 16/16, 1,600-token passes
+# 0/10); that cap was an agent-side standard, never Brian's ruling.
+# Brian's ruling (2026-12-06) raised the shared ceiling to 4000 —
+# generous budgets for the judgment seat. The chain shape stays;
+# each section pass now rides the shared REAP_MAX_TOKENS. The
 # issue carries the chain state: investigation_job_ref points at the
 # live section's bus event, investigation_result_note accumulates the
 # landed sections ("SECTION:" headers), and missing sections are read
@@ -288,7 +292,8 @@ def raise_flag(operator: str, agent_key: str, title: str,
 
 INVESTIGATION_PROBE_ID = "agent-commons-investigation"
 INVESTIGATION_PRIORITY = 5
-REAP_MAX_TOKENS = 500
+REAP_MAX_TOKENS = 4000  # = sbos_common.REAP_MAX_TOKENS (one standard,
+# one place; Brian's 2026-12-06 ruling — was 500, an agent-side cap)
 # REAP contract (verified live 2026-11-23, probe events 1722/1728;
 # einstein_planner.py): thinking MUST be False — with thinking=true
 # gamma returns a fragment of the model's reasoning, not the answer.
@@ -369,7 +374,7 @@ DEGENERATE_SECTION_PREFIXES = (
 )
 # A degenerate return is retried in place, bounded: after this many
 # dispatches of the same section the chain resets (landed sections kept)
-# instead of burning 500-token REAP runs forever.
+# instead of burning REAP runs forever.
 MAX_SECTION_RETRIES = 3
 
 
@@ -1093,7 +1098,7 @@ def selftest() -> int:
             "EVIDENCE: " + "The logs show the fault on every run. " * 8,
             "EVIDENCE"), \
             "a real multi-sentence section is not degenerate"
-        assert REAP_MAX_TOKENS == 500, "sizing law: 500-token cap"
+        assert REAP_MAX_TOKENS == 4000, "ruled ceiling: 4000 (Brian 2026-12-06)"
         assert INVESTIGATION_THINKING is False, \
             "investigation dispatch sends thinking=false (REAP contract)"
         for sec in INVESTIGATION_SECTIONS:

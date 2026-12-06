@@ -175,7 +175,7 @@ select source, source_ref, title, context, goal_ref, goal_priority,
        status, source_created_at
   from {SCHEMA}.{TABLE}
  where status = 'pending'
- order by goal_priority desc, source_created_at asc
+ order by goal_priority desc, source_created_at asc, source_ref asc
 """
 
 

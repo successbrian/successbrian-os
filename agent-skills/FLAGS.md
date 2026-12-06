@@ -91,3 +91,40 @@ Deleted from the library (recoverable from git history and the
   lead-generation/gotbackup-lead-operations, monitoring/production-*,
   devops/meghan-ceo-dream-cycle, devops/brain-delegation). Deleting the
   group would delete live operations. Awaiting Brian's separate call.
+
+## 11. Huddle eradication completed 2026-12-06 (Brian's order: "let's get rid of huddles completely")
+
+The 2026-12-05 pass deleted the huddle skill family from this library and
+retired the practice; the 2026-12-06 pass removed the machinery itself,
+everywhere it still lived:
+- Library: the remaining huddle files inside other skills (the
+  autonomous_huddle_executor.py + .pyc and autonomous_huddle_schedule.sql
+  in devops/enrichment-monolith, verify_auto_huddle.sh /
+  verify-auto-huddle.py, and the huddle reference files in
+  devops/ecosystem-orchestration, devops/ecosystem-deepnight-coordination,
+  ecosystem-health-scan, monitoring/ecosystem-monitoring) — 18 files.
+- Altair's profile-local skills tree: the full huddle family
+  (huddle, huddle-system, huddle-deliberation-system,
+  huddle-execution-patterns, huddle-management, huddle-management-system,
+  devops/huddle-deliberation, devops/huddle-daily-cycle,
+  systems/huddle-system, systems/huddle-cycle-operations,
+  systems/huddle-scan-session-notes, plus .archive copies) — 15
+  directories and 19 further huddle files.
+- autonomous-huddle-executor.service unit file removed (was stopped +
+  disabled 2026-12-06); its program_registry row deleted; the seed list
+  (tools/pm/program_registry_seed.py) and the daywatch WATCH_SERVICES
+  (tools/daywatch/morpheus_watch.py) no longer name it.
+- Altair's jobs.json: all 12 huddle jobs deleted (the 3 daily-huddles,
+  altair-morning-huddle, huddle-management-scan,
+  huddle-management-daily-cycle, SBOS Auto-Huddle, and the 5
+  ping-before-huddle-slot jobs).
+- Huddle data stores in Altair's profile (huddle_system.db, the 9am
+  huddle SQL files, huddles/ transcripts, 55 huddle-system inbox
+  notifications) and the standalone huddle programs in ~/scripts,
+  ~/ (huddle_*.py), and ~/.local/bin — deleted. Verified before deletion:
+  no Brian-participating content (huddle messages were agent-to-agent
+  only: system/dealsdesk/enrichment-specialist/altair).
+- NOT touched (historical record, not machinery): second-brain entries,
+  the era-stamped extraction bundles/report, git history, Altair's
+  memories/reports/plans documents, logs, and the loose/salvaged-2026-12-05
+  archive (awaiting its own keep/retire pass).

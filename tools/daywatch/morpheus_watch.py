@@ -43,8 +43,7 @@ PG["password"] = pg_password(PG["host"], PG["dbname"], PG["user"])
 HEALTH_LOG = "/home/successbrian/.hermes/profiles/lyra/state/lyra_health_15min.log"
 STATE_FILE = "/home/successbrian/.hermes/profiles/lyra/state/morpheus_watch_state.json"
 # Services whose restart counts are worth watching (crash loops hide here).
-WATCH_SERVICES = ["email-tracking.service", "autonomous-huddle-executor.service",
-                  "n8n.service", "altair-api.service"]
+WATCH_SERVICES = ["email-tracking.service", "n8n.service", "altair-api.service"]
 STOPWORDS = {"the", "a", "an", "and", "or", "of", "to", "in", "on", "for",
              "with", "is", "are", "at", "multiple"}
 

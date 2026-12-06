@@ -113,8 +113,7 @@ SERVICES = [
     "deals-api.service", "dealsdesk-agent.service",
     "anythingllm.service", "anythingllm-collector.service",
     "email-tracking.service", "health-api.service",
-    "heartbeat-monitor.service", "autonomous-huddle-executor.service",
-    "android-fleet.service",
+    "heartbeat-monitor.service", "android-fleet.service",
     "hermes-gateway-altair.service", "hermes-gateway-lyra.service",
     "hermes-gateway-mavity.service",
     "hermes-gateway-oliabo-atlanta.service",
@@ -136,7 +135,6 @@ SERVICE_JOBS = {
     "email-tracking.service": "Oliabo outreach tracking service",
     "health-api.service": "People enricher health API",
     "heartbeat-monitor.service": "Cross-agent heartbeat monitor — detects dead/stale agents",
-    "autonomous-huddle-executor.service": "Runs cross-VP huddles every 60s",
     "android-fleet.service": "Mavity Android fleet controller",
 }
 

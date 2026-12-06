@@ -505,12 +505,16 @@ def check_last_status_terminal():
     """B27 probe: last_status must be the last TERMINAL verdict. Prints
     LAST_STATUS_TERMINAL_OK when no check hides a terminal fail behind
     a non-fail last_status (the 'queued' stamp did exactly this to
-    check 502 on 2026-11-23); exits 1 with the offending ids otherwise."""
+    check 502 on 2026-11-23); exits 1 with the offending ids otherwise.
+    Disabled checks are retired, never live: their last_status is
+    cleared on disable (e.g. 668/669, v4pro removal 2026-12-06), so
+    only enabled checks are policed here."""
     c = dict_conn()
     cur = c.cursor()
     cur.execute(
         """SELECT c.id FROM successbrian_os.pm_project_checks c
-            WHERE c.last_status IS DISTINCT FROM 'fail'
+            WHERE c.enabled
+              AND c.last_status IS DISTINCT FROM 'fail'
               AND EXISTS (SELECT 1 FROM successbrian_os.pm_project_qa_runs r
                            WHERE r.check_id = c.id
                              AND r.status IN ('pass', 'fail')

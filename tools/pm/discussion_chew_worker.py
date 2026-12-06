@@ -494,12 +494,39 @@ def section_packet(task, asm, idx, section):
     return "\n".join(L)
 
 
+def _extracts(asm):
+    """The load-bearing package extracts (knows / constraints /
+    conflicts) rendered compactly. The full package is NOT re-sent
+    to Einstein's later passes: on pm_steps 17209 the 25,466-char
+    package + draft left the deepen pass no room - it returned 500
+    tokens of preamble and no disposition (measured 2026-12-05).
+    Sections carry the whole picture in the section passes; the
+    integration and deepen passes work from extracts + returns."""
+    frags = asm["fragments"]
+    syn = asm["synthesis"]
+    L = ["WHAT WE KNOW (extract):"]
+    L += [frag_line(f) for f in pick(frags, syn.get("knows"))]
+    L += ["", "CONSTRAINTS THAT BIND (extract):", PREAMBLE]
+    L += [frag_line(f) for f in pick(frags, syn.get("constraints"))]
+    confs = asm.get("conflicts") or []
+    if confs:
+        L += ["", "CONFLICTS ON RECORD:"]
+        for c in confs:
+            L.append(f"- A: {c['a_text']} {c['a_cite']} | B: "
+                     f"{c['b_text']} {c['b_cite']}")
+    return L
+
+
 def integration_packet(task, asm):
     L = [PREAMBLE, "",
-         "FINAL INTEGRATION PASS - the section passes have reported; "
-         "write the disposition for the whole item.", "",
-         asm["package"], "",
-         "SECTION RETURNS:"]
+         "FINAL INTEGRATION PASS - the section passes have "
+         "reported; write the disposition for the whole item.", "",
+         "1. THE QUESTION", question_block(task), "",
+         "7. THE THINKING ASSIGNMENT",
+         asm["synthesis"].get("thinking_assignment") or
+         "Work the question against the section returns.", ""]
+    L += _extracts(asm)
+    L += ["", "SECTION RETURNS:"]
     for i, name in enumerate(asm.get("section_names") or []):
         L.append(f"--- section '{name}' ---")
         L.append((asm.get("section_replies") or {}).get(str(i))
@@ -510,15 +537,18 @@ def integration_packet(task, asm):
 
 def deepen_packet(task, asm, draft_text):
     L = [PREAMBLE, "",
-         "DEEPEN PASS - below is your own draft disposition for this "
-         "item, with the full package it was written from. Attack "
-         "the draft: what is shallow, what is asserted without "
+         "DEEPEN PASS - your draft disposition is FIRST below. "
+         "Attack it: what is shallow, what is asserted without "
          "record support, what is missing, where the recommendation "
-         "is weak. Then rewrite the disposition DEEPENED - same "
-         "four-field shape, visibly stronger where the record "
-         "allows, honest where it does not.", "",
-         asm["package"], "",
-         "YOUR DRAFT DISPOSITION:", draft_text, "", RETURN_SHAPE]
+         "is weak. Then rewrite it DEEPENED in the same four-field "
+         "shape. Skip preamble - begin at SETTLED.", ""]
+    if asm.get("redo_note"):
+        L += [f"NOTE: {asm['redo_note']}", ""]
+    L += ["YOUR DRAFT DISPOSITION:", draft_text, "",
+          "THE THINKING ASSIGNMENT:",
+          asm["synthesis"].get("thinking_assignment") or "", ""]
+    L += _extracts(asm)
+    L += ["", RETURN_SHAPE]
     return "\n".join(L)
 
 
@@ -661,6 +691,7 @@ def advance(task, replies, budget, dry=False):
                    "reconciling": "fetching",
                    "synthesizing": "reconciling",
                    "integrating": "sections",
+                   "deepening": "integrating",
                    "spotchecking": "deepening"}.get(
                        asm.get("failed_stage"), "fetching")
         if restart == "fetching" \
@@ -861,8 +892,18 @@ def advance(task, replies, budget, dry=False):
             ok, text = replies[eid]
             now_iso = now.isoformat(timespec="seconds")
             if ok and text:
-                draft, _ = disposition_record(text, asm, now_iso,
-                                              deepened=False)
+                draft, dfields = disposition_record(
+                    text, asm, now_iso, deepened=False)
+                if len(dfields) < 2:
+                    # A title-only or preamble-only reply is not a
+                    # draft (pm_steps 17209's first integration pass
+                    # returned a 66-char title line). Fail the leg;
+                    # the retry re-dispatches integration with the
+                    # compact packet.
+                    return _fail_stage(
+                        task, asm, "integrating",
+                        "integration reply carried no parseable "
+                        "disposition fields", dry)
                 draft["is_draft"] = True
                 draft["note"] = ("Integration-pass draft - held for "
                                  "the deepen pass; not the served "
@@ -915,7 +956,18 @@ def advance(task, replies, budget, dry=False):
             if ok and text:
                 prepared, fields = disposition_record(
                     text, asm, now_iso, deepened=True)
-            else:
+                if len(fields) < 2 and len(parse_reply(
+                        draft.get("text", ""))) < 2:
+                    # Deepen returned no usable fields AND the draft
+                    # itself is thin - nothing worth serving. Fail
+                    # the leg; the retry redoes integration first.
+                    return _fail_stage(
+                        task, asm, "deepening",
+                        "deepen reply unparseable and draft thin",
+                        dry)
+                if len(fields) < 2:
+                    ok = False  # fall through: the draft stands
+            if not ok or not text:
                 prepared = dict(draft)
                 prepared["deepened"] = False
                 prepared["note"] = ("Deepen pass failed; the "
@@ -976,6 +1028,45 @@ def advance(task, replies, budget, dry=False):
         prepared = asm.get("pending_prepared") or {}
         fields = asm.get("pending_fields") or {}
         prepared["spot_check"] = spot
+        # GATE (dig step 6: citations verified BEFORE marking
+        # prepared): a FAIL - or a disposition with no parseable
+        # fields, which has nothing verifiable in it - is not
+        # served. One redo through integration+deepen with the
+        # failure attached; a second failure holds the item with
+        # the reason on record instead of serving it.
+        effective = spot["verdict"] == "PASS" and len(fields) >= 2
+        if not effective:
+            fails = int(asm.get("spot_failures", 0)) + 1
+            asm["spot_failures"] = fails
+            reason = (f"citation spot-check {spot['verdict']}: "
+                      f"{spot['detail']}" if len(fields) >= 2 else
+                      "disposition carried no parseable four-field "
+                      "structure - nothing verifiable to serve")
+            if fails <= 1:
+                asm["redo_note"] = (
+                    f"A previous disposition for this item failed "
+                    f"its citation spot-check ({reason}). Every "
+                    f"factual claim in your rewrite must carry its "
+                    f"[source - ref - date] citation from the "
+                    f"extracts, and the four fields must all be "
+                    f"present.")
+                asm.pop("deepen", None)
+                asm.pop("spotcheck_job", None)
+                asm.pop("pending_prepared", None)
+                asm.pop("pending_fields", None)
+                asm["stage"] = "integrating"
+                if not dry:
+                    merge_payload(tid, {"assembly": asm})
+                S.log(f"chew spot-check FAILED: pm_steps {tid} "
+                      f"({reason[:120]}); redo via integration")
+                return "spotcheck-redo"
+            asm["stage"] = "held"
+            asm["held_reason"] = (f"citation spot-check failed "
+                                  f"twice; last: {reason}")
+            if not dry:
+                merge_payload(tid, {"assembly": asm})
+            S.log(f"chew HELD: pm_steps {tid} - {reason[:140]}")
+            return "held"
         now_iso = now.isoformat(timespec="seconds")
         prepared["prepared_at"] = now_iso
         asm["stage"] = "prepared"
@@ -1112,11 +1203,15 @@ def selftest():
     asm2["section_names"] = ["record", "project"]
     asm2["section_replies"] = {"0": "SETTLED: x", "1": "OPEN: y"}
     ip = integration_packet(task, asm2)
-    check("integration packet carries package + returns + shape",
-          "SECTION RETURNS:" in ip and "RESIDUE QUESTION" in ip)
+    check("integration packet carries returns + shape, not the "
+          "full package",
+          "SECTION RETURNS:" in ip and "RESIDUE QUESTION" in ip
+          and "PACKAGE - Test item" not in ip)
     dp = deepen_packet(task, asm2, "SETTLED: draft text")
-    check("deepen packet attacks the draft",
-          "Attack the draft" in dp and "SETTLED: draft text" in dp)
+    check("deepen packet attacks the draft, draft first",
+          "Attack it" in dp and "SETTLED: draft text" in dp
+          and dp.index("SETTLED: draft text")
+          < dp.index("WHAT WE KNOW (extract)"))
     syn = parse_synthesis('noise {"knows": [0], "sections": []} tail')
     check("synthesis JSON parses out of prose", syn is not None
           and syn["knows"] == [0])

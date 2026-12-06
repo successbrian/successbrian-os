@@ -1,6 +1,6 @@
 ---
 name: second-brain
-description: Universal second-brain skill. Before any task, consult public.second_brain + cross-agent sources. After the task, write back what was learned. Brain grows with every interaction. Never trust training data when the brain has fresh data.
+description: Universal second-brain skill. Before any task, consult altair.second_brain + cross-agent sources. After the task, write back what was learned. Brain grows with every interaction. Never trust training data when the brain has fresh data.
 tags: ["knowledge", "memory", "second-brain", "intel", "verify"]
 ---
 
@@ -27,10 +27,10 @@ Every surface runs Sonic — heartbeats, chats, spun-up agents, wakeups, Telegra
 
 For EVERY prompt, run these checks in order:
 
-### 1a. public.second_brain (the primary source)
+### 1a. altair.second_brain (the primary source)
 ```sql
 SELECT topic, category, content, confidence, source, verification, confirmed_at, expires_at, tags
-FROM public.second_brain
+FROM altair.second_brain
 WHERE expires_at > now()
   AND (topic ILIKE '%{keyword}%' OR tags && ARRAY['{tag1}','{tag2}'])
 ORDER BY confirmed_at DESC;
@@ -70,10 +70,10 @@ Execute the task using the CONSULTED data. Principles:
 
 ## Step 3: WRITE BACK (after completing the task)
 
-Every completed task yields at least one fact worth saving. Insert into `public.second_brain`:
+Every completed task yields at least one fact worth saving. Insert into `altair.second_brain`:
 
 ```sql
-INSERT INTO public.second_brain
+INSERT INTO altair.second_brain
   (topic, category, content, confidence, source, verification, expires_at, tags, session_id)
 VALUES
   ('short-label', 'category', 'what was learned', 'high', 'where-it-came-from',
@@ -84,7 +84,7 @@ VALUES
 ### Ticket-closure harvesting (automatic — Brian rule, 2026-09-12)
 
 Closing a ticket in `altair.issues` (status → `resolved`/`closed`/`wont_fix`)
-**automatically** writes the learned insight to `public.second_brain` via trigger
+**automatically** writes the learned insight to `altair.second_brain` via trigger
 `trg_issue_closure_harvest`. You do NOT need to manually write back after closing
 a ticket — but DO put the actual lesson in the ticket's `resolution` field (that's
 what gets harvested; an empty resolution yields no lesson). The auto-entry uses
@@ -121,7 +121,7 @@ ticket (dedup-guarded).
 ## Session Open/Close Ritual
 
 ### Session OPEN (auto-check at session start)
-1. Query `public.second_brain` for recent entries (filter expires_at > now())
+1. Query `altair.second_brain` for recent entries (filter expires_at > now())
 2. Check `public.recheck_registry` for entries due today (if exists — table may be sparse)
 3. Check `public.knowledge_bridge` for messages from other agents
 4. Check `public.question_engine_backup` for unanswered Brian questions
@@ -130,7 +130,7 @@ ticket (dedup-guarded).
 ### Session CLOSE (auto-check at session end)
 1. Write a dream to `public.agent_dreams` (what was done, what was learned)
 2. Broadcast learnings to `public.knowledge_bridge` with `target='all'`
-3. Ensure at least one write-back to `public.second_brain` happened during the session
+3. Ensure at least one write-back to `altair.second_brain` happened during the session
 4. Flag items needing Brian's decision
 
 ---

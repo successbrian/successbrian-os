@@ -1417,6 +1417,28 @@ def _snapshot_bio(cur, profile_id, bio, source):
     return snapshot_id
 
 
+def _ensure_column(cur, table, column, ddl):
+    """Add a column only when it is missing (2026-12-07).
+
+    An unconditional ALTER TABLE ... ADD COLUMN IF NOT EXISTS still
+    requests an AccessExclusiveLock even when the column already
+    exists, so every import/selftest run blocked behind pg_dump
+    (which holds AccessShareLock) until the 120s QA timeout fired
+    (QA 481, timeouts 2026-12-05 02:33 and 2026-12-07 04:33).
+    Checking information_schema first means the common path issues
+    no DDL and takes no lock; the ALTER runs only on a genuinely
+    fresh table, where IF NOT EXISTS still covers the race.
+    """
+    schema, tbl = table.split('.', 1)
+    cur.execute(
+        "SELECT 1 FROM information_schema.columns "
+        "WHERE table_schema = %s AND table_name = %s "
+        "AND column_name = %s",
+        (schema, tbl, column))
+    if cur.fetchone() is None:
+        cur.execute(ddl)
+
+
 def import_profiles(path):
     with open(path, "r", encoding="utf-8") as fh:
         payload = json.load(fh)
@@ -1431,13 +1453,19 @@ def import_profiles(path):
         # Evidence-signal storage (2026-11-15), additive only —
         # the same pattern as the url_source precedent, so imports
         # work even before --init-schema is re-run.
-        cur.execute("ALTER TABLE people.identity_profiles "
-                    "ADD COLUMN IF NOT EXISTS declared_links "
-                    "JSONB NOT NULL DEFAULT '[]'::jsonb")
-        cur.execute("ALTER TABLE people.identity_profiles "
-                    "ADD COLUMN IF NOT EXISTS photo_url TEXT")
-        cur.execute("ALTER TABLE people.identity_profiles "
-                    "ADD COLUMN IF NOT EXISTS photo_hash TEXT")
+        _ensure_column(cur, "people.identity_profiles",
+                       "declared_links",
+                       "ALTER TABLE people.identity_profiles "
+                       "ADD COLUMN IF NOT EXISTS declared_links "
+                       "JSONB NOT NULL DEFAULT '[]'::jsonb")
+        _ensure_column(cur, "people.identity_profiles",
+                       "photo_url",
+                       "ALTER TABLE people.identity_profiles "
+                       "ADD COLUMN IF NOT EXISTS photo_url TEXT")
+        _ensure_column(cur, "people.identity_profiles",
+                       "photo_hash",
+                       "ALTER TABLE people.identity_profiles "
+                       "ADD COLUMN IF NOT EXISTS photo_hash TEXT")
         for raw in rows:
             if not isinstance(raw, dict):
                 skipped += 1
@@ -1677,8 +1705,10 @@ def backfill_profile_urls():
     conn = _dict_conn()
     try:
         cur = conn.cursor()
-        cur.execute("ALTER TABLE people.identity_profiles "
-                    "ADD COLUMN IF NOT EXISTS url_source TEXT")
+        _ensure_column(cur, "people.identity_profiles",
+                       "url_source",
+                       "ALTER TABLE people.identity_profiles "
+                       "ADD COLUMN IF NOT EXISTS url_source TEXT")
         cur.execute("UPDATE people.identity_profiles "
                     "SET url_source = 'source' "
                     "WHERE profile_url IS NOT NULL "
@@ -3139,6 +3169,31 @@ def _selftest_lookup_card_roadnote(ck):
     conn = _dict_conn()
     try:
         cur = conn.cursor()
+        # A run killed by the QA timeout (2026-12-07) left fixture
+        # rows behind; the next run then died on the duplicate
+        # platform_id ("current transaction is aborted"). Clear
+        # stale fixture rows first so the selftest is idempotent
+        # against its own leftovers.
+        cur.execute(
+            "DELETE FROM people.identity_matches "
+            "WHERE profile_a_id IN (SELECT id FROM "
+            "people.identity_profiles WHERE platform_id IN "
+            "('selftest-fix-1', 'selftest-fix-2')) "
+            "OR profile_b_id IN (SELECT id FROM "
+            "people.identity_profiles WHERE platform_id IN "
+            "('selftest-fix-1', 'selftest-fix-2'))")
+        cur.execute(
+            "DELETE FROM people.comm_profile_intel "
+            "WHERE profile_id IN (SELECT id FROM "
+            "people.identity_profiles WHERE platform_id IN "
+            "('selftest-fix-1', 'selftest-fix-2'))")
+        cur.execute(
+            "DELETE FROM people.identity_profiles "
+            "WHERE platform_id IN ('selftest-fix-1', "
+            "'selftest-fix-2')")
+        cur.execute(
+            "DELETE FROM people.identity_people "
+            "WHERE display_name = 'Fixture Lookup Person'")
         cur.execute(
             "INSERT INTO people.identity_people "
             "(display_name, name_norm, brian_confirmed, "

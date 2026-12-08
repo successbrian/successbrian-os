@@ -630,6 +630,19 @@ def classify(cap, contexts=None):
         reasons.append(
             "carries business AI thinking — " + _ait["reason"])
 
+    # COMPETITIVE overlay (Brian, 2026-12-07): is this
+    # competitive intelligence, and whose? Detection rides
+    # along (cap['_competitive']); routing effects live in
+    # file_wf3 (sbos scope files to the competitor body) and
+    # in run()'s additive copy for board-routed captures.
+    try:
+        _comp = match_competitive(cap)
+    except Exception:
+        _comp = None
+    cap["_competitive"] = _comp
+    if _comp:
+        reasons.append(_comp["reason"])
+
     # ARTICLE OVERLAY (Brian, 2026-11-01): for kept intel, the clerk also
     # asks the article question — is this related to an article we need on
     # a blog? Existing article FIRST, then new-article via blog boundaries
@@ -1082,6 +1095,554 @@ def ai_thinking_selftest():
     return 1 if failures else 0
 
 
+
+
+
+# ------------------------------------------------------------------
+# COMPETITIVE-INTEL OVERLAY (Brian, 2026-12-07 22:09 CST:
+# "competitive intelligence needs to be wired to the clerk
+# ingestion system. incoming intelligence should be checked to
+# see if it's related to competitive intelligence; and then
+# questions asked to find out what else we need to know").
+#
+# The check is a word rule in the clerk's own style: it names
+# the ruled SBOS competitors it hit and states its reason in
+# words. Detection rides along in classify(); the routing
+# effect lives in file_wf3 / file_competitive_copy.
+#
+# SCOPE DISCIPLINE: this check is for SuccessBrian OS PRODUCT
+# competitors only. Competitive material for another product
+# or domain — ContactFlowCRM's field, a blog's niche
+# competitor scan, coaches'/influencers' promotions — keeps
+# its existing home; the check says so in its reason and does
+# not reroute it.
+#
+# ROUTING: a capture scoped 'sbos' files into the dedicated
+# competitor body (COMPETITIVE_WORKSPACE, Brian's ruling
+# 2026-12-07 21:38) — in file_wf3 as its WF3 home, and for
+# board-routed captures as an ADDITIVE copy (the packet route
+# is untouched). On a kept competitive filing the clerk also
+# asks what else we need to know: the capture is checked
+# against COMPETITOR_PROFILE_CHECKLIST and one question per
+# uncovered area is filed to successbrian_os.pending_questions
+# — the question machinery clerk_tray / clerk_disposition
+# already use (asked_by below; deduped one open question per
+# competitor + area by a marker in the context). These are
+# SYSTEM research questions, worked by the system's
+# researchers — never a direct send to Brian, never external.
+COMPETITIVE_WORKSPACE = "successbrian-os-competitive-research"
+COMPETITIVE_QUESTION_ASKER = "scatter-clerk-competitive"
+
+# THE RULED COMPETITOR LIST — one home. When Brian rules a
+# product a SuccessBrian OS competitor, its row lands HERE
+# (display name, aliases the check matches on, the ruling)
+# and nowhere else in the clerk.
+SBOS_COMPETITORS = [
+    {"slug": "myco", "name": "MyCo by HoneyBook",
+     "aliases": ("myco", "honeybook"),
+     "ruled": "Brian, 2026-12-07: direct competitor"},
+    {"slug": "paperclip", "name": "Paperclip OS",
+     "aliases": ("paperclip",),
+     "ruled": "Brian, 2026-10-24: competitor"},
+    {"slug": "viktor", "name": "Viktor",
+     "aliases": ("viktor",),
+     "ruled": "Brian, 2026-11-13: direct competitor"},
+    {"slug": "lindy", "name": "Lindy",
+     "aliases": ("lindy",),
+     "ruled": "comparison slate, 2026-10-29: nearest-rival class"},
+]
+
+# Competitor-class words: competitive framing that, WITH a
+# SuccessBrian OS reference, marks a capture as SBOS
+# competitive intel even when no specific rival is named yet.
+_COMPETITOR_CLASS_PHRASES = (
+    "competitor", "competing product", "rival",
+    "alternative to", "head-to-head", "head to head",
+    "vs successbrian", "successbrian os vs",
+    "competitive product", "direct competitor",
+    "competitive analysis", "competitive intelligence",
+    "competitor analysis",
+)
+_SBOS_FRAMING_PHRASES = ("successbrian", "sbos")
+
+# Other-domain competitive material: competitive, but NOT
+# SBOS's. (needles, label, existing home) — the first hit
+# names the distinction in the check's reason.
+_OTHER_DOMAIN_COMPETITIVE = [
+    (("contactflowcrm", "contactflow crm", "thesaga",
+      "the saga app", "saga deep profile"),
+     "ContactFlowCRM's competitive field",
+     "the ContactFlowCRM competitive-landscape home"),
+    (("competitor scan", "readership analysis"),
+     "a blog's niche competitor scan",
+     "the blog's own planning home (competitor scan + "
+     "readership analysis are standard blog-planning items)"),
+    (("influencer", "coaches", "coach's", "coaches'"),
+     "coaches'/influencers' promotions intel",
+     "ai-strategies-competitive-research"),
+]
+
+# THE COMPETITOR-PROFILE CHECKLIST — one home. The seven
+# areas of Spencer's MyCo question set (2026-12-07), with the
+# economics area probed twice (tiers, then per-action burn —
+# the burn is the half vendors never publish). 'cover' is the
+# word rule for "this capture already carries this area": any
+# hit means covered. An uncovered area is a statement about
+# the CAPTURE's text, never about the world — not knowing is
+# not the same as not.
+COMPETITOR_PROFILE_CHECKLIST = [
+    {"area": "source-honesty",
+     "label": "source honesty — verified fact vs vendor "
+              "claim vs invented",
+     "cover": ("verified", "not documented", "vendor claim",
+               "self-reported", "checked against", "graded"),
+     "question": "{name}: what is actually documented about "
+                 "how {name} works under the hood — and which "
+                 "claims about it are verified fact, which are "
+                 "the vendor's own claims, and which are "
+                 "unverified?"},
+    {"area": "pricing-tiers",
+     "label": "pricing — tiers and what each includes",
+     "cover": ("pricing", "per month", "/mo", "tier", "$"),
+     "question": "{name}: what are the current pricing tiers, "
+                 "what does each include, and when were they "
+                 "last checked against the vendor's own "
+                 "pricing page?"},
+    {"area": "per-action-burn",
+     "label": "unit economics — per-action cost / credit burn",
+     "cover": ("per-action", "per action", "burn",
+               "cost per", "credits per", "credit cost"),
+     "question": "{name}: per-action economics — what does "
+                 "one unit of work (a morning brief, a drafted "
+                 "reply, an invoice chase, or its equivalent) "
+                 "cost in credits or dollars, and how far does "
+                 "the mid tier actually stretch for a solo "
+                 "operator?"},
+    {"area": "limits",
+     "label": "limits — what it cannot do; multi-business; "
+              "export; self-hosted",
+     "cover": ("self-hosted", "self hosted", "data export",
+               "export their data", "multiple businesses",
+               "multi-business", "cannot do", "can not do",
+               "no self-host"),
+     "question": "{name}: what are the limits — what can it "
+                 "not do, can one owner run multiple "
+                 "businesses on it, can the owner export "
+                 "their data and leave, and is there any "
+                 "self-hosted or local option?"},
+    {"area": "special-programs",
+     "label": "special programs — done-with-you / "
+              "implementation offers",
+     "cover": ("myco edge", "program", "done-with-you",
+               "done with you", "implementation",
+               "dedicated ai engineer", "design-partner",
+               "design partner"),
+     "question": "{name}: does it run a special program (a "
+                 "done-with-you build, a dedicated engineer, "
+                 "a design-partner offer)? Who qualifies, how "
+                 "many spots, what does the customer keep when "
+                 "it ends, and what does it convert into?"},
+    {"area": "approval-control",
+     "label": "approval / autonomy control — granularity "
+              "and urgency triage",
+     "cover": ("approval", "approve", "auto-send",
+               "auto send", "without asking", "quiet hours",
+               "urgency", "threshold"),
+     "question": "{name}: how granular is the approval "
+                 "control — can the owner set standing rules "
+                 "or thresholds (auto-send under a limit, "
+                 "auto-follow-up after N days, hold invoices "
+                 "for review), and how does it decide what is "
+                 "urgent at night or on weekends?"},
+    {"area": "positioning",
+     "label": "positioning — who it is for; who it is "
+              "taking customers from",
+     "cover": ("positioning", "audience", "who it's for",
+               "who it is for", "taking customers",
+               "solo operator", "non-technical",
+               "target market"),
+     "question": "{name}: who is it for, exactly — and who "
+                 "is it taking customers from: users of other "
+                 "named tools, generic AI assistants, or "
+                 "people who had no system at all?"},
+    {"area": "others-saying",
+     "label": "what others are saying — independent reviews, "
+              "complaints, retention",
+     "cover": ("review", "complaint", "trustpilot",
+               "capterra", "retention", "churn",
+               "others are saying", "reddit"),
+     "question": "{name}: what are others saying — "
+                 "independent reviews and complaints (not "
+                 "the vendor's own testimonials), and is "
+                 "there any retention or churn evidence?"},
+]
+
+
+def match_competitive(cap):
+    """The competitive-intel check (Brian, 2026-12-07): is
+    this capture competitive intelligence, and if so, whose?
+    A word rule, answered in words — returns a dict with
+    'scope' ('sbos' | 'other' | 'unscoped'), the ruled
+    competitors named, and a 'reason' that states the hits —
+    or None when nothing competitive hits at all. Detection
+    only; routing lives in file_wf3 / file_competitive_copy.
+    """
+    text = _ai_thinking_scan_text(cap).lower()
+    if not text.strip():
+        return None
+    named = []
+    for comp in SBOS_COMPETITORS:
+        for alias in comp["aliases"]:
+            if re.search(r"\b" + re.escape(alias) + r"\b",
+                         text):
+                named.append(comp)
+                break
+    class_hits = [p for p in _COMPETITOR_CLASS_PHRASES
+                  if p in text]
+    if not named and not class_hits:
+        return None
+    sbos = any(p in text for p in _SBOS_FRAMING_PHRASES)
+    other = None
+    for needles, label, home in _OTHER_DOMAIN_COMPETITIVE:
+        hits = [n for n in needles if n in text]
+        if hits:
+            other = {"label": label, "home": home, "hits": hits}
+            break
+    named_bit = ""
+    if named:
+        named_bit = "names ruled SBOS competitor " + ", ".join(
+            f"{c['name']} ('{c['aliases'][0]}' — {c['ruled']})"
+            for c in named)
+    class_bit = ""
+    if class_hits:
+        class_bit = ("competitive framing ("
+                     + ", ".join(f"'{h}'" for h in class_hits[:3])
+                     + ")")
+    if named and (sbos or not other):
+        scope = "sbos"
+        reason = ("competitive-intel check: " + named_bit
+                  + ("; " + class_bit if class_bit else "")
+                  + f" — SuccessBrian OS competitive intel: "
+                    f"files to {COMPETITIVE_WORKSPACE}")
+    elif not named and class_hits and sbos and not other:
+        scope = "sbos"
+        reason = ("competitive-intel check: " + class_bit
+                  + " tied to SuccessBrian OS, no rival named "
+                    "yet — SuccessBrian OS competitive intel: "
+                    f"files to {COMPETITIVE_WORKSPACE}")
+    elif other:
+        scope = "other"
+        reason = ("competitive-intel check: competitive "
+                  f"material, but for {other['label']} "
+                  f"('{other['hits'][0]}') — NOT SuccessBrian "
+                  f"OS product intel; keeps its existing home "
+                  f"({other['home']}); SBOS competitive routing "
+                  "does not apply"
+                  + (f"; also present: {named_bit or class_bit}"
+                     if (named or class_bit) else ""))
+    else:
+        scope = "unscoped"
+        reason = ("competitive-intel check: "
+                  + (named_bit or class_bit)
+                  + " with no SuccessBrian OS reference and no "
+                    "other domain named — noted, not routed "
+                    "as SBOS competitive intel")
+    return {"scope": scope, "competitors": named,
+            "class_hits": class_hits, "other_domain": other,
+            "reason": reason}
+
+
+def competitive_gaps(cap, match):
+    """What else do we need to know? The capture checked
+    against COMPETITOR_PROFILE_CHECKLIST: one gap per area
+    whose cover phrases the capture's text does not carry.
+    Pure — no writes. Only 'sbos'-scoped matches ask."""
+    if not match or match.get("scope") != "sbos":
+        return []
+    text = _ai_thinking_scan_text(cap).lower()
+    if match.get("competitors"):
+        name = match["competitors"][0]["name"]
+    else:
+        name = (f"the competitor in capture #{cap.get('id')}"
+                if cap.get("id") else "this competitor")
+    gaps = []
+    for item in COMPETITOR_PROFILE_CHECKLIST:
+        if any(n in text for n in item["cover"]):
+            continue
+        gaps.append({"area": item["area"], "label": item["label"],
+                     "question": item["question"].format(
+                         name=name)})
+    return gaps
+
+
+def file_competitive_questions(cap, match, dry_run=False):
+    """File the gap questions through the existing question
+    machinery (successbrian_os.pending_questions — the queue
+    clerk_tray and clerk_disposition already file into).
+    Deduped: one OPEN question per competitor + area, ever,
+    by a marker in the context. These are system research
+    questions: nothing is sent to Brian or anywhere external.
+    Returns [{area, outcome, qid}] — outcome is 'filed',
+    'already-open', or 'dry-run'."""
+    gaps = competitive_gaps(cap, match)
+    if not gaps:
+        return []
+    comp_slug = (match["competitors"][0]["slug"]
+                 if match.get("competitors") else "unnamed")
+    out = []
+    c = None
+    cur = None
+    if not dry_run:
+        c = pm_core.conn()
+        cur = c.cursor()
+    for g in gaps:
+        marker = (f"[competitive-intel: {comp_slug}:{g['area']}]")
+        if dry_run:
+            print(f"[dry-run] would file competitive gap "
+                  f"question {marker}: {g['question']}")
+            out.append({"area": g["area"], "outcome": "dry-run",
+                        "qid": None})
+            continue
+        cur.execute(
+            "SELECT id FROM successbrian_os.pending_questions "
+            "WHERE status = 'open' AND context LIKE %s",
+            ("%" + marker + "%",))
+        row = cur.fetchone()
+        if row:
+            out.append({"area": g["area"],
+                        "outcome": "already-open", "qid": row[0]})
+            continue
+        context = (
+            marker + f"\nSystem research question filed by the "
+            f"scatter clerk's competitive-intel wiring (Brian, "
+            f"2026-12-07) from Intel Bridge capture "
+            f"#{cap.get('id')} ('{(cap.get('title') or '')[:200]}'), "
+            f"kept in {COMPETITIVE_WORKSPACE}.\n"
+            "This is a SYSTEM question: research it from "
+            "primary sources and file the answer as a new "
+            "Intel Bridge capture. It is not a ruling ask for "
+            "Brian, and nothing is sent anywhere.")
+        notes = (
+            f"Competitor-profile checklist area '{g['area']}' "
+            f"({g['label']}) is not covered by capture "
+            f"#{cap.get('id')}. Coverage is the clerk's "
+            "deterministic word rule over "
+            "COMPETITOR_PROFILE_CHECKLIST in scatter_clerk.py "
+            "— an uncovered area means the capture's text "
+            "does not carry the area's cover phrases, not "
+            "that the answer does not exist.")
+        cur.execute(
+            "INSERT INTO successbrian_os.pending_questions "
+            "(asked_by, question, context, research_notes, "
+            "priority) VALUES (%s, %s, %s, %s, 3) RETURNING id",
+            (COMPETITIVE_QUESTION_ASKER, g["question"],
+             context, notes))
+        qid = cur.fetchone()[0]
+        c.commit()
+        out.append({"area": g["area"], "outcome": "filed",
+                    "qid": qid})
+    if c is not None:
+        c.close()
+    return out
+
+
+def file_competitive_copy(cap, dry_run=False):
+    """ADDITIVE competitive filing for a board-routed
+    capture: a copy of the intel lands in the competitor
+    body; the capture's primary route (its board packet) is
+    untouched — no status change, no wf3 mark. Mirrors
+    file_wf3's embed path. Returns {id, outcome, detail}."""
+    match = cap.get("_competitive")
+    if match is None:
+        try:
+            match = match_competitive(cap)
+        except Exception:
+            match = None
+        cap["_competitive"] = match
+    if not match or match.get("scope") != "sbos":
+        return {"id": cap.get("id"), "outcome": "skipped",
+                "detail": "not SBOS competitive intel"}
+    kind, days, basis = assess_shelf_life(cap)
+    if kind == "price":
+        kind, days = "reference", SHELF_LIFE_DAYS["reference"]
+        basis = ("reference intel is valuable for "
+                 f"{days} days (operating default); additive "
+                 "competitive copy of a board-routed capture")
+    checked = _checked_on(cap)
+    from datetime import date as _date, datetime as _dt, \
+        timedelta as _td
+    base = checked or _date.today()
+    valid_until = _dt(base.year, base.month, base.day) \
+        + _td(days=days)
+    live = allm.live_workspaces()
+    if COMPETITIVE_WORKSPACE not in live:
+        return {"id": cap["id"], "outcome": "skipped",
+                "detail": (f"workspace '{COMPETITIVE_WORKSPACE}' "
+                           "not created in AnythingLLM yet")}
+    text = (f"# {cap['title']}\n\n"
+            f"Intel Bridge capture #{cap['id']}, additive "
+            f"competitive copy filed by the scatter clerk "
+            f"(Brian, 2026-12-07) — this capture's primary "
+            f"route is its board packet; the copy is kept "
+            f"here because the competitive-intel check scoped "
+            f"it to SuccessBrian OS.\n"
+            f"Clerk routing: competitive-intel rule — "
+            f"{match['reason']}\n"
+            f"Clerk assessment (the only one it makes): "
+            f"{basis}. Checked "
+            f"{checked.isoformat() if checked else 'date not stated'}; "
+            f"valuable until {valid_until.date().isoformat()} — "
+            f"recheck after that date.\n\n"
+            f"## Context\n{cap['context'] or ''}\n\n"
+            f"## Intel\n{cap['raw'] or ''}\n")
+    filename = f"intel-capture-{cap['id']}.md"
+    try:
+        import kindex as _kx
+        _cid = _kx.mint_id(f"intel-capture-{cap['id']}")
+        text += (f"\nCanonical ID: {_cid} (master index: "
+                 f"PostgreSQL successbrian_os.knowledge_index)\n")
+    except Exception:
+        pass
+    if dry_run:
+        print(f"[dry-run] would additively file competitive "
+              f"copy of capture #{cap['id']} -> "
+              f"{COMPETITIVE_WORKSPACE}/{filename}")
+        file_competitive_questions(cap, match, dry_run=True)
+        return {"id": cap["id"], "outcome": "kept",
+                "detail": "dry-run"}
+    try:
+        loc = allm_embed.embed_latest(COMPETITIVE_WORKSPACE,
+                                      filename, text)
+    except Exception as e:
+        return {"id": cap["id"], "outcome": "failed",
+                "detail": (f"embed into "
+                           f"'{COMPETITIVE_WORKSPACE}' failed: "
+                           f"{type(e).__name__}: {e}")}
+    _kindex_register(cap, "competitive",
+                     slug=COMPETITIVE_WORKSPACE,
+                     filename=filename, doc_text=text)
+    _record_filing(cap["id"], COMPETITIVE_WORKSPACE, filename,
+                   "competitive", checked, valid_until)
+    qs = file_competitive_questions(cap, match, dry_run=False)
+    return {"id": cap["id"], "outcome": "kept", "detail": loc,
+            "competitive_questions": qs}
+
+
+def competitive_selftest():
+    """Competitive-intel wiring test path (Brian, 2026-12-07):
+    IN-MEMORY sample captures through match_competitive(),
+    competitive_gaps(), file_competitive_questions(dry) and
+    classify(). Nothing is filed or written. The MyCo sample
+    (tiers covered, burn + others-saying missing) must scope
+    'sbos' and ask exactly those two questions; the bare
+    Paperclip sample must ask all eight; the ContactFlowCRM
+    and blog-scan samples must scope 'other' and ask nothing;
+    the GPU sample must not hit at all. Prints
+    COMPETITIVE_SELFTEST_OK when all pass."""
+    samples = [
+        ("myco-tiers-no-burn", {
+            "id": None,
+            "title": "INTEL — MyCo by HoneyBook pricing checked",
+            "context": ("checked 2026-12-07 against the "
+                        "vendor's own pricing page; verified"),
+            "raw": ("MyCo by HoneyBook is a direct competitor "
+                    "to SuccessBrian OS. Verified pricing: "
+                    "Starter is $19 per month for 5,000 "
+                    "credits, Pro $49, Ultra $99, tiers checked "
+                    "against myco.com. Nothing sends without "
+                    "owner approval — every draft waits for "
+                    "the owner to approve. There is no "
+                    "self-hosted option; it is cloud SaaS "
+                    "only. It runs a program, MyCo Edge, with "
+                    "a dedicated AI engineer doing an "
+                    "implementation build with the owner. Its "
+                    "audience is the solo operator who runs a "
+                    "service business out of their inbox."),
+        }, "sbos", ["per-action-burn", "others-saying"]),
+        ("paperclip-bare", {
+            "id": None,
+            "title": "Paperclip OS launches a hosted plan",
+            "context": "",
+            "raw": "Paperclip announced a hosted plan today.",
+        }, "sbos", [i["area"] for i in
+                     COMPETITOR_PROFILE_CHECKLIST]),
+        ("contactflowcrm-saga", {
+            "id": None,
+            "title": "ContactFlowCRM competitive landscape: "
+                     "SAGA deep profile, field map, moat audit",
+            "context": "",
+            "raw": ("Saga is a competitor in the CRM field "
+                    "for network marketers; its pricing tiers "
+                    "are compared against ContactFlowCRM."),
+        }, "other", []),
+        ("blog-competitor-scan", {
+            "id": None,
+            "title": "AOEM blog planning package: competitor "
+                     "scan + readership analysis filed",
+            "context": "",
+            "raw": ("The competitor scan for the blog's "
+                    "niche is filed with its readership "
+                    "analysis."),
+        }, "other", []),
+        ("gpu-control", {
+            "id": None,
+            "title": "PRICE: Tesla V100 32GB PCIe — $899.95",
+            "context": "checked 2026-12-07; server store",
+            "raw": ("Listing check: Tesla V100 32GB, HBM2 "
+                    "memory, 5,120 CUDA cores, 250W TDP."),
+        }, None, []),
+        ("unnamed-rival-sbos", {
+            "id": None,
+            "title": "A new rival for SuccessBrian OS appears",
+            "context": "",
+            "raw": ("An unnamed competing product for solo "
+                    "owners launched today."),
+        }, "sbos", None),
+    ]
+    failures = 0
+    for label, cap, expected_scope, expected_gaps in samples:
+        m = match_competitive(cap)
+        got_scope = m["scope"] if m else None
+        ok = got_scope == expected_scope
+        gaps = competitive_gaps(cap, m) if m else []
+        gap_areas = [g["area"] for g in gaps]
+        if expected_gaps is not None:
+            ok = ok and gap_areas == expected_gaps
+        failures += 0 if ok else 1
+        print(f"SAMPLE {label}: scope={got_scope} "
+              f"(expected {expected_scope}) "
+              f"gaps={gap_areas} "
+              f"{'PASS' if ok else 'FAIL'}")
+        print(f"  reason: {m['reason'] if m else 'no hit'}")
+        if m and expected_scope == "other":
+            qs = file_competitive_questions(cap, m,
+                                            dry_run=True)
+            ok2 = qs == []
+            failures += 0 if ok2 else 1
+            print(f"  other-domain files no questions: {ok2} "
+                  f"{'PASS' if ok2 else 'FAIL'}")
+    probe = dict(samples[0][1])
+    _route, reasons = classify(probe)
+    has = any("competitive-intel check" in r for r in reasons)
+    inroute = (probe.get("_competitive") or {}).get(
+        "scope") == "sbos"
+    ok3 = has and inroute
+    failures += 0 if ok3 else 1
+    print(f"  classify competitive reason: {has}; "
+          f"_competitive scope sbos: {inroute} "
+          f"{'PASS' if ok3 else 'FAIL'}")
+    qs = file_competitive_questions(
+        samples[0][1], match_competitive(samples[0][1]),
+        dry_run=True)
+    ok4 = [q["area"] for q in qs] == ["per-action-burn",
+                                      "others-saying"]
+    failures += 0 if ok4 else 1
+    print(f"  dry-run question set (myco sample): "
+          f"{[q['area'] for q in qs]} "
+          f"{'PASS' if ok4 else 'FAIL'}")
+    print("COMPETITIVE_SELFTEST_" + ("FAILED" if failures
+                                     else "OK"))
+    return 1 if failures else 0
 
 
 def assess_shelf_life(cap):
@@ -2334,21 +2895,42 @@ def file_wf3(cap, dry_run=False, sort_info=None):
         except Exception:
             cap["_blog_context"] = None
     _blog_slug = (cap.get("_blog_context") or {}).get("slug")
-    c = pm_core.conn()
-    try:
-        # Subject-extraction routing (2026-11-09 filing-flow
-        # repair): determine()'s ruled routes keep full
-        # precedence; on intake the subject is extracted from
-        # the capture's own text (and the clerk's blog match)
-        # before anything is allowed to land in unsorted.
-        d = allm.route_subject(
-            c, subject,
-            extra_text=(cap["context"] or "") + "\n"
-                       + (cap["raw"] or "")[:4000],
-            blog_slug=_blog_slug)
-    finally:
-        c.close()
-    slug = d.get("workspace") or d.get("proposed_slug")
+    # COMPETITIVE ROUTING (Brian, 2026-12-07): SBOS
+    # competitive intel has a ruled home — the dedicated
+    # competitor body — and the competitive check's verdict
+    # IS the route (the registry's ingest rule for that body
+    # is what the check encodes). determine()/route_subject
+    # keep full precedence for every other capture.
+    comp = cap.get("_competitive")
+    if comp is None:
+        try:
+            comp = match_competitive(cap)
+        except Exception:
+            comp = None
+        cap["_competitive"] = comp
+    comp_route = bool(comp and comp.get("scope") == "sbos")
+    if comp_route:
+        d = {"workspace": COMPETITIVE_WORKSPACE,
+             "verdict": "competitive-intel",
+             "why": comp["reason"]}
+        slug = COMPETITIVE_WORKSPACE
+    else:
+        c = pm_core.conn()
+        try:
+            # Subject-extraction routing (2026-11-09
+            # filing-flow repair): determine()'s ruled
+            # routes keep full precedence; on intake the
+            # subject is extracted from the capture's own
+            # text (and the clerk's blog match) before
+            # anything is allowed to land in unsorted.
+            d = allm.route_subject(
+                c, subject,
+                extra_text=(cap["context"] or "") + "\n"
+                           + (cap["raw"] or "")[:4000],
+                blog_slug=_blog_slug)
+        finally:
+            c.close()
+        slug = d.get("workspace") or d.get("proposed_slug")
     if not slug:
         reason = f"determine() returned no workspace ({d})"
         _wf3_kick(cap, reason, dry_run=dry_run)
@@ -2379,6 +2961,10 @@ def file_wf3(cap, dry_run=False, sort_info=None):
     route_line = ""
     if d.get("candidates") is not None:
         route_line = f"Clerk routing: {d.get('why', '')}\n"
+    if comp_route:
+        route_line = ("Clerk routing: competitive-intel rule "
+                      "(Brian, 2026-12-07) — "
+                      + comp["reason"] + "\n")
     text = (f"# {cap['title']}\n\n"
             f"Intel Bridge capture #{cap['id']}, filed by Workflow "
             f"#3 (the keeping workflow).\n{sort_line}\n{route_line}{assess_line}\n"
@@ -2396,6 +2982,8 @@ def file_wf3(cap, dry_run=False, sort_info=None):
     if dry_run:
         print(f"[dry-run] would file capture #{cap['id']} -> "
               f"{slug}/{filename} ({assess_line})")
+        if comp_route:
+            file_competitive_questions(cap, comp, dry_run=True)
         return {"id": cap["id"], "outcome": "kept",
                 "workspace": slug, "detail": "dry-run",
                 "kind": kind,
@@ -2423,10 +3011,22 @@ def file_wf3(cap, dry_run=False, sort_info=None):
     _record_filing(cap["id"], slug, filename, kind, checked,
                    valid_until)
     _record_serves(cap, slug, kind)
+    comp_qs = []
+    if comp_route:
+        comp_qs = file_competitive_questions(
+            cap, comp, dry_run=False)
+        if comp_qs:
+            print(f"competitive gap questions capture "
+                  f"#{cap['id']}: "
+                  + "; ".join(f"{q['area']}={q['outcome']}"
+                              + (f"(#{q['qid']})" if q["qid"]
+                                 else "")
+                              for q in comp_qs))
     return {"id": cap["id"], "outcome": "kept",
             "workspace": slug, "detail": loc,
             "kind": kind,
-            "valid_until": valid_until.date().isoformat()}
+            "valid_until": valid_until.date().isoformat(),
+            "competitive_questions": comp_qs}
 
 
 def send_due_rechecks(dry_run=False):
@@ -3001,6 +3601,26 @@ def run(dry_run=False):
     for g in groups:
         keys.append(file_packet(g, dry_run=dry_run))
         print(f"packet for captures {[m['id'] for m in g]} -> {keys[-1]}")
+    # COMPETITIVE ADDITIVE COPY (Brian, 2026-12-07): a
+    # board-routed capture that the competitive check scopes
+    # to SuccessBrian OS still lands a copy in the competitor
+    # body — additive, never replacing its packet route. A
+    # copy failure is printed, never fatal: the packet is
+    # already filed and the copy can be re-run directed.
+    for cap in board_caps:
+        _comp = cap.get("_competitive")
+        if _comp and _comp.get("scope") == "sbos":
+            try:
+                _cres = file_competitive_copy(
+                    cap, dry_run=dry_run)
+                print(f"competitive copy capture #{cap['id']} "
+                      f"-> {_cres['outcome']} "
+                      f"({_cres['detail']})")
+            except Exception as e:
+                print(f"competitive copy capture #{cap['id']} "
+                      f"failed: {type(e).__name__}: {e} — "
+                      f"board packet already filed; copy not "
+                      f"forced")
     if not dry_run:
         # Cycle #1695: when every fetched capture gates out
         # (duplicate/stream/owned), survivors is empty and the
@@ -3475,6 +4095,8 @@ def main(argv=None):
         return ai_thinking_selftest()
     if "--held-list-selftest" in argv:
         return held_list_selftest()
+    if "--competitive-selftest" in argv:
+        return competitive_selftest()
     if "--ai-thinking-backfill" in argv:
         limit = 200
         if "--limit" in argv:

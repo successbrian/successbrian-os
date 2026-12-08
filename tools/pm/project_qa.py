@@ -93,7 +93,54 @@ def register_project(cur, key, title, requested_by=None, owner=None,
         why=f"requested_by={requested_by or 'unknown'}; "
             f"owner={owner or 'unassigned'}",
         origin="system")
+    _schedule_proving(cur, key, title, description, registrar)
     return key
+
+
+def _schedule_proving(cur, key, title, description, registrar):
+    """Atlas-owned proving (Brian, 2026-12-07: "atlas needs to
+    hold it up to testing after a build"). Every registered
+    build/fix gets, at registration, a dated verification held
+    by Atlas: an improvement_log due-queue row carrying the
+    build's claim (intent) and its due date, and an Atlas task
+    node (task:verify:<key>) that holds the item in Atlas's
+    record until a verdict is rendered against live evidence.
+    The builder never grades itself -- the verdict is rendered
+    later, against the claim, by the seat that takes the due
+    check. Before this hook the queue was fed only by one
+    seat's manual habit: 50 of 81 projects registered
+    2026-11-27..12-07 had no verification scheduled at all.
+    Idempotent: re-registration never duplicates either record.
+    """
+    if "selftest" in key:
+        return
+    kind = "fix" if key.startswith("fix-") else "build"
+    intent = (description or title or "").strip()
+    cur.execute(
+        """INSERT INTO successbrian_os.improvement_log
+             (agent, kind, project_ref, title, what_changed,
+              intent, check_due_at)
+           SELECT %s, %s, %s, %s, %s, %s, now() + interval '7 days'
+           WHERE NOT EXISTS (SELECT 1 FROM
+             successbrian_os.improvement_log
+             WHERE project_ref = %s)""",
+        (registrar, kind, key, title, title, intent, key))
+    node_key = f"task:verify:{key}"
+    details = json.dumps({
+        "kind": "proving-verification", "owner": "atlas",
+        "project_ref": key, "intent": intent,
+        "due": "registration + 7 days "
+               "(improvement_log check_due_at)",
+        "found_by": "project_qa.register_project"})
+    cur.execute(
+        """INSERT INTO atlas.nodes
+             (node_key, node_type, name, status, details)
+           SELECT %s, 'atlas_task', %s, 'queued', %s::jsonb
+           WHERE NOT EXISTS (SELECT 1 FROM atlas.nodes
+                             WHERE node_key = %s)""",
+        (node_key,
+         f"Verify build/fix against its claim: {title}",
+         details, node_key))
 
 
 def add_check(cur, project, check_key, title, check_type, spec, interval_s):

@@ -24,7 +24,7 @@ at the date, the intent is tested and the verdict written back;
 intel has depths (successbrian_os.intel_depth_levels) and only
 brian_decision depth may reach Brian or his calendar.
 """
-import argparse, subprocess, sys
+import argparse, json, subprocess, sys
 
 DB = ["psql", "-d", "ecosystem_central", "-At"]
 OUTCOMES = ("verified", "failed", "rolled_back", "partial")
@@ -110,6 +110,72 @@ def cmd_check(a):
         print(f"no unchecked improvement with id={a.id}", file=sys.stderr)
         return 1
     print(f"improvement {a.id} verdict={a.verdict}")
+    return 0
+
+
+def cmd_feed(a):
+    """Feed the proving queue (Brian 2026-12-07: Atlas owns
+    proving). Every pm_project registered since the queue
+    exists (2026-11-13) that has no improvement_log row gets
+    one -- the dated verification, due created_at + 7 days --
+    plus the Atlas task node that holds the item in Atlas's
+    record. --audit changes nothing: it prints the unfed count
+    and PROVING_FED_OK only when that count is zero, so the
+    unfed state is a finding instead of a silent gap."""
+    sep = chr(31)
+    rows = run(
+        "select p.project_key||chr(31)||"
+        "replace(replace(p.title, chr(10), ' '), chr(13), ' ')||"
+        "chr(31)||replace(replace(coalesce(p.description,''), "
+        "chr(10), ' '), chr(13), ' ')||chr(31)||"
+        "p.created_at::date "
+        "from successbrian_os.pm_projects p "
+        f"where p.created_at >= date '{a.since}' "
+        "and p.project_key not like '%selftest%' "
+        "and not exists (select 1 from "
+        "successbrian_os.improvement_log i "
+        "where i.project_ref = p.project_key) "
+        "order by p.created_at")
+    if a.audit:
+        print(f"unfed projects since {a.since}: {len(rows)}")
+        for r in rows:
+            print("  UNFED " + r.split(sep)[0])
+        if rows:
+            print("PROVING_FEED_INCOMPLETE")
+            return 1
+        print("PROVING_FED_OK")
+        return 0
+    made = 0
+    for r in rows:
+        parts = (r.split(sep) + ["", "", ""])[:4]
+        key, title, desc, created = parts
+        kind = "fix" if key.startswith("fix-") else "build"
+        intent = (desc or title).strip()
+        run(
+            "insert into successbrian_os.improvement_log "
+            "(agent, kind, project_ref, title, what_changed, "
+            "intent, check_due_at) values ("
+            f"{q('atlas-feed')}, {q(kind)}, {q(key)}, "
+            f"{q(title)}, {q(title)}, {q(intent)}, "
+            f"date {q(created)} + interval '7 days')")
+        details = json.dumps({
+            "kind": "proving-verification", "owner": "atlas",
+            "project_ref": key, "intent": intent,
+            "due": "registration + 7 days "
+                   "(improvement_log check_due_at)",
+            "found_by": "heartbeat_builder feed "
+                        "(backfill 2026-12-07)"})
+        node_key = "task:verify:" + key
+        run(
+            "insert into atlas.nodes (node_key, node_type, "
+            "name, status, details) select "
+            f"{q(node_key)}, 'atlas_task', "
+            f"{q('Verify build/fix against its claim: ' + title)}, "
+            f"'queued', {q(details)}::jsonb where not exists "
+            "(select 1 from atlas.nodes where node_key = "
+            f"{q(node_key)})")
+        made += 1
+    print(f"feed: proving scheduled for {made} projects")
     return 0
 
 
@@ -223,6 +289,10 @@ def main():
     s.add_argument("--depth", required=True)
     s.set_defaults(fn=cmd_classify)
     s = sub.add_parser("status"); s.set_defaults(fn=cmd_status)
+    s = sub.add_parser("feed")
+    s.add_argument("--audit", action="store_true")
+    s.add_argument("--since", default="2026-11-13")
+    s.set_defaults(fn=cmd_feed)
     s = sub.add_parser("selftest"); s.set_defaults(fn=cmd_selftest)
 
     a = p.parse_args()

@@ -37,6 +37,7 @@ Verbs:
   pace / trend / aging / money / health-week / content-chain [--json]
   build-verify [--days N] [--persist] [--add-frictions] [--json]
   agenda-set --week D --item T --source S --why W   (1-3 priorities)
+  agenda-add --week D --item T --source S --why W   (one priority, keeps the rest)
   coherence [--days N] [--persist] [--json]   Atlas/goal Deep Look
   agenda-list [--json] / agenda-mark --id N --state S [--note T]
   week-briefing                 the Saturday horizon skeleton
@@ -84,6 +85,41 @@ LOWER_BETTER = {
 HIGHER_BETTER = {
     "github_stars", "afbn_fans", "authorship_reserve", "clerk_watermark",
 }
+
+# Scoreboard gauges (Brian's rule, 2026-12-07): a pass requires
+# POSITIVE EVIDENCE the thing works or moves. A scoreboard gauge at
+# zero, or unmoved across a week or more of snapshots, is a FINDING
+# to flag -- never a neutral number in the panel. (Trigger case:
+# afbn_fans sat at 0 for six weeks while the panel printed it
+# under DOING WELL and delta called it "unchanged".)
+SCOREBOARD_ZERO = {
+    "afbn_fans": "fan evidence (proof gate: 25 recorded fans)",
+    "github_stars": "GitHub stars",
+    "github_forks": "GitHub forks",
+    "authorship_reserve": "banked ready reserve (healthy minimum 2)",
+}
+SCOREBOARD_UNMOVED_MIN_AGE_D = 7
+
+
+def scoreboard_flags(values, prev_values=None, prev_age_days=None):
+    """Flag scoreboard gauges that sit at zero or unmoved past
+    their cadence. Returns human-readable flag lines."""
+    flags = []
+    for k, label in SCOREBOARD_ZERO.items():
+        v = values.get(k)
+        if isinstance(v, bool) or not isinstance(v, (int, float)):
+            continue
+        if v == 0:
+            flags.append(
+                f"{k}: FLAGGED -- {label} is 0; a scoreboard gauge "
+                f"at zero is a finding, not a pass")
+        elif (prev_values is not None and prev_age_days is not None
+              and prev_age_days >= SCOREBOARD_UNMOVED_MIN_AGE_D
+              and prev_values.get(k) == v):
+            flags.append(
+                f"{k}: FLAGGED -- {label} unmoved at {v} across "
+                f"{prev_age_days:.0f} days of snapshots")
+    return flags
 
 
 # --------------------------------------------------------------------------
@@ -311,8 +347,23 @@ def collect_gauges():
                      ("prices", prices), ("gamma_disk", gamma),
                      ("goals", goals), ("queues", queues)]:
         attempt(name, fn)
+    flags = scoreboard_flags(g)
+    try:
+        if _table_exists("review_snapshots"):
+            prev = pg_rows(
+                "SELECT taken_at, gauges FROM "
+                "successbrian_os.review_snapshots "
+                "ORDER BY taken_at DESC LIMIT 1")
+            if prev:
+                pgd = prev[0][1] if isinstance(prev[0][1], dict) \
+                    else json.loads(prev[0][1])
+                age_d = (datetime.now(timezone.utc)
+                         - prev[0][0]).total_seconds() / 86400.0
+                flags = scoreboard_flags(g, pgd.get("values"), age_d)
+    except Exception:  # noqa: BLE001 -- flags degrade to zero-only
+        pass
     return {"taken_at": datetime.now(timezone.utc).isoformat(),
-            "values": g, "coverage": cov}
+            "values": g, "coverage": cov, "flags": flags}
 
 
 def _table_exists(name):
@@ -539,6 +590,10 @@ def delta_report():
         return "\n".join(lines)
     lines.append(f"  vs previous #{prev['id']} ({prev['taken_at']})")
     lines += _delta_lines(cur["gauges"]["values"], prev["gauges"]["values"])
+    _age_d = (cur["taken_at"] - prev["taken_at"]).total_seconds() / 86400.0
+    for fl in scoreboard_flags(cur["gauges"]["values"],
+                               prev["gauges"]["values"], _age_d):
+        lines.append(f"  {fl}")
     week = pg_rows(
         "SELECT id, taken_at, gauges FROM successbrian_os.review_snapshots "
         "WHERE taken_at <= %s ORDER BY taken_at DESC LIMIT 1",
@@ -625,6 +680,10 @@ def render_briefing(kind, snap_id=None):
         L.append(f"  - authorship SLO: {g['authorship_slo']} "
                  f"(reserve {g.get('authorship_reserve')}, "
                  f"{g.get('authorship_days_since_publish')}d since publish)")
+    _flags = (snap["gauges"].get("flags") if snap else None) \
+        or scoreboard_flags(g)
+    for fl in _flags:
+        L.append(f"  - scoreboard {fl}")
     L.append("  [JUDGMENT: anything else the numbers indict]")
     L.append("\nCOULD DO BETTER")
     for fr in open_fr[:8]:
@@ -726,6 +785,12 @@ def main(argv=None):
     p.add_argument("--source", action="append", required=True)
     p.add_argument("--why", action="append", required=True)
 
+    p = sub.add_parser("agenda-add")
+    p.add_argument("--week", required=True)
+    p.add_argument("--item", required=True)
+    p.add_argument("--source", required=True)
+    p.add_argument("--why", required=True)
+
     p = sub.add_parser("agenda-mark")
     p.add_argument("--id", type=int, required=True)
     p.add_argument("--state", required=True)
@@ -754,6 +819,8 @@ def main(argv=None):
             for c in snap["coverage"]:
                 if not c["ok"]:
                     print(f"  GAP {c['gauge']}: {c.get('note', '')}")
+            for fl in snap.get("flags") or []:
+                print(f"  {fl}")
     elif args.verb == "snapshot":
         sid, snap, win, h = take_snapshot(args.kind, args.window_verdict)
         print(f"SNAPSHOT #{sid} kind={args.kind} briefing_hash={h}")
@@ -834,7 +901,7 @@ def main(argv=None):
     elif args.verb in ("pace", "trend", "aging", "money",
                        "health-week", "content-chain", "build-verify",
                        "coherence",
-                       "agenda-set", "agenda-list", "agenda-mark",
+                       "agenda-set", "agenda-add", "agenda-list", "agenda-mark",
                        "week-briefing", "horizon-selftest"):
         import horizon as hz
         if args.verb == "pace":
@@ -883,6 +950,14 @@ def main(argv=None):
             ids = hz.agenda_set(wk, list(zip(args.item, args.source,
                                              args.why)))
             print(f"AGENDA set for week of {args.week}: ids {ids}")
+        elif args.verb == "agenda-add":
+            wk = datetime.strptime(args.week, "%Y-%m-%d").date()
+            try:
+                aid = hz.agenda_add(wk, args.item, args.source, args.why)
+            except ValueError as ex:
+                print(f"agenda-add: {ex}")
+                return 1
+            print(f"AGENDA added for week of {args.week}: id {aid}")
         elif args.verb == "agenda-list":
             rep = hz.agenda_list()
             print(json.dumps(rep, indent=1, default=str) if args.json

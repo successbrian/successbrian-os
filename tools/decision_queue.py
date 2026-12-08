@@ -400,7 +400,7 @@ def _write_back(source, ref, ruling, by):
             """update atlas.scattered_captures
                   set status = 'triaged', triaged_at = now(),
                       ruled_at = now(), ruling_why = %s
-                where id = %s and status = 'raw'""",
+                where id = %s and ruled_at is null""",
             (ruling, cap_id), dbname=DB)
         if n:
             return "applied"

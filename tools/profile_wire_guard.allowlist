@@ -1,0 +1,6 @@
+# Profile wire guard allowlist — a profile's OWN runtime only.
+# Another job depending on a profile is never allowlisted here.
+hermes-gateway-	# the agent's own gateway unit (its runtime home is its profile)
+profiles/instagram-scraper/scripts/ig_daemon.py	# instagram-scraper's own daemon; the profile IS the agent
+systemd/user/hermes-cron-ticker.service	# Altair's own Hermes scheduler: HERMES_HOME/WorkingDirectory are his runtime identity; its code is addressed via /home/agents/workspace since 2026-12-07
+hermes-lyra-gateway	# Lyra's own gateway unit (duplicate unit name for the same gateway)

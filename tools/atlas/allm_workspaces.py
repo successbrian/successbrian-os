@@ -64,7 +64,7 @@ Brian's determination rules, encoded:
       Brian's own material (first instance ruled by Brian,
       2026-10-22: 'ai-strategies-competitive-research — where
       we hold ideas of what other influencers and coaches are
-      promoting'). Research organizes by the market/question;
+      promoting'). Second body ruled by Brian, 2026-12-07: 'successbrian-os-competitive-research' — the dedicated body for SuccessBrian OS's product competitors. Research organizes by the market/question;
       R2's separation protects Brian's own businesses, it does
       not scatter his intel. Further research bodies from the
       2026-10-22 ideas slate (Health MLM, Systeme.io, Blood
@@ -693,7 +693,8 @@ COACHING = [("network-marketers", "ai-strategies-network-marketers"),
 # Competitive-research bodies (R10): one per domain studied,
 # each ruled by Brian individually. The ideas slate's other
 # research bodies stay undesignated until he rules them.
-RESEARCH_BODIES = ["ai-strategies-competitive-research"]
+RESEARCH_BODIES = ["ai-strategies-competitive-research",
+                   "successbrian-os-competitive-research"]
 
 # Core-required workspaces (R42, Brian 2026-11-08): every
 # SuccessBrian OS operator has their own Ecosystem Bible,
@@ -1295,7 +1296,8 @@ SEGMENTS = {
         "bodies": ["trafficstreemz", "aegeanvedaflow",
                    "cryptostreemz",
                    "ai-strategies-network-marketers",
-                   "ai-strategies-competitive-research", "influencers"],
+                   "ai-strategies-competitive-research",
+                   "successbrian-os-competitive-research", "influencers"],
     },
     "products": {
         "character": "Vibe-coded products and projects — "
@@ -1865,6 +1867,27 @@ REGISTRY = [
      "we hold ideas of what other influencers and coaches "
      "are promoting.' Not yet created in AnythingLLM "
      "(API-key gap)."),
+    ("successbrian-os-competitive-research", "domain",
+     "CampaignsDesk (competitive intel for SuccessBrian OS)", None,
+     "What SuccessBrian OS's product competitors are doing: "
+     "their profiles, offers, pricing, positioning, claims, "
+     "and launches \u2014 the market SuccessBrian OS competes "
+     "in, held as intel. First live subject: MyCo by "
+     "HoneyBook (Brian-ruled direct competitor, 2026-12-07).",
+     "Intel about SuccessBrian OS's PRODUCT competitors "
+     "lands here \u2014 competitor profiles, offer and "
+     "pricing breakdowns, positioning and claims, launches, "
+     "and what-others-are-saying with source quality "
+     "graded. Not Brian's own strategies (those live per "
+     "coached audience, R9, and in the successbrian-os "
+     "body), not coaches' and influencers' promotions "
+     "(ai-strategies-competitive-research, R10), and not "
+     "his businesses' details (R2).",
+     "live",
+     "Brian, 2026-12-07: 'Create a dedicated SBOS "
+     "competitor workspace.' Created in AnythingLLM "
+     "2026-12-07 via the API and seeded with the "
+     "competitor-slate index the same pass."),
     ("campaignsdesk", "domain",
      "Brian only — private working desk", None,
      "Brian's PRIVATE CampaignsDesk: a plugin to "

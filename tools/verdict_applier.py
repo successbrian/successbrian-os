@@ -28,6 +28,18 @@ Mapping: board->promote-candidate, intel->wf3-kept, kick-aside->park,
 discard->discard-candidate. Nothing is deleted — a discard verdict makes
 a discard CANDIDATE, never a deletion.
 
+Point-of-verdict disposition (Brian, 2026-12-07 20:56 CST: a daily
+runner is "a broom, not automation"): an applied verdict IS a rendered
+disposition, so this tool executes it in the same cycle. After the
+apply loop it hands the applied capture ids to
+board/clerk_disposition.dispose_captures() — imported, not copied —
+which stamps the SYSTEM-DISPOSITION under that pass's guardrails
+(precedent cited in every stamp, residue escalated to Brian's inbox
+and never dispositioned, parks recoverable, nothing deleted). A
+disposition failure is reported in the run line and never blocks
+verdict application; the daily 05:35 clerk_disposition run remains
+the safety net for anything this hook misses.
+
 Modes: run | dry-run | selftest. Cron on alpha: every 30 minutes.
 """
 import json
@@ -132,6 +144,7 @@ def run(dry=False):
     verdicts = load_verdicts()
     events = done_keeper_events()
     applied = {}
+    applied_ids = []
     skipped_bad = 0
     skipped_orphan = 0
     seen_titles = set()
@@ -157,7 +170,26 @@ def run(dry=False):
         date_s = (completed.strftime("%Y-%m-%d")
                   if hasattr(completed, "strftime") else "unknown")
         apply(capture_id, eid, date_s, routing, reason, depth, dry)
+        if not dry:
+            applied_ids.append(capture_id)
         applied[routing] = applied.get(routing, 0) + 1
+    disp = ""
+    if applied_ids:
+        # Point-of-verdict disposition: execute each applied
+        # verdict's disposition in this same cycle, reusing the
+        # disposition pass's own code. Isolated on purpose — a
+        # disposition failure must never block verdict
+        # application; the daily safety net sweeps the miss.
+        try:
+            sys.path.insert(
+                0, "/home/successbrian/successbrian-os/board")
+            import clerk_disposition
+            dc = clerk_disposition.dispose_captures(applied_ids)
+            parts = ", ".join(f"{k} {v}" for k, v
+                              in sorted(dc.items()))
+            disp = f"; dispositions ({parts or 'none'})"
+        except Exception as exc:
+            disp = f"; disposition hook FAILED: {exc}"
     raw_left = sbos_common.pg_one(
         "SELECT count(*) FROM atlas.scattered_captures "
         "WHERE status = 'raw'")
@@ -165,7 +197,7 @@ def run(dry=False):
     print(f"[{'DRY' if dry else 'APPLIED'}] {sum(applied.values())} "
           f"verdicts ({split or 'none'}); skipped {skipped_bad} "
           f"unparseable, {skipped_orphan} no-raw-match; "
-          f"raw remaining {raw_left}")
+          f"raw remaining {raw_left}{disp}")
     return 0
 
 

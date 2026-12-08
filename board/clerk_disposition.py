@@ -68,16 +68,30 @@ triaged -> parked (recoverable, "held, alive"). Brian's
 2026-11-27 true-duplicate deletion ruling was scoped to the
 filing tray and is NOT widened here: duplicates are parked.
 
-Age gate: dispositions apply to captures triaged more than 24h
-ago (fresher items are still in the normal flow); residue
-escalation has no age gate.
+Execution timing (Brian, 2026-12-07 20:56 CST: a daily
+runner is "a broom, not automation" — disposition should
+happen in the same motion as the verdict): the primary path
+is POINT OF VERDICT. verdict_applier.py calls this module's
+dispose_captures() in the same cycle it applies a capture's
+verdict, so the disposition executes with the verdict, not
+hours later. This script's own cron run is the SAFETY NET:
+a daily sweep for any triaged capture older than a few
+hours that the point-of-verdict path missed (other triage
+sources, a failed hook), plus residue escalation and the
+routed-pending upgrade sweep.
+
+Age gate: the safety-net sweep dispositions captures
+triaged more than 3 hours ago; the point-of-verdict path
+has NO age gate (the verdict just landed — that is the
+point). Residue escalation has no age gate in either path.
 
 Usage:
     python3 clerk_disposition.py [--dry-run] [--apply]
                                  [--limit N] [--selftest]
 --dry-run is the default and writes nothing. --apply writes.
-Cron (daily, flock): 05:35 — after the 04:40 triage, before the
-08:45 review pass, so the morning gauge reads residue-only.
+Cron (daily, flock): 05:35 — safety net, after the 04:40
+triage, before the 08:45 review pass, so the morning gauge
+reads residue-only.
 Registered in program_registry as clerk-disposition-pass;
 guarded by QA check 'triaged-disposition-fresh'.
 """
@@ -95,7 +109,9 @@ from sbos_common import pg_exec, pg_one, pg_rows  # noqa: E402
 DB = "ecosystem_central"
 ACTOR = "clerk-disposition"
 PACKAGE_RATE = 25  # decider-package creations per run (passup discipline)
-AGE_GATE = "24 hours"
+AGE_GATE = "3 hours"  # safety-net sweep gate. Was 24h when the
+# daily run was the only executor; point-of-verdict execution
+# (dispose_captures) has no gate. Brian 2026-12-07 20:56.
 
 DEFAULT_FLIP = ("Brian 2026-12-07 default-flip ruling "
                 "(system handles by default; needs-Brian is the "
@@ -376,63 +392,119 @@ def run(apply=False, limit=None):
 
     twins = kept_twins()
     noise = mine_noise_clusters()
-    created = 0
-    import decider_lib
+    state = {"created": 0}
     for row in fetch_pile():
         if limit and sum(counts.values()) >= limit:
             break
-        cls, why, prec = classify(row, twins, noise)
-        if cls in ("unclassified", "residue-skip"):
-            note(cls, row["id"])
-            continue
-        if cls == "routed":
-            pid = existing_package(row["id"])
-            if pid:
-                cls = "routed-decider"
-                why = ("SYSTEM-DISPOSITION [routed-decider] "
-                       "Reasoning-grade; decider package #%d. "
-                       "Precedent: Brian 2026-11-08 passup lane; "
-                       "%s." % (pid, DEFAULT_FLIP))
-                prec = "decider package #%d" % pid
-            elif created < PACKAGE_RATE:
-                created += 1
-                if apply:
-                    body = pg_one(
-                        "SELECT coalesce(context, '') || '\n\n' || "
-                        "coalesce(raw_text, '') FROM "
-                        "atlas.scattered_captures WHERE id = %s",
-                        (row["id"],), dbname=DB) or ""
-                    pid = decider_lib.create_package(
-                        "clerk_capture", str(row["id"]), row["title"],
-                        body[:8000])
-                cls = "routed-decider"
-                why = ("SYSTEM-DISPOSITION [routed-decider] "
-                       "Reasoning-grade; decider package created "
-                       "by this pass (passup machinery). Precedent: "
-                       "Brian 2026-11-08 passup lane; %s."
-                       % DEFAULT_FLIP)
-                prec = "decider package (created this run)"
-            else:
-                cls = "routed-pending"
-                why = ("SYSTEM-DISPOSITION [routed-pending] "
-                       "Reasoning-grade; routed to the decider "
-                       "lane, package queued behind the %d/run "
-                       "creation rate (passup discipline, oldest "
-                       "first). Precedent: Brian 2026-11-08 "
-                       "passup lane; %s." % (PACKAGE_RATE,
-                                             DEFAULT_FLIP))
-                prec = "passup lane; rate-limited"
-        park = cls in ("dup-park", "noise-park", "verdict-park",
-                       "park-verdict")
-        if apply:
-            n = stamp(row["id"], why, park=park)
-            if not n:
-                note("raced-skip", row["id"])
-                continue
-            audit(row["id"], cls, "parked" if park else "stamped",
-                  prec, why)
-        note(cls, row["id"])
+        note(_dispose_one(row, twins, noise, apply, state),
+             row["id"])
     return counts, examples
+
+
+def _dispose_one(row, twins, noise, apply, state):
+    """Classify and (when apply) execute one capture's
+    disposition: stamp (+ audit), parking where the class
+    parks. state carries the per-call package-creation
+    counter (PACKAGE_RATE discipline, shared across the
+    call). Returns the final class. Residue never reaches
+    here as a disposition — classify() hard-refuses it
+    (defense in depth) and callers route it to escalate()."""
+    import decider_lib
+    cls, why, prec = classify(row, twins, noise)
+    if cls in ("unclassified", "residue-skip"):
+        return cls
+    if cls == "routed":
+        pid = existing_package(row["id"])
+        if pid:
+            cls = "routed-decider"
+            why = ("SYSTEM-DISPOSITION [routed-decider] "
+                   "Reasoning-grade; decider package #%d. "
+                   "Precedent: Brian 2026-11-08 passup lane; "
+                   "%s." % (pid, DEFAULT_FLIP))
+            prec = "decider package #%d" % pid
+        elif state["created"] < PACKAGE_RATE:
+            state["created"] += 1
+            if apply:
+                body = pg_one(
+                    "SELECT coalesce(context, '') || '\n\n' || "
+                    "coalesce(raw_text, '') FROM "
+                    "atlas.scattered_captures WHERE id = %s",
+                    (row["id"],), dbname=DB) or ""
+                pid = decider_lib.create_package(
+                    "clerk_capture", str(row["id"]), row["title"],
+                    body[:8000])
+            cls = "routed-decider"
+            why = ("SYSTEM-DISPOSITION [routed-decider] "
+                   "Reasoning-grade; decider package created "
+                   "by this pass (passup machinery). Precedent: "
+                   "Brian 2026-11-08 passup lane; %s."
+                   % DEFAULT_FLIP)
+            prec = "decider package (created this run)"
+        else:
+            cls = "routed-pending"
+            why = ("SYSTEM-DISPOSITION [routed-pending] "
+                   "Reasoning-grade; routed to the decider "
+                   "lane, package queued behind the %d/run "
+                   "creation rate (passup discipline, oldest "
+                   "first). Precedent: Brian 2026-11-08 "
+                   "passup lane; %s." % (PACKAGE_RATE,
+                                         DEFAULT_FLIP))
+            prec = "passup lane; rate-limited"
+    park = cls in ("dup-park", "noise-park", "verdict-park",
+                   "park-verdict")
+    if apply:
+        n = stamp(row["id"], why, park=park)
+        if not n:
+            return "raced-skip"
+        audit(row["id"], cls, "parked" if park else "stamped",
+              prec, why)
+    return cls
+
+
+def fetch_by_ids(ids):
+    rows = pg_rows(
+        "SELECT c.id, c.title, c.depth, c.recommendation, "
+        "c.cluster_key, coalesce(c.score_reasons, ''), "
+        "c.workspace_slug, md5(c.raw_text), "
+        "coalesce(c.context, ''), "
+        "EXISTS (SELECT 1 FROM successbrian_os.wf3_filings f "
+        "        WHERE f.capture_id = c.id) "
+        "FROM atlas.scattered_captures c "
+        "WHERE c.id = ANY(%s) AND c.status = 'triaged' "
+        "AND c.ruled_at IS NULL "
+        "ORDER BY c.id",
+        (list(ids),), dbname=DB)
+    return [dict(id=r[0], title=r[1] or "", depth=r[2],
+                 recommendation=r[3], cluster_key=r[4],
+                 score_reasons=r[5] or "", workspace_slug=r[6],
+                 body_hash=r[7], context=r[8],
+                 filed=bool(r[9])) for r in rows]
+
+
+def dispose_captures(ids, apply=True):
+    """Point-of-verdict disposition (Brian, 2026-12-07 20:56
+    CST): execute the disposition for specific captures in
+    the same cycle their verdict landed. Called by
+    verdict_applier right after it applies a verdict — the
+    disposition is part of the verdict's motion, not a later
+    sweep. NO age gate. Residue (depth brian_decision /
+    brian_review) is escalated to Brian's inbox, never
+    dispositioned — and classify() hard-refuses it besides.
+    Returns a Counter of outcome classes."""
+    ensure_audit()
+    counts = Counter()
+    if not ids:
+        return counts
+    twins = kept_twins()
+    noise = mine_noise_clusters()
+    state = {"created": 0}
+    for row in fetch_by_ids(ids):
+        if row["depth"] in ("brian_decision", "brian_review"):
+            counts["residue-" + escalate(row, apply)] += 1
+            continue
+        counts[_dispose_one(row, twins, noise, apply,
+                            state)] += 1
+    return counts
 
 
 def pile_count():
@@ -482,6 +554,18 @@ def selftest():
     cls, _, _ = classify(row(recommendation=None), {}, {})
     if cls != "unclassified":
         failures.append("none -> %s" % cls)
+    cls, _, _ = classify(row(depth="brian_decision",
+                             recommendation="wf3-kept"), {}, {})
+    if cls != "residue-skip":
+        failures.append("residue depth -> %s (must refuse)" % cls)
+    cls, _, _ = classify(row(depth="brian_review",
+                             recommendation="discard-candidate"),
+                         {}, {})
+    if cls != "residue-skip":
+        failures.append("residue review -> %s (must refuse)"
+                        % cls)
+    if dispose_captures([]) != Counter():
+        failures.append("dispose_captures([]) not empty")
     # Audit DDL + rolled-back write probe (no rows left behind).
     ensure_audit()
     import psycopg2

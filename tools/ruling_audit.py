@@ -119,11 +119,16 @@ def extract(logs_dir, memory_file):
                 "kind": m.group(1), "headline": headline_of(body),
                 "quotes": qs, "has_quote": bool(qs),
                 "excerpt": body[:1600]})
-    mem_path = Path(memory_file)
-    if mem_path.exists():
+    # MEMORY.md bullets: the live curated file plus any consolidation
+    # archive files (memory-archive-*.md) in the logs dir. Since the
+    # 2026-12-06 slimming, most ruling bullets live in the archive, not in
+    # the slim MEMORY.md - reading only the slim file silently drops them
+    # from the audit (B44, cycle #1868: extract fell 814 -> 555 on sync).
+    def _memory_bullets(path, id_prefix):
+        out = []
         section = ""
         for ln, line in enumerate(
-                mem_path.read_text(errors="replace").splitlines(), 1):
+                path.read_text(errors="replace").splitlines(), 1):
             if line.startswith("## "):
                 section = line[3:].strip()
                 continue
@@ -133,11 +138,18 @@ def extract(logs_dir, memory_file):
             if not RULING_KW.search(body):
                 continue
             qs = quotes_of(body)
-            rows.append({
-                "id": f"mem-{ln}", "source_file": mem_path.name, "line": ln,
-                "kind": "memory-bullet", "section": section,
+            out.append({
+                "id": f"{id_prefix}-{ln}", "source_file": path.name,
+                "line": ln, "kind": "memory-bullet", "section": section,
                 "headline": headline_of(body), "quotes": qs,
                 "has_quote": bool(qs), "excerpt": body[:1600]})
+        return out
+
+    mem_path = Path(memory_file)
+    if mem_path.exists():
+        rows.extend(_memory_bullets(mem_path, "mem"))
+    for apath in sorted(logs_dir.glob("memory-archive-*.md")):
+        rows.extend(_memory_bullets(apath, f"arc-{apath.stem}"))
     return rows
 
 

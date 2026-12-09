@@ -39,6 +39,22 @@ order "do those fixes"):
   * a call timeout gets ONE retry, cause-coded (Fix 4);
   * machinery-class failures pulse clerk_checkins (Fix 6) and carry
     a cause code; the malformed-payload class is permanent.
+
+2026-12-09 judge hardening (Brian's order "build them"; research
+row 109911 items 3/4/5, remainder after the 2026-12-08 stack):
+  * the verdict is a named ENUM — pass / fail / unknown — validated
+    at the 'verdict' key: a string outside the known word sets is
+    unrecognized (repair re-ask), never silently read as a fail;
+  * 'unknown' is the insufficient-evidence escape: valid only WITH
+    evidence, it completes the step as a judged outcome (recorded
+    as outcome='unknown'), never a machinery failure;
+  * the prompt orders evidence BEFORE verdict and names the enum;
+  * two more salvage dialects from the failure record: the
+    single-key criterion verdict ({"Gap G4": "FAIL"} — 23 failed
+    steps) and the suffixed status key ({"report_status": "PASS"});
+  * packet_too_large joins the machinery causes as a permanent
+    class (same payload, same failure — the repair step is the
+    remedy, via breakdown).
 """
 import argparse
 import json
@@ -64,6 +80,20 @@ def in_quiet_window(now=None):
     return 2 <= h < 5
 
 
+def _ordered_keys(keys):
+    """Evidence before verdict (2026-12-09, judge schema
+    hardening): the contract lists evidence first and the verdict
+    last, so the judge writes its grounds before its conclusion —
+    the ordering the LLM-as-judge practice prescribes (research row
+    109911 item 5) and the house default now follows. Contracts
+    without a verdict keep their authored order."""
+    if not keys or "verdict" not in keys:
+        return list(keys or [])
+    head = ["evidence"] if "evidence" in keys else []
+    mid = [k for k in keys if k not in ("evidence", "verdict")]
+    return head + mid + ["verdict"]
+
+
 def build_prompt(instruction, context, output_keys=None):
     """The prompt names the contract the gate enforces (Fix 1,
     2026-12-08). Until tonight the worker demanded output_keys of
@@ -71,11 +101,23 @@ def build_prompt(instruction, context, output_keys=None):
     failure class was manufactured in that gap. deep_split.py has
     pinned the exact keys in its instructions since 2026-10-28
     (measured: retries then passed first try); this is that pattern
-    applied at the worker, so every judgment creator benefits."""
-    if output_keys:
+    applied at the worker, so every judgment creator benefits.
+    Since 2026-12-09 the named keys are ordered evidence-first /
+    verdict-last, and a verdict contract also carries the enum
+    guidance: one criterion, evidence first, verdict one of
+    pass / fail / unknown, unknown only with its evidence."""
+    keys = _ordered_keys(output_keys)
+    if keys:
         contract = ("Reply with a single JSON object containing exactly "
-                    f"these output keys: {', '.join(output_keys)} — "
+                    f"these output keys: {', '.join(keys)} — "
                     "no prose, no markdown fences.")
+        if "verdict" in keys:
+            contract += (
+                " Judge only the single criterion in the instruction. "
+                "Write the evidence first and the verdict last; the "
+                "verdict must be one of pass, fail, unknown — use "
+                "unknown, with the evidence for why, when the "
+                "material is insufficient to judge.")
     else:
         contract = ("Reply with a single JSON object only — no prose, "
                     "no markdown fences.")
@@ -122,6 +164,30 @@ def extract_json(text):
 
 
 _PASS_WORDS = ("pass", "passed", "ok", "true", "yes")
+_FAIL_WORDS = ("fail", "failed", "failure", "no", "false", "not pass",
+               "negative")
+_UNKNOWN_WORDS = ("unknown", "needs review", "insufficient evidence",
+                  "inconclusive", "cannot determine", "undetermined")
+
+
+def _verdict_word(v):
+    """Classify one verdict-bearing VALUE onto the house enum
+    pass / fail / unknown (2026-12-09, judge schema hardening).
+    Booleans map directly; strings are case/underscore-normalized
+    and must land in a known word set — anything else returns None
+    (unrecognized) rather than being silently read as a fail,
+    which is what every non-pass string used to become at the
+    'verdict' key itself."""
+    if isinstance(v, bool):
+        return "pass" if v else "fail"
+    s = str(v).strip().lower().replace("_", " ")
+    if s in _PASS_WORDS:
+        return "pass"
+    if s in _UNKNOWN_WORDS:
+        return "unknown"
+    if s in _FAIL_WORDS:
+        return "fail"
+    return None
 
 
 def _normalize_verdict(parsed):
@@ -152,22 +218,28 @@ def _normalize_verdict(parsed):
     verdict = None
     conditions_evidence = None
     if "verdict" in parsed:
-        v = parsed["verdict"]
-        verdict = ("pass" if (v is True or str(v).strip().lower()
-                              in _PASS_WORDS) else "fail")
-    elif "status" in parsed:
+        # The house key is enum-validated (2026-12-09): a value
+        # outside the known word sets claims nothing here and the
+        # reply falls through to the other dialects / the re-ask,
+        # instead of every non-pass string silently becoming a
+        # fail. 'unknown' is a first-class verdict from tonight.
+        verdict = _verdict_word(parsed["verdict"])
+    if verdict is None and "status" in parsed:
         s = str(parsed["status"]).strip().lower()
         if s:
-            verdict = "pass" if s in _PASS_WORDS else "fail"
-    elif "result" in parsed:
+            verdict = ("unknown" if s.replace("_", " ")
+                       in _UNKNOWN_WORDS else
+                       "pass" if s in _PASS_WORDS else "fail")
+    if verdict is None and "result" in parsed:
         r = parsed["result"]
-        if isinstance(r, bool):
-            verdict = "pass" if r else "fail"
-        else:
-            s = str(r).strip().lower()
-            if s:
-                verdict = "pass" if s in _PASS_WORDS else "fail"
-    elif "pass" in parsed:
+        w = _verdict_word(r)
+        if w is not None:
+            verdict = w
+        elif isinstance(r, str) and r.strip():
+            # Permissive tail kept for this dialect: a snapshot's
+            # {"result": "STUCK"} is a rendered fail, as before.
+            verdict = "fail"
+    if verdict is None and "pass" in parsed:
         p = parsed["pass"]
         if isinstance(p, bool):
             verdict = "pass" if p else "fail"
@@ -175,8 +247,9 @@ def _normalize_verdict(parsed):
             s = str(p).strip().lower()
             if s:
                 verdict = "pass" if s in _PASS_WORDS else "fail"
-    elif any(k in parsed for k in ("conditions_held", "conditions_not_held",
-                                   "conditionsHeld", "conditionsFailed")):
+    if verdict is None and any(
+            k in parsed for k in ("conditions_held", "conditions_not_held",
+                                  "conditionsHeld", "conditionsFailed")):
         # camelCase aliases accepted 2026-12-08 (Fix 3a): a real
         # verdict (qa-sbos-site-rulings/article-format-live: 1 held,
         # 4 failed) was discarded because only snake_case was known.
@@ -192,6 +265,32 @@ def _normalize_verdict(parsed):
             conditions_evidence = (
                 "held: " + ", ".join(str(x) for x in held)
                 + "; not held: " + ", ".join(str(x) for x in not_held))
+    if verdict is None:
+        # Suffixed status dialect (2026-12-09): the verdict rides a
+        # key like report_status — {"report_status": "PASS",
+        # "details": {...}} failed as 'missing output keys' in the
+        # record. Exactly one such key with a classifiable string
+        # value counts; a value like "pending" classifies nothing.
+        suffixed = [k for k in parsed
+                    if isinstance(k, str) and k != "status"
+                    and k.lower().endswith("_status")
+                    and isinstance(parsed[k], str)
+                    and _verdict_word(parsed[k]) is not None]
+        if len(suffixed) == 1:
+            verdict = _verdict_word(parsed[suffixed[0]])
+    if verdict is None and len(parsed) == 1:
+        # Single-key criterion verdict (2026-12-09): a gap check's
+        # judge answers {"Gap G4": "FAIL"} — the criterion name is
+        # the key and the verdict is the whole reply (23 failed
+        # steps in the record carried exactly this shape). The key
+        # name becomes the evidence label; nothing is invented,
+        # and a multi-key reply stays ambiguous on purpose.
+        k = next(iter(parsed))
+        if isinstance(parsed[k], str):
+            w = _verdict_word(parsed[k])
+            if w is not None:
+                verdict = w
+                conditions_evidence = str(k)
     if verdict is None:
         # One level down: the verdict object nested under a wrapper key.
         # Only the unambiguous keys ("verdict"/"result") count here —
@@ -215,7 +314,7 @@ def _normalize_verdict(parsed):
     out["verdict"] = verdict
     if "evidence" not in out:
         ev = (conditions_evidence or out.get("reasons")
-              or out.get("reason"))
+              or out.get("reason") or out.get("rationale"))
         if ev is None:
             det = out.get("details")
             if isinstance(det, str):
@@ -226,7 +325,8 @@ def _normalize_verdict(parsed):
     return out
 
 
-MACHINERY_CAUSES = ("needs_payload", "missing_keys", "no_json", "timeout")
+MACHINERY_CAUSES = ("needs_payload", "missing_keys", "no_json", "timeout",
+                    "packet_too_large")
 
 
 def _is_timeout(e):
@@ -268,6 +368,13 @@ def _evaluate(raw, keys):
         return None
     normalized = _normalize_verdict(parsed)
     if normalized is not None:
+        if normalized.get("verdict") == "unknown" and not str(
+                normalized.get("evidence") or "").strip():
+            # The unknown escape (2026-12-09) is valid only WITH
+            # evidence: an unexplained 'unknown' is a non-answer
+            # and goes to the repair re-ask like any other unsound
+            # reply — it is never failed as machinery either.
+            return None
         omitted = [k for k in keys if k not in normalized]
         if omitted:
             normalized["missing_keys"] = omitted
@@ -283,8 +390,13 @@ def _defect(raw, keys):
     if parsed is None:
         return "it contained no JSON object"
     parts = []
-    if _normalize_verdict(parsed) is None and "verdict" in keys:
+    _n = _normalize_verdict(parsed)
+    if _n is None and "verdict" in keys:
         parts.append("it rendered no recognizable verdict")
+    if _n is not None and _n.get("verdict") == "unknown" and not str(
+            _n.get("evidence") or "").strip():
+        parts.append("it answered unknown without the evidence "
+                     "for why")
     missing = [k for k in keys if k not in parsed]
     if missing:
         parts.append(f"it was missing these keys: {', '.join(missing)}")
@@ -329,8 +441,8 @@ def judge(raw_call, instruction, context, keys, max_tokens,
         f"{instruction}\n\nCONTEXT:\n{context}\n\n"
         f"Your previous reply was unusable: {_defect(raw, keys)}. "
         "Reply again with a single JSON object containing exactly "
-        f"these output keys: {', '.join(keys)} — no prose, "
-        "no markdown fences.")
+        f"these output keys: {', '.join(_ordered_keys(keys))} — "
+        "no prose, no markdown fences.")
     try:
         raw2, usage2, dur2, n2 = _call_with_retry(
             raw_call, repair_prompt, max_tokens)
@@ -404,10 +516,15 @@ def run_step(row):
         _pulse_machinery(key, "needs_payload", why)
         return f"{key}: FAILED (bad payload)"
     if len(instruction) + len(context) > MAX_PACKET_CHARS:
+        # Permanent class (2026-12-09): the same payload fails the
+        # same way every time — the remedy is breakdown, raised as
+        # a repair case, not another identical call.
+        why = "packet too large — needs breakdown"
         _finish(key, "failed",
-                {"why": "packet too large — needs breakdown",
-                 "cause": "packet_too_large",
+                {"why": why, "cause": "packet_too_large",
+                 "permanent": True,
                  "chars": len(instruction) + len(context)})
+        _pulse_machinery(key, "packet_too_large", why)
         return f"{key}: FAILED (packet too large — needs breakdown)"
     outcome = judge(_raw_call, instruction, context, keys, max_tokens)
     cost = {"usage": outcome.get("usage") or {},
@@ -417,11 +534,19 @@ def run_step(row):
     if outcome["ok"]:
         result = {"parsed": outcome["parsed"], "raw_tail": raw[-500:],
                   **cost}
+        if outcome["parsed"].get("verdict") == "unknown":
+            # The unknown escape (2026-12-09): a judged outcome,
+            # recorded on the result so the QA collect path can
+            # honor it — done, not a machinery failure.
+            result["outcome"] = "unknown"
         if outcome.get("repaired"):
             result["repaired"] = True
             result["first_raw_tail"] = (outcome.get("first_raw")
                                         or "")[-500:]
         _finish(key, "done", result)
+        if result.get("outcome") == "unknown":
+            return (f"{key}: DONE (verdict unknown — insufficient "
+                    "evidence, recorded as outcome)")
         if outcome.get("normalized"):
             return (f"{key}: DONE (verdict "
                     f"{outcome['parsed']['verdict']}, dialect-normalized"
@@ -490,6 +615,19 @@ def dialect_test():
         # 2026-12-08 (Fix 3a): the camelCase conditions dialect.
         ({"conditionsHeld": ["a"], "conditionsFailed": []}, "pass"),
         ({"conditionsHeld": ["a"], "conditionsFailed": ["b"]}, "fail"),
+        # 2026-12-09 (judge hardening): the unknown verdict, at the
+        # house key and in the result dialect.
+        ({"verdict": "unknown", "evidence": "no records either way"},
+         "unknown"),
+        ({"verdict": "UNKNOWN", "evidence": "thin"}, "unknown"),
+        ({"result": "insufficient_evidence", "evidence": "no data"},
+         "unknown"),
+        # 2026-12-09: the single-key criterion verdict (23 failed
+        # steps in the record) and the suffixed status key.
+        ({"Gap G4": "FAIL"}, "fail"),
+        ({"Gap G7": "PASS"}, "pass"),
+        ({"report_status": "PASS", "details": {"a": 1}}, "pass"),
+        ({"report_status": "FAIL", "details": "not live"}, "fail"),
     ]
     for raw_in, want in dialect_cases:
         got = _normalize_verdict(raw_in)
@@ -499,6 +637,15 @@ def dialect_test():
     assert ev["evidence"] == "factcheck output missing", ev
     assert _normalize_verdict(
         {"improvement": "Introduce a quiet-pain detector"}) is None
+    # 2026-12-09 negatives: a multi-key criterion map is ambiguous,
+    # a non-verdict *_status value classifies nothing, and a
+    # garbage string at the verdict key is unrecognized now —
+    # it used to be silently read as a fail.
+    assert _normalize_verdict(
+        {"Gap G4": "FAIL", "Gap G5": "PASS"}) is None
+    assert _normalize_verdict({"report_status": "pending"}) is None
+    assert _normalize_verdict(
+        {"verdict": "banana", "evidence": "x"}) is None
     # Ambiguous or verdict-free nested shapes stay unrecognized.
     assert _normalize_verdict(
         {"a": {"result": "PASS"}, "b": {"result": "FAIL"}}) is None
@@ -519,7 +666,8 @@ def dialect_test():
     # repaired by ONE re-ask (Fix 3); a twice-bad reply fails
     # cause-coded; a timeout is retried once (Fix 4).
     p = build_prompt("Judge it.", "ctx", ["verdict", "evidence"])
-    assert "exactly these output keys: verdict, evidence" in p, p
+    assert "exactly these output keys: evidence, verdict" in p, p
+    assert "one of pass, fail, unknown" in p, p
 
     def stub_factory(replies):
         state = {"i": 0}
@@ -556,6 +704,23 @@ def dialect_test():
     assert not out["ok"] and out["cause"] == "timeout", out
     print("JUDGE_OK (keys pinned in prompt; camelCase salvaged; "
           "one repair re-ask; one timeout retry; causes coded)")
+    # 2026-12-09 (judge hardening): unknown WITH evidence is a
+    # completed judgment in ONE call — no re-ask spent, no failure;
+    # unknown WITHOUT evidence is a non-answer and earns the one
+    # repair re-ask, after which a sound reply completes.
+    out = judge(stub_factory(
+        ['{"verdict": "unknown", "evidence": "no records exist"}']),
+        "Judge it.", "ctx", ["verdict", "evidence"], 100)
+    assert out["ok"] and out["parsed"]["verdict"] == "unknown" \
+        and not out["repaired"] and out["attempts"] == 1, out
+    out = judge(stub_factory(
+        ['{"verdict": "unknown"}',
+         '{"verdict": "unknown", "evidence": "searched, nothing"}']),
+        "Judge it.", "ctx", ["verdict", "evidence"], 100)
+    assert out["ok"] and out["repaired"] \
+        and out["parsed"]["verdict"] == "unknown", out
+    print("UNKNOWN_OK (unknown+evidence completes in one call; "
+          "unknown without evidence is re-asked, never failed)")
     return 0
 
 

@@ -116,10 +116,15 @@ def run_step(row):
         mw._pulse_machinery(key, "needs_payload", why, actor=ACTOR)
         return f"{key}: FAILED (bad payload)"
     if len(instruction) + len(context) > MAX_PACKET_CHARS:
+        # Permanent class (2026-12-09), as in the morpheus worker:
+        # the same payload fails the same way every time — the
+        # remedy is breakdown, raised as a repair case.
+        why = "packet too large — needs breakdown"
         _finish(key, "failed",
-                {"why": "packet too large — needs breakdown",
-                 "cause": "packet_too_large",
+                {"why": why, "cause": "packet_too_large",
+                 "permanent": True,
                  "chars": len(instruction) + len(context)})
+        mw._pulse_machinery(key, "packet_too_large", why, actor=ACTOR)
         return f"{key}: FAILED (packet too large — needs breakdown)"
     outcome = mw.judge(_raw_call, instruction, context, keys,
                        max_tokens, call_label="sonic")
@@ -130,11 +135,19 @@ def run_step(row):
     if outcome["ok"]:
         result = {"parsed": outcome["parsed"], "raw_tail": raw[-500:],
                   **cost}
+        if outcome["parsed"].get("verdict") == "unknown":
+            # The unknown escape (2026-12-09, shared judge()): a
+            # judged outcome, recorded on the result — done, not a
+            # machinery failure.
+            result["outcome"] = "unknown"
         if outcome.get("repaired"):
             result["repaired"] = True
             result["first_raw_tail"] = (outcome.get("first_raw")
                                         or "")[-500:]
         _finish(key, "done", result)
+        if result.get("outcome") == "unknown":
+            return (f"{key}: DONE (verdict unknown — insufficient "
+                    "evidence, recorded as outcome)")
         if outcome.get("normalized"):
             return (f"{key}: DONE (verdict "
                     f"{outcome['parsed']['verdict']}, dialect-normalized"

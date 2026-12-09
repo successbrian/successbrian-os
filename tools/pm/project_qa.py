@@ -159,6 +159,20 @@ def add_check(cur, project, check_key, title, check_type, spec, interval_s):
                 "judgment check spec has no instruction "
                 "(instruction/judge/prompt) — refusing to register a "
                 "check that can only fail as a malformed judgment step")
+        # Same door, second leaf (2026-12-09): output_keys must be
+        # a non-empty list of key names. A string or empty list
+        # manufactures malformed steps at the worker — a permanent
+        # definition error, refused here like the missing
+        # instruction above.
+        keys = spec.get("output_keys")
+        if keys is not None and (
+                not isinstance(keys, list) or not keys
+                or any(not isinstance(k, str) or not k.strip()
+                       for k in keys)):
+            raise ValueError(
+                "judgment check spec output_keys must be a non-empty "
+                "list of key names — refusing to register a check "
+                "whose steps would be malformed at the worker")
     cur.execute(
         """INSERT INTO successbrian_os.pm_project_checks
              (project_key, check_key, title, check_type, spec, interval_s,
@@ -289,7 +303,14 @@ def _judgment_verdict(result):
     v = parsed.get("verdict")
     if isinstance(v, bool):
         return "pass" if v else "fail"
-    return ("pass" if str(v).strip().lower()
+    s = str(v).strip().lower().replace("_", " ")
+    if s in ("unknown", "needs review", "insufficient evidence",
+             "inconclusive", "cannot determine", "undetermined"):
+        # The unknown escape (2026-12-09): a judged outcome in the
+        # house enum, returned as itself so the collect path can
+        # record it — never folded into fail.
+        return "unknown"
+    return ("pass" if s
             in ("pass", "passed", "ok", "true", "yes") else "fail")
 
 
@@ -367,7 +388,8 @@ def _machinery_cause(result):
     if not isinstance(result, dict):
         return None
     cause = result.get("cause")
-    if cause in ("needs_payload", "missing_keys", "timeout"):
+    if cause in ("needs_payload", "missing_keys", "timeout",
+                 "packet_too_large"):
         return cause
     why = str(result.get("why") or "")
     if "needs payload" in why or "check spec has no instruction" in why:
@@ -376,7 +398,20 @@ def _machinery_cause(result):
         return "missing_keys"
     if "TimeoutError" in why or "timed out" in why:
         return "timeout"
+    if "packet too large" in why:
+        return "packet_too_large"
     return None
+
+
+# Permanent causes (2026-12-09): definition errors — the step or
+# the spec itself is malformed, so the same filing fails the same
+# way forever. needs_payload (missing instruction/keys, malformed
+# spec) and packet_too_large (deterministic on the payload) are
+# permanent; missing_keys / no_json / timeout are transient
+# machinery weather. The budget treats the two classes
+# differently: a permanent failure is never re-filed while its
+# repair step stands.
+PERMANENT_CAUSES = ("needs_payload", "packet_too_large")
 
 
 def _pulse_machinery(check, cause, step_key):
@@ -408,24 +443,39 @@ def _machinery_budget_exhausted(cur, check):
     is the intervention, and the next due run files one probe."""
     cur.execute(
         """SELECT status, detail FROM successbrian_os.pm_project_qa_runs
-            WHERE check_id=%s AND status IN ('pass','fail')
+            WHERE check_id=%s AND status IN ('pass','fail','unknown')
             ORDER BY id DESC LIMIT 12""", (check["id"],))
     streak = 0
+    latest_cause = None
     for r in cur.fetchall():
         st = r["status"] if isinstance(r, dict) else r[0]
         d = r["detail"] if isinstance(r, dict) else r[1]
-        if st == "fail" and _machinery_cause(
-                (d or {}).get("result") or d or {}):
+        cause = _machinery_cause((d or {}).get("result") or d or {})
+        if st == "fail" and cause:
             streak += 1
+            if latest_cause is None:
+                latest_cause = cause
         else:
+            # Any judged outcome — pass, a judged fail, or an
+            # unknown verdict (2026-12-09) — breaks the machinery
+            # streak: the machinery demonstrably worked.
             break
-    if streak < 3:
+    if streak < 1:
         return False
     cur.execute(
         "SELECT 1 FROM successbrian_os.pm_steps WHERE step_key=%s "
         "AND status IN ('queued','running','held_brian')",
         (repair_step_key(check),))
-    return cur.fetchone() is not None
+    if cur.fetchone() is None:
+        return False
+    if latest_cause in PERMANENT_CAUSES:
+        # Never-retry class (2026-12-09): ONE permanent failure
+        # with the repair step standing blocks all further filing
+        # — re-filing a definition error only re-buys the same
+        # failure. The closed-repair-step probe path above still
+        # applies once the repair is worked.
+        return True
+    return streak >= 3
 
 
 def run_judgment_check(check, spec):
@@ -475,8 +525,14 @@ def run_judgment_check(check, spec):
                 (status, json.dumps(detail), run_id))
             if status == "fail":
                 on_fail(cur, check, detail)
-            else:
+            elif status == "pass":
                 on_pass(cur, check)
+            # status 'unknown' (2026-12-09): a judged outcome, not
+            # a failure — no repair step is filed or closed for
+            # it, the machinery budget is untouched (the run row
+            # updated above breaks any streak as a judged outcome),
+            # and last_status records 'unknown' as the terminal
+            # verdict it is.
             mark_check(cur, check, status, advance=True)
             c.commit()
             c.close()
@@ -499,11 +555,11 @@ def run_judgment_check(check, spec):
     # Specs were written over months with three spellings for the
     # same instruction (instruction/judge/prompt), and most never
     # named output_keys. Map the spellings; default the house
-    # contract verdict+evidence (what the passing judgment
-    # checks return).
+    # contract evidence+verdict (evidence before verdict since
+    # 2026-12-09 — the judge writes its grounds first).
     instruction = (spec.get("instruction") or spec.get("judge")
                    or spec.get("prompt") or "")
-    output_keys = spec.get("output_keys") or ["verdict", "evidence"]
+    output_keys = spec.get("output_keys") or ["evidence", "verdict"]
     # Failure budget (Fix 5): a check whose machinery failures hit
     # the cap files nothing until its repair step is worked.
     if _machinery_budget_exhausted(cur, check):
@@ -518,6 +574,21 @@ def run_judgment_check(check, spec):
         c.commit()
         c.close()
         return "blocked", detail
+    if isinstance(output_keys, list) and output_keys and any(
+            not isinstance(k, str) or not k.strip() for k in output_keys):
+        # Malformed contract in an existing spec (2026-12-09):
+        # filing it would manufacture a malformed step at the
+        # worker. Same treatment as the missing instruction
+        # below — a permanent definition failure standing on the
+        # check's repair step, never a fresh judgment step.
+        detail = {"why": "check spec output_keys malformed",
+                  "cause": "needs_payload", "permanent": True}
+        record_run(cur, check["id"], "fail", detail)
+        on_fail(cur, check, detail)
+        mark_check(cur, check, "fail", advance=True)
+        c.commit()
+        c.close()
+        return "fail", detail
     if not str(instruction).strip():
         # Definition failure (Fix 2, 2026-12-08): a spec with no
         # instruction spelling used to file an empty judgment step
@@ -525,8 +596,11 @@ def run_judgment_check(check, spec):
         # judgment failure. The failure belongs to the broken
         # definition: record it here, once per cycle, and let
         # on_fail raise the repair step against the check itself.
+        # Marked permanent (2026-12-09): after the first recorded
+        # failure the budget gate above blocks re-recording while
+        # the repair step stands — the repair step is the record.
         detail = {"why": "check spec has no instruction",
-                  "cause": "needs_payload"}
+                  "cause": "needs_payload", "permanent": True}
         record_run(cur, check["id"], "fail", detail)
         on_fail(cur, check, detail)
         mark_check(cur, check, "fail", advance=True)
@@ -675,6 +749,83 @@ def selftest():
     assert cur.fetchone()["n"] == 0, "budget-blocked check filed a step"
     print("PASS machinery failure budget blocks re-filing at 3, "
           "repair step standing (Fix 5)")
+    # 2026-12-09 (judge hardening): add_check refuses a non-list
+    # output_keys at the same door as the missing instruction.
+    try:
+        add_check(cur, tag, "bad-keys", "string output_keys judge",
+                  "judgment", {"instruction": "Judge the thing.",
+                               "output_keys": "verdict"}, 0)
+        raise AssertionError(
+            "add_check accepted a string output_keys spec")
+    except ValueError:
+        print("PASS add_check refuses a non-list output_keys "
+              "(permanent class kept out at the door)")
+    # Permanent cause (2026-12-09): ONE needs_payload terminal
+    # failure with the repair step standing blocks re-filing —
+    # the transient cap of 3 does not apply to definition errors.
+    pid = add_check(cur, tag, "perm-judge", "permanent-failure judge",
+                    "judgment",
+                    {"instruction": "Judge the thing.",
+                     "output_keys": ["verdict", "evidence"]}, 0)
+    cur.execute("SELECT * FROM successbrian_os.pm_project_checks "
+                "WHERE id=%s", (pid,))
+    pcheck = dict(cur.fetchone())
+    record_run(cur, pid, "fail",
+               {"result": {"why": "judgment step needs "
+                                  "payload.instruction and "
+                                  "payload.output_keys",
+                           "cause": "needs_payload",
+                           "permanent": True}})
+    on_fail(cur, pcheck, {"why": "needs payload"})
+    c.commit()
+    pstatus, _pdetail = run_judgment_check(
+        pcheck, {"instruction": "Judge the thing.",
+                 "output_keys": ["verdict", "evidence"]})
+    assert pstatus == "blocked", pstatus
+    cur.execute(
+        "SELECT count(*) AS n FROM successbrian_os.pm_steps "
+        "WHERE step_key LIKE %s", (f"qa-{tag}-perm-judge-%",))
+    assert cur.fetchone()["n"] == 0, "permanent-cause check re-filed"
+    print("PASS permanent cause blocks re-filing at ONE failure, "
+          "repair step standing (never-retry class)")
+    # Unknown verdict (2026-12-09): a done step whose judge
+    # answered unknown+evidence collects as 'unknown' — no repair
+    # step filed, last_status records the unknown verdict.
+    uid = add_check(cur, tag, "unknown-judge", "unknown-verdict judge",
+                    "judgment",
+                    {"instruction": "Judge the thing.",
+                     "output_keys": ["verdict", "evidence"]}, 0)
+    cur.execute("SELECT * FROM successbrian_os.pm_project_checks "
+                "WHERE id=%s", (uid,))
+    ucheck = dict(cur.fetchone())
+    c.commit()
+    ustatus, udetail = run_judgment_check(
+        ucheck, {"instruction": "Judge the thing.",
+                 "output_keys": ["verdict", "evidence"]})
+    assert ustatus == "queued", ustatus
+    c2 = dict_conn()
+    cur2 = c2.cursor()
+    pm_core.finish(cur2, udetail["filed_step"], "done",
+                   {"parsed": {"verdict": "unknown",
+                               "evidence": "no records exist "
+                                           "either way"},
+                    "outcome": "unknown"})
+    c2.commit()
+    c2.close()
+    ustatus, _udetail = run_judgment_check(
+        ucheck, {"instruction": "Judge the thing.",
+                 "output_keys": ["verdict", "evidence"]})
+    assert ustatus == "unknown", ustatus
+    cur.execute("SELECT 1 FROM successbrian_os.pm_steps "
+                "WHERE step_key=%s", (f"qa-fail-{tag}-unknown-judge",))
+    assert cur.fetchone() is None, \
+        "unknown verdict filed a repair step"
+    cur.execute("SELECT last_status FROM "
+                "successbrian_os.pm_project_checks WHERE id=%s",
+                (uid,))
+    assert cur.fetchone()["last_status"] == "unknown"
+    print("PASS unknown verdict collects as 'unknown' — done, no "
+          "repair step, no machinery failure")
     ev = gather_evidence({"evidence_cmd":
                           ["python3", "-c", "print('ev-ok')"]})
     assert "ev-ok" in ev and "LIVE EVIDENCE" in ev, ev
@@ -695,6 +846,8 @@ def selftest():
                 "WHERE project_key=%s", (tag,))
     cur.execute("DELETE FROM successbrian_os.pm_steps WHERE step_key LIKE %s",
                 (f"qa-fail-{tag}-%",))
+    cur.execute("DELETE FROM successbrian_os.pm_steps WHERE step_key LIKE %s",
+                (f"qa-{tag}-%",))
     cur.execute("DELETE FROM successbrian_os.pm_decisions "
                 "WHERE decision LIKE %s", (f"%{tag}%",))
     c.commit()
@@ -703,7 +856,9 @@ def selftest():
 
 
 def check_last_status_terminal():
-    """B27 probe: last_status must be the last TERMINAL verdict. Prints
+    """B27 probe: last_status must be the last TERMINAL verdict
+    ('unknown' counts as terminal since 2026-12-09 — it is a judged
+    verdict in the house enum). Prints
     LAST_STATUS_TERMINAL_OK when no check hides a terminal fail behind
     a non-fail last_status (the 'queued' stamp did exactly this to
     check 502 on 2026-11-23); exits 1 with the offending ids otherwise.
@@ -718,11 +873,12 @@ def check_last_status_terminal():
               AND c.last_status IS DISTINCT FROM 'fail'
               AND EXISTS (SELECT 1 FROM successbrian_os.pm_project_qa_runs r
                            WHERE r.check_id = c.id
-                             AND r.status IN ('pass', 'fail')
+                             AND r.status IN ('pass', 'fail', 'unknown')
                              AND r.ran_at = (SELECT max(ran_at)
                                                FROM successbrian_os.pm_project_qa_runs
                                               WHERE check_id = c.id
-                                                AND status IN ('pass', 'fail'))
+                                                AND status IN ('pass', 'fail',
+                                                             'unknown'))
                              AND r.status = 'fail')""")
     bad = [r["id"] if isinstance(r, dict) else r[0]
            for r in cur.fetchall()]

@@ -41,11 +41,19 @@ def render(cur):
         """SELECT status, count(*) AS n FROM successbrian_os.pm_steps
             GROUP BY status ORDER BY status""")
     step_counts = cur.fetchall()
+    # Activity is ordered by finished_at — the true completion
+    # time — never updated_at (Fix 9, 2026-12-08): maintenance
+    # passes rewrite updated_at in bulk (1,428 rows shared one
+    # updated_at on 2026-12-08 06:07), and windowing or ordering
+    # failures by it manufactured a false "162 failures today"
+    # signal that night. Unfinished rows (running/held) fall back
+    # to updated_at for display and sort last.
     cur.execute(
-        """SELECT step_key, title, status, actor, updated_at
+        """SELECT step_key, title, status, actor, finished_at, updated_at
              FROM successbrian_os.pm_steps
             WHERE status IN ('running','done','failed','held_brian')
-            ORDER BY updated_at DESC LIMIT 15""")
+            ORDER BY finished_at DESC NULLS LAST, updated_at DESC
+            LIMIT 15""")
     activity = cur.fetchall()
 
     def esc(x):
@@ -60,7 +68,8 @@ def render(cur):
         for d in decisions)
     counts = " · ".join(f"{esc(s['status'])}: {s['n']}" for s in step_counts)
     acts = "\n".join(
-        f"<tr><td>{a['updated_at']:%m-%d %H:%M}</td><td>{esc(a['status'])}</td>"
+        f"<tr><td>{(a['finished_at'] or a['updated_at']):%m-%d %H:%M}</td>"
+        f"<td>{esc(a['status'])}</td>"
         f"<td>{esc(a['title'])}</td><td>{esc(a['actor'])}</td></tr>"
         for a in activity)
     now = datetime.now().strftime("%a %Y-%m-%d %H:%M CT")

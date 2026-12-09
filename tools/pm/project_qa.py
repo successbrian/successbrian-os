@@ -30,6 +30,7 @@ import time
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import pm_core  # noqa: E402
 
 REPO = os.path.expanduser("~/successbrian-os")
@@ -144,6 +145,20 @@ def _schedule_proving(cur, key, title, description, registrar):
 
 
 def add_check(cur, project, check_key, title, check_type, spec, interval_s):
+    if check_type == "judgment":
+        # Creator-side validation (Fix 2, 2026-12-08): a judgment
+        # check with no instruction spelling can only ever produce
+        # malformed judgment steps — the 81 needs-payload failures
+        # of Oct-Nov 2026 were born at this door. Refuse it here,
+        # where the definition is written, not at the worker.
+        spec = spec or {}
+        instruction = (spec.get("instruction") or spec.get("judge")
+                       or spec.get("prompt") or "")
+        if not str(instruction).strip():
+            raise ValueError(
+                "judgment check spec has no instruction "
+                "(instruction/judge/prompt) — refusing to register a "
+                "check that can only fail as a malformed judgment step")
     cur.execute(
         """INSERT INTO successbrian_os.pm_project_checks
              (project_key, check_key, title, check_type, spec, interval_s,
@@ -340,6 +355,79 @@ def gather_evidence(spec):
             f"{body}")
 
 
+def _machinery_cause(result):
+    """Classify a finished judgment step's result into a machinery
+    cause (2026-12-08 fix stack), or None. Machinery classes are
+    the failures of the MACHINERY, not of the judged claim:
+    needs_payload (permanent — the step was malformed), missing_keys
+    (the reply broke the output contract), timeout (the call never
+    returned). Judged verdicts are not machinery failures and never
+    classify. New results carry an explicit cause (worker, 2026-12-08);
+    older rows classify by their why-string."""
+    if not isinstance(result, dict):
+        return None
+    cause = result.get("cause")
+    if cause in ("needs_payload", "missing_keys", "timeout"):
+        return cause
+    why = str(result.get("why") or "")
+    if "needs payload" in why or "check spec has no instruction" in why:
+        return "needs_payload"
+    if why.startswith("missing output keys"):
+        return "missing_keys"
+    if "TimeoutError" in why or "timed out" in why:
+        return "timeout"
+    return None
+
+
+def _pulse_machinery(check, cause, step_key):
+    """One clerk_checkins pulse per machinery-class judgment
+    failure (Fix 6, 2026-12-08) — Lyra reads that table; a failed
+    step row alone never reached her. Best-effort."""
+    try:
+        import sbos_common
+        sbos_common.pulse(
+            "project-qa",
+            f"machinery failure [{cause}] "
+            f"{check['project_key']}/{check['check_key']} "
+            f"(step {step_key})",
+            {"class": "machinery", "cause": cause,
+             "check": f"{check['project_key']}/{check['check_key']}",
+             "step_key": step_key})
+    except Exception:
+        pass
+
+
+def _machinery_budget_exhausted(cur, check):
+    """Cause-coded failure budget per check (Fix 5, 2026-12-08):
+    THREE consecutive machinery-class terminal failures block any
+    further judgment filing for the check — one defect must not
+    cost one model call per interval forever (the gamma roundtrip
+    check re-burned a 900 s timeout across three weeks). Judged
+    verdicts never count toward the budget. Blocked only while the
+    check's deduped repair step stands open: a closed repair step
+    is the intervention, and the next due run files one probe."""
+    cur.execute(
+        """SELECT status, detail FROM successbrian_os.pm_project_qa_runs
+            WHERE check_id=%s AND status IN ('pass','fail')
+            ORDER BY id DESC LIMIT 12""", (check["id"],))
+    streak = 0
+    for r in cur.fetchall():
+        st = r["status"] if isinstance(r, dict) else r[0]
+        d = r["detail"] if isinstance(r, dict) else r[1]
+        if st == "fail" and _machinery_cause(
+                (d or {}).get("result") or d or {}):
+            streak += 1
+        else:
+            break
+    if streak < 3:
+        return False
+    cur.execute(
+        "SELECT 1 FROM successbrian_os.pm_steps WHERE step_key=%s "
+        "AND status IN ('queued','running','held_brian')",
+        (repair_step_key(check),))
+    return cur.fetchone() is not None
+
+
 def run_judgment_check(check, spec):
     """Judgment checks manage their own short-lived connection and
     persist their own outcome; returns (status, detail) where status
@@ -371,6 +459,10 @@ def run_judgment_check(check, spec):
             else:
                 status = "pass" if st == "done" else "fail"
             detail = {"judgment_step": step_key, "result": result}
+            if status == "fail":
+                cause = _machinery_cause(result)
+                if cause:
+                    _pulse_machinery(check, cause, step_key)
             # Close out the queued run row in place. Inserting a
             # fresh outcome row leaves the queued row behind, and
             # the next due run re-collects the same finished step
@@ -408,12 +500,39 @@ def run_judgment_check(check, spec):
     # same instruction (instruction/judge/prompt), and most never
     # named output_keys. Map the spellings; default the house
     # contract verdict+evidence (what the passing judgment
-    # checks return). Specs with no instruction spelling at
-    # all still file empty and fail loudly — they need a
-    # written instruction, not a silent default.
+    # checks return).
     instruction = (spec.get("instruction") or spec.get("judge")
                    or spec.get("prompt") or "")
     output_keys = spec.get("output_keys") or ["verdict", "evidence"]
+    # Failure budget (Fix 5): a check whose machinery failures hit
+    # the cap files nothing until its repair step is worked.
+    if _machinery_budget_exhausted(cur, check):
+        detail = {"why": "machinery failure budget exhausted — "
+                         "judgment step not filed",
+                  "cause": "machinery_budget"}
+        record_run(cur, check["id"], "blocked", detail)
+        # Advance the due time WITHOUT touching last_status: a
+        # blocked check's last terminal verdict stands as-is.
+        mark_check(cur, check, check["last_status"] or "fail",
+                   advance=True)
+        c.commit()
+        c.close()
+        return "blocked", detail
+    if not str(instruction).strip():
+        # Definition failure (Fix 2, 2026-12-08): a spec with no
+        # instruction spelling used to file an empty judgment step
+        # that failed at the worker, every cycle, as a fake
+        # judgment failure. The failure belongs to the broken
+        # definition: record it here, once per cycle, and let
+        # on_fail raise the repair step against the check itself.
+        detail = {"why": "check spec has no instruction",
+                  "cause": "needs_payload"}
+        record_run(cur, check["id"], "fail", detail)
+        on_fail(cur, check, detail)
+        mark_check(cur, check, "fail", advance=True)
+        c.commit()
+        c.close()
+        return "fail", detail
     step_key = f"qa-{check['project_key']}-{check['check_key']}-{int(time.time())}"
     context = spec.get("context", "")
     evidence = gather_evidence(spec)
@@ -521,6 +640,41 @@ def selftest():
         (f"qa-fail-{tag}-bad-cmd",))
     assert cur.fetchone() is not None, "repair step not filed on QA failure"
     print("PASS QA failure filed a repair step in the PM")
+    # 2026-12-08 fix stack: add_check refuses an instruction-less
+    # judgment spec at the door (Fix 2).
+    try:
+        add_check(cur, tag, "no-instr", "instruction-less judgment",
+                  "judgment", {"output_keys": ["verdict"]}, 0)
+        raise AssertionError(
+            "add_check accepted an instruction-less judgment spec")
+    except ValueError:
+        print("PASS add_check refuses a judgment spec with no "
+              "instruction (Fix 2)")
+    # Failure budget (Fix 5): three consecutive machinery-class
+    # terminal failures + an open repair step = no new filing.
+    bid = add_check(cur, tag, "blocked-judge", "budget-blocked judge",
+                    "judgment",
+                    {"instruction": "Judge the thing.",
+                     "output_keys": ["verdict", "evidence"]}, 0)
+    cur.execute("SELECT * FROM successbrian_os.pm_project_checks "
+                "WHERE id=%s", (bid,))
+    bcheck = dict(cur.fetchone())
+    for _ in range(3):
+        record_run(cur, bid, "fail",
+                   {"result": {"why": "missing output keys: "
+                                      "['verdict']"}})
+    on_fail(cur, bcheck, {"why": "missing output keys: ['verdict']"})
+    c.commit()
+    bstatus, _bdetail = run_judgment_check(
+        bcheck, {"instruction": "Judge the thing.",
+                 "output_keys": ["verdict", "evidence"]})
+    assert bstatus == "blocked", bstatus
+    cur.execute(
+        "SELECT count(*) AS n FROM successbrian_os.pm_steps "
+        "WHERE step_key LIKE %s", (f"qa-{tag}-blocked-judge-%",))
+    assert cur.fetchone()["n"] == 0, "budget-blocked check filed a step"
+    print("PASS machinery failure budget blocks re-filing at 3, "
+          "repair step standing (Fix 5)")
     ev = gather_evidence({"evidence_cmd":
                           ["python3", "-c", "print('ev-ok')"]})
     assert "ev-ok" in ev and "LIVE EVIDENCE" in ev, ev
@@ -623,8 +777,15 @@ def main(argv=None):
                          args.owner, args.description, args.registrar)
         print(f"registered project {args.key}")
     elif args.cmd == "add-check":
-        cid = add_check(cur, args.project, args.key, args.title, args.type,
-                        json.loads(args.spec), args.interval_min * 60)
+        try:
+            cid = add_check(cur, args.project, args.key, args.title,
+                            args.type, json.loads(args.spec),
+                            args.interval_min * 60)
+        except ValueError as e:
+            c.rollback()
+            c.close()
+            print(f"refused: {e}")
+            return 1
         print(f"check {cid} added to {args.project}")
     elif args.cmd == "list":
         cur.execute(

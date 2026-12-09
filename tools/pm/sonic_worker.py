@@ -21,8 +21,10 @@ Rules enforced in code, not in prompts (mirrored from morpheus_worker):
     named output key, with verdict dialects normalized onto the house
     contract {verdict, evidence} (shared _normalize_verdict — see
     morpheus_worker; a judge that rendered a verdict must not fail
-    for dialect). Unparseable or verdict-less output FAILS the step —
-    the worker never guesses or patches.
+    for dialect). The shared judge() names the keys in the prompt,
+    salvages deterministically, and re-asks ONCE naming the defect;
+    output still unsound after that FAILS the step — the worker
+    never guesses or patches a verdict itself (2026-12-08).
   * QUIET WINDOW: no model calls 02:00-05:00 (board window doctrine).
   * CONNECTION DISCIPLINE: no database connection is ever held open
     across a model call. Fetch, close, call, then finish on a fresh
@@ -59,10 +61,10 @@ MAX_PACKET_CHARS = 24000  # ~6k tokens: one question, one small packet
 ACTOR = "sonic-worker"
 
 
-def call_sonic(instruction, context, max_tokens):
-    prompt = (
-        f"{instruction}\n\nCONTEXT:\n{context}\n\n"
-        "Reply with a single JSON object only — no prose, no markdown fences.")
+def _raw_call(prompt, max_tokens):
+    """One Sonic call. Returns (content, usage, duration_s) — the
+    raw-call shape morpheus_worker.judge consumes, so both workers
+    run the identical contract machinery (2026-12-08 fix stack)."""
     body = json.dumps({
         "model": MODEL,
         "messages": [{"role": "user", "content": prompt}],
@@ -71,9 +73,16 @@ def call_sonic(instruction, context, max_tokens):
     }).encode()
     req = urllib.request.Request(ENDPOINT, data=body,
                                  headers={"Content-Type": "application/json"})
+    t0 = time.time()
     with urllib.request.urlopen(req, timeout=900) as r:
         data = json.loads(r.read().decode())
-    return data["choices"][0]["message"]["content"]
+    return (data["choices"][0]["message"]["content"],
+            data.get("usage") or {}, round(time.time() - t0, 2))
+
+
+def call_sonic(instruction, context, max_tokens, output_keys=None):
+    return _raw_call(mw.build_prompt(instruction, context, output_keys),
+                     max_tokens)
 
 
 def _finish(key, status, result):
@@ -98,43 +107,50 @@ def run_step(row):
     keys = payload.get("output_keys") or []
     max_tokens = int(payload.get("max_tokens", 800))
     if not instruction or not keys:
-        _finish(key, "failed",
-                {"why": "judgment step needs payload.instruction and "
-                        "payload.output_keys"})
+        # Permanent class (cause-coded 2026-12-08), as in the
+        # morpheus worker: the step itself is malformed.
+        why = ("judgment step needs payload.instruction and "
+               "payload.output_keys")
+        _finish(key, "failed", {"why": why, "cause": "needs_payload",
+                                "permanent": True})
+        mw._pulse_machinery(key, "needs_payload", why, actor=ACTOR)
         return f"{key}: FAILED (bad payload)"
     if len(instruction) + len(context) > MAX_PACKET_CHARS:
         _finish(key, "failed",
                 {"why": "packet too large — needs breakdown",
+                 "cause": "packet_too_large",
                  "chars": len(instruction) + len(context)})
         return f"{key}: FAILED (packet too large — needs breakdown)"
-    try:
-        raw = call_sonic(instruction, context, max_tokens)
-    except Exception as e:
-        _finish(key, "failed",
-                {"why": f"sonic call: {type(e).__name__}: {e}"})
-        return f"{key}: FAILED (call error)"
-    parsed = mw.extract_json(raw)
-    if parsed is None:
-        _finish(key, "failed",
-                {"why": "no JSON object in reply", "raw_tail": raw[-1000:]})
-        return f"{key}: FAILED (no JSON)"
-    normalized = mw._normalize_verdict(parsed)
-    if normalized is not None:
-        omitted = [k for k in keys if k not in normalized]
-        if omitted:
-            normalized["missing_keys"] = omitted
-        _finish(key, "done", {"parsed": normalized,
-                              "raw_tail": raw[-500:]})
-        return (f"{key}: DONE (verdict {normalized['verdict']}, "
-                f"dialect-normalized)")
-    missing = [k for k in keys if k not in parsed]
-    if missing:
-        _finish(key, "failed",
-                {"why": f"missing output keys: {missing}",
-                 "raw_tail": raw[-1000:]})
-        return f"{key}: FAILED (missing keys {missing})"
-    _finish(key, "done", {"parsed": parsed, "raw_tail": raw[-500:]})
-    return f"{key}: DONE {json.dumps(parsed)[:160]}"
+    outcome = mw.judge(_raw_call, instruction, context, keys,
+                       max_tokens, call_label="sonic")
+    cost = {"usage": outcome.get("usage") or {},
+            "duration_s": outcome.get("duration_s"),
+            "attempts": outcome.get("attempts")}
+    raw = outcome.get("raw") or ""
+    if outcome["ok"]:
+        result = {"parsed": outcome["parsed"], "raw_tail": raw[-500:],
+                  **cost}
+        if outcome.get("repaired"):
+            result["repaired"] = True
+            result["first_raw_tail"] = (outcome.get("first_raw")
+                                        or "")[-500:]
+        _finish(key, "done", result)
+        if outcome.get("normalized"):
+            return (f"{key}: DONE (verdict "
+                    f"{outcome['parsed']['verdict']}, dialect-normalized"
+                    f"{', repaired' if outcome.get('repaired') else ''})")
+        if outcome.get("repaired"):
+            return f"{key}: DONE (repaired) {json.dumps(outcome['parsed'])[:120]}"
+        return f"{key}: DONE {json.dumps(outcome['parsed'])[:160]}"
+    result = {"why": outcome["why"], "cause": outcome["cause"],
+              "raw_tail": raw[-1000:], **cost}
+    if outcome.get("first_raw"):
+        result["first_raw_tail"] = outcome["first_raw"][-1000:]
+    _finish(key, "failed", result)
+    if outcome["cause"] in mw.MACHINERY_CAUSES:
+        mw._pulse_machinery(key, outcome["cause"], outcome["why"],
+                            actor=ACTOR)
+    return f"{key}: FAILED ({outcome['why']})"
 
 
 def run_once(limit=1):

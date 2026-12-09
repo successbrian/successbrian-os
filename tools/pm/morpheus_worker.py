@@ -14,8 +14,10 @@ Rules enforced in code, not in prompts:
     ('packet too large — needs breakdown'). Oversized work goes back to
     the council to be split, never stuffed into the model.
   * OUTPUT CONTRACT: the reply must contain a JSON object holding every
-    named output key. Unparseable or incomplete output FAILS the step —
-    the worker never guesses or patches.
+    named output key. The prompt names those keys; a reply that misses
+    gets deterministic salvage, then ONE re-ask naming the defect —
+    the worker never guesses or patches a verdict itself, and output
+    still unsound after the re-ask FAILS the step.
   * QUIET WINDOW: no model calls 02:00-05:00 (board window doctrine).
   * CONNECTION DISCIPLINE: no database connection is ever held open
     across a model call. This fleet's PG connections die when held
@@ -23,7 +25,20 @@ Rules enforced in code, not in prompts:
     unexpectedly' — learned live twice on 2026-10-24). Fetch, close,
     call, then finish on a fresh connection.
 
-A finished judgment step stores {parsed, raw_tail} as its result.
+A finished judgment step stores {parsed, raw_tail, usage, duration_s,
+attempts} as its result (cost recorded 2026-12-08 — before that the
+price of a judgment, and of its failures, was measured nowhere).
+
+2026-12-08 fix stack (pm-failure dig, second_brain 109910; Brian's
+order "do those fixes"):
+  * the prompt NAMES the output keys it enforces (Fix 1 — the
+    deep_split pinning pattern of 2026-10-28, finally ported here);
+  * deterministic salvage first, then ONE repair re-ask naming the
+    defect and the exact keys (Fix 3); camelCase conditions dialect
+    accepted by the normalizer (Fix 3a);
+  * a call timeout gets ONE retry, cause-coded (Fix 4);
+  * machinery-class failures pulse clerk_checkins (Fix 6) and carry
+    a cause code; the malformed-payload class is permanent.
 """
 import argparse
 import json
@@ -35,6 +50,7 @@ import urllib.request
 from datetime import datetime
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import pm_core  # noqa: E402
 
 ENDPOINT = "http://127.0.0.1:11437/v1/chat/completions"
@@ -48,10 +64,26 @@ def in_quiet_window(now=None):
     return 2 <= h < 5
 
 
-def call_morpheus(instruction, context, max_tokens):
-    prompt = (
-        f"{instruction}\n\nCONTEXT:\n{context}\n\n"
-        "Reply with a single JSON object only — no prose, no markdown fences.")
+def build_prompt(instruction, context, output_keys=None):
+    """The prompt names the contract the gate enforces (Fix 1,
+    2026-12-08). Until tonight the worker demanded output_keys of
+    the reply but never named them in the prompt — the missing-keys
+    failure class was manufactured in that gap. deep_split.py has
+    pinned the exact keys in its instructions since 2026-10-28
+    (measured: retries then passed first try); this is that pattern
+    applied at the worker, so every judgment creator benefits."""
+    if output_keys:
+        contract = ("Reply with a single JSON object containing exactly "
+                    f"these output keys: {', '.join(output_keys)} — "
+                    "no prose, no markdown fences.")
+    else:
+        contract = ("Reply with a single JSON object only — no prose, "
+                    "no markdown fences.")
+    return f"{instruction}\n\nCONTEXT:\n{context}\n\n{contract}"
+
+
+def _raw_call(prompt, max_tokens):
+    """One Morpheus call. Returns (content, usage, duration_s)."""
     body = json.dumps({
         "model": MODEL,
         "messages": [{"role": "user", "content": prompt}],
@@ -60,19 +92,33 @@ def call_morpheus(instruction, context, max_tokens):
     }).encode()
     req = urllib.request.Request(ENDPOINT, data=body,
                                  headers={"Content-Type": "application/json"})
+    t0 = time.time()
     with urllib.request.urlopen(req, timeout=900) as r:
         data = json.loads(r.read().decode())
-    return data["choices"][0]["message"]["content"]
+    return (data["choices"][0]["message"]["content"],
+            data.get("usage") or {}, round(time.time() - t0, 2))
+
+
+def call_morpheus(instruction, context, max_tokens, output_keys=None):
+    return _raw_call(build_prompt(instruction, context, output_keys),
+                     max_tokens)
 
 
 def extract_json(text):
-    m = re.search(r"\{.*\}", text, re.DOTALL)
-    if not m:
+    if not text:
         return None
-    try:
-        return json.loads(m.group(0))
-    except Exception:
-        return None
+    # Salvage order (Fix 3a, 2026-12-08): the reply as-is, then with
+    # markdown fences stripped — deterministic, free, before any
+    # model re-ask is spent.
+    for cand in (text, re.sub(r"```(?:json)?", "", text)):
+        m = re.search(r"\{.*\}", cand, re.DOTALL)
+        if not m:
+            continue
+        try:
+            return json.loads(m.group(0))
+        except Exception:
+            continue
+    return None
 
 
 _PASS_WORDS = ("pass", "passed", "ok", "true", "yes")
@@ -85,7 +131,9 @@ def _normalize_verdict(parsed):
     {verdict: ...} (house), {status: PASS/FAIL, reasons: [...]},
     {result: PASS/FAIL, ...} and {pass: true/false, reason: ...}.
     {conditions_held: [...], conditions_not_held: [...]} (a checklist
-    verdict: pass iff nothing is not held), and a verdict object nested
+    verdict: pass iff nothing is not held; the camelCase spellings
+    conditionsHeld/conditionsFailed are the same dialect, 2026-12-08),
+    and a verdict object nested
     one level down under a wrapper key (e.g. {"report": {"result":
     "PASS", ...}} — the wrapper itself carries no verdict key).
     Extended 2026-11-25 (review pass, check 637): the two shapes that
@@ -127,9 +175,18 @@ def _normalize_verdict(parsed):
             s = str(p).strip().lower()
             if s:
                 verdict = "pass" if s in _PASS_WORDS else "fail"
-    elif "conditions_held" in parsed or "conditions_not_held" in parsed:
-        held = parsed.get("conditions_held")
-        not_held = parsed.get("conditions_not_held")
+    elif any(k in parsed for k in ("conditions_held", "conditions_not_held",
+                                   "conditionsHeld", "conditionsFailed")):
+        # camelCase aliases accepted 2026-12-08 (Fix 3a): a real
+        # verdict (qa-sbos-site-rulings/article-format-live: 1 held,
+        # 4 failed) was discarded because only snake_case was known.
+        held = parsed.get("conditions_held", parsed.get("conditionsHeld"))
+        not_held = parsed.get("conditions_not_held",
+                              parsed.get("conditionsFailed"))
+        if held is None:
+            held = []
+        if not_held is None:
+            not_held = []
         if isinstance(held, list) and isinstance(not_held, list):
             verdict = "pass" if not not_held else "fail"
             conditions_evidence = (
@@ -169,6 +226,153 @@ def _normalize_verdict(parsed):
     return out
 
 
+MACHINERY_CAUSES = ("needs_payload", "missing_keys", "no_json", "timeout")
+
+
+def _is_timeout(e):
+    if isinstance(e, TimeoutError):
+        return True
+    if isinstance(getattr(e, "reason", None), TimeoutError):
+        return True
+    return "timed out" in str(e).lower()
+
+
+def _call_with_retry(raw_call, prompt, max_tokens):
+    """One call, plus ONE retry when the call times out (Fix 4,
+    2026-12-08 — a timeout was an instant terminal fail; the same
+    check could burn a 900 s call every cycle for weeks). Returns
+    (raw, usage, duration_s, attempts); re-raises the second error
+    when both attempts fail."""
+    attempts = 0
+    while True:
+        attempts += 1
+        t0 = time.time()
+        try:
+            raw, usage, _dur = raw_call(prompt, max_tokens)
+            return raw, usage, round(time.time() - t0, 2), attempts
+        except Exception as e:
+            if _is_timeout(e) and attempts < 2:
+                continue
+            raise
+
+
+def _evaluate(raw, keys):
+    """Deterministic salvage (Fix 3, first stage): parse, then
+    dialect-normalize. Returns {"parsed", "normalized"} when the
+    reply satisfies the contract — outright, or via a recognized
+    verdict dialect (omitted non-verdict keys are recorded on the
+    parsed dict, exactly as the worker has done since 2026-11-13).
+    None when there is nothing sound to salvage."""
+    parsed = extract_json(raw)
+    if parsed is None:
+        return None
+    normalized = _normalize_verdict(parsed)
+    if normalized is not None:
+        omitted = [k for k in keys if k not in normalized]
+        if omitted:
+            normalized["missing_keys"] = omitted
+        return {"parsed": normalized, "normalized": True}
+    if all(k in parsed for k in keys):
+        return {"parsed": parsed, "normalized": False}
+    return None
+
+
+def _defect(raw, keys):
+    """Name why a reply failed the contract, for the repair re-ask."""
+    parsed = extract_json(raw)
+    if parsed is None:
+        return "it contained no JSON object"
+    parts = []
+    if _normalize_verdict(parsed) is None and "verdict" in keys:
+        parts.append("it rendered no recognizable verdict")
+    missing = [k for k in keys if k not in parsed]
+    if missing:
+        parts.append(f"it was missing these keys: {', '.join(missing)}")
+    return "; ".join(parts) or "it did not match the required shape"
+
+
+def _defect_cause_why(raw, keys):
+    parsed = extract_json(raw)
+    if parsed is None:
+        return "no_json", "no JSON object in reply"
+    missing = [k for k in keys if k not in parsed]
+    if missing:
+        return "missing_keys", f"missing output keys: {missing}"
+    return "missing_keys", "reply carried no recognizable verdict"
+
+
+def judge(raw_call, instruction, context, keys, max_tokens,
+          call_label="morpheus"):
+    """Run one judgment: call → salvage → ONE repair re-ask → done
+    or failed (Fixes 1+3+4, 2026-12-08). The re-ask names the defect
+    and the exact keys; the worker never fabricates a verdict — a
+    reply still unsound after the re-ask fails, with both raw
+    replies preserved on the outcome. Cost (usage, duration,
+    attempts) rides the outcome either way (Fix 7)."""
+    outcome = {"attempts": 0, "duration_s": 0.0, "usage": {}}
+    prompt = build_prompt(instruction, context, keys)
+    try:
+        raw, usage, dur, n = _call_with_retry(raw_call, prompt, max_tokens)
+        outcome.update(attempts=n, duration_s=dur, usage=usage)
+    except Exception as e:
+        outcome.update(
+            ok=False, raw="",
+            cause="timeout" if _is_timeout(e) else "call_error",
+            why=f"{call_label} call: {type(e).__name__}: {e}")
+        return outcome
+    outcome["raw"] = raw
+    verdict = _evaluate(raw, keys)
+    if verdict is not None:
+        outcome.update(ok=True, repaired=False, **verdict)
+        return outcome
+    repair_prompt = (
+        f"{instruction}\n\nCONTEXT:\n{context}\n\n"
+        f"Your previous reply was unusable: {_defect(raw, keys)}. "
+        "Reply again with a single JSON object containing exactly "
+        f"these output keys: {', '.join(keys)} — no prose, "
+        "no markdown fences.")
+    try:
+        raw2, usage2, dur2, n2 = _call_with_retry(
+            raw_call, repair_prompt, max_tokens)
+        outcome["attempts"] += n2
+        outcome["duration_s"] = round(outcome["duration_s"] + dur2, 2)
+        merged = dict(outcome["usage"])
+        for k, v in (usage2 or {}).items():
+            if isinstance(v, (int, float)):
+                merged[k] = merged.get(k, 0) + v
+        outcome["usage"] = merged
+    except Exception as e:
+        outcome.update(
+            ok=False, first_raw=raw,
+            cause="timeout" if _is_timeout(e) else "call_error",
+            why=f"repair call: {type(e).__name__}: {e}")
+        return outcome
+    outcome["raw"] = raw2
+    outcome["first_raw"] = raw
+    verdict = _evaluate(raw2, keys)
+    if verdict is not None:
+        outcome.update(ok=True, repaired=True, **verdict)
+        return outcome
+    cause, why = _defect_cause_why(raw2, keys)
+    outcome.update(ok=False, repaired=True, cause=cause, why=why)
+    return outcome
+
+
+def _pulse_machinery(step_key, cause, why, actor=None):
+    """Surface a machinery-class failure in Lyra's table (Fix 6,
+    2026-12-08). These failures otherwise exist only as pm_steps
+    rows a dig has to find; clerk_checkins is what Lyra reads.
+    Best-effort: a pulse failure never changes the step outcome."""
+    try:
+        import sbos_common
+        sbos_common.pulse(
+            actor or ACTOR,
+            f"machinery failure [{cause}] {step_key}: {why}",
+            {"class": "machinery", "cause": cause, "step_key": step_key})
+    except Exception:
+        pass
+
+
 def _finish(key, status, result):
     """Finish a step on a FRESH connection (see connection discipline)."""
     c = pm_core.conn()
@@ -191,43 +395,48 @@ def run_step(row):
     keys = payload.get("output_keys") or []
     max_tokens = int(payload.get("max_tokens", 800))
     if not instruction or not keys:
-        _finish(key, "failed",
-                {"why": "judgment step needs payload.instruction and "
-                        "payload.output_keys"})
+        # Permanent class (cause-coded 2026-12-08): the step itself
+        # is malformed — no call is made and none would help.
+        why = ("judgment step needs payload.instruction and "
+               "payload.output_keys")
+        _finish(key, "failed", {"why": why, "cause": "needs_payload",
+                                "permanent": True})
+        _pulse_machinery(key, "needs_payload", why)
         return f"{key}: FAILED (bad payload)"
     if len(instruction) + len(context) > MAX_PACKET_CHARS:
         _finish(key, "failed",
                 {"why": "packet too large — needs breakdown",
+                 "cause": "packet_too_large",
                  "chars": len(instruction) + len(context)})
         return f"{key}: FAILED (packet too large — needs breakdown)"
-    try:
-        raw = call_morpheus(instruction, context, max_tokens)
-    except Exception as e:
-        _finish(key, "failed",
-                {"why": f"morpheus call: {type(e).__name__}: {e}"})
-        return f"{key}: FAILED (call error)"
-    parsed = extract_json(raw)
-    if parsed is None:
-        _finish(key, "failed",
-                {"why": "no JSON object in reply", "raw_tail": raw[-1000:]})
-        return f"{key}: FAILED (no JSON)"
-    normalized = _normalize_verdict(parsed)
-    if normalized is not None:
-        omitted = [k for k in keys if k not in normalized]
-        if omitted:
-            normalized["missing_keys"] = omitted
-        _finish(key, "done", {"parsed": normalized,
-                              "raw_tail": raw[-500:]})
-        return (f"{key}: DONE (verdict {normalized['verdict']}, "
-                f"dialect-normalized)")
-    missing = [k for k in keys if k not in parsed]
-    if missing:
-        _finish(key, "failed",
-                {"why": f"missing output keys: {missing}",
-                 "raw_tail": raw[-1000:]})
-        return f"{key}: FAILED (missing keys {missing})"
-    _finish(key, "done", {"parsed": parsed, "raw_tail": raw[-500:]})
-    return f"{key}: DONE {json.dumps(parsed)[:160]}"
+    outcome = judge(_raw_call, instruction, context, keys, max_tokens)
+    cost = {"usage": outcome.get("usage") or {},
+            "duration_s": outcome.get("duration_s"),
+            "attempts": outcome.get("attempts")}
+    raw = outcome.get("raw") or ""
+    if outcome["ok"]:
+        result = {"parsed": outcome["parsed"], "raw_tail": raw[-500:],
+                  **cost}
+        if outcome.get("repaired"):
+            result["repaired"] = True
+            result["first_raw_tail"] = (outcome.get("first_raw")
+                                        or "")[-500:]
+        _finish(key, "done", result)
+        if outcome.get("normalized"):
+            return (f"{key}: DONE (verdict "
+                    f"{outcome['parsed']['verdict']}, dialect-normalized"
+                    f"{', repaired' if outcome.get('repaired') else ''})")
+        if outcome.get("repaired"):
+            return f"{key}: DONE (repaired) {json.dumps(outcome['parsed'])[:120]}"
+        return f"{key}: DONE {json.dumps(outcome['parsed'])[:160]}"
+    result = {"why": outcome["why"], "cause": outcome["cause"],
+              "raw_tail": raw[-1000:], **cost}
+    if outcome.get("first_raw"):
+        result["first_raw_tail"] = outcome["first_raw"][-1000:]
+    _finish(key, "failed", result)
+    if outcome["cause"] in MACHINERY_CAUSES:
+        _pulse_machinery(key, outcome["cause"], outcome["why"])
+    return f"{key}: FAILED ({outcome['why']})"
 
 
 def run_once(limit=1):
@@ -278,6 +487,9 @@ def dialect_test():
         ({"report": {"result": "PASS", "confidence": 0.9}}, "pass"),
         ({"report": {"result": "FAIL", "reason": "queue stuck"}},
          "fail"),
+        # 2026-12-08 (Fix 3a): the camelCase conditions dialect.
+        ({"conditionsHeld": ["a"], "conditionsFailed": []}, "pass"),
+        ({"conditionsHeld": ["a"], "conditionsFailed": ["b"]}, "fail"),
     ]
     for raw_in, want in dialect_cases:
         got = _normalize_verdict(raw_in)
@@ -295,8 +507,55 @@ def dialect_test():
     ev2 = _normalize_verdict(
         {"conditions_held": ["a"], "conditions_not_held": ["b"]})
     assert ev2["evidence"] == "held: a; not held: b", ev2
+    ev3 = _normalize_verdict(
+        {"conditionsHeld": ["a"], "conditionsFailed": ["b"]})
+    assert ev3["verdict"] == "fail" \
+        and ev3["evidence"] == "held: a; not held: b", ev3
     print(f"DIALECT_OK ({len(dialect_cases)} cases; no-verdict reply "
           "still unrecognized)")
+    # 2026-12-08 fix-stack probes (pure; stub calls, no model, no DB):
+    # the prompt names the keys (Fix 1); a camelCase reply is
+    # salvaged without a re-ask (Fix 3a); an evidence-only reply is
+    # repaired by ONE re-ask (Fix 3); a twice-bad reply fails
+    # cause-coded; a timeout is retried once (Fix 4).
+    p = build_prompt("Judge it.", "ctx", ["verdict", "evidence"])
+    assert "exactly these output keys: verdict, evidence" in p, p
+
+    def stub_factory(replies):
+        state = {"i": 0}
+
+        def _call(prompt, max_tokens):
+            r = replies[min(state["i"], len(replies) - 1)]
+            state["i"] += 1
+            if isinstance(r, Exception):
+                raise r
+            return r, {"total_tokens": 10}, 0.01
+        return _call
+
+    out = judge(stub_factory(
+        ['{"conditionsHeld": ["a"], "conditionsFailed": []}']),
+        "Judge it.", "ctx", ["verdict", "evidence"], 100)
+    assert out["ok"] and out["parsed"]["verdict"] == "pass" \
+        and not out["repaired"], out
+    out = judge(stub_factory(
+        ['{"evidence": "only evidence"}',
+         '{"verdict": "pass", "evidence": "now with verdict"}']),
+        "Judge it.", "ctx", ["verdict", "evidence"], 100)
+    assert out["ok"] and out["repaired"] and out["attempts"] == 2, out
+    out = judge(stub_factory(['{"evidence": "only evidence"}']),
+                "Judge it.", "ctx", ["verdict", "evidence"], 100)
+    assert not out["ok"] and out["cause"] == "missing_keys" \
+        and out["first_raw"], out
+    out = judge(stub_factory(
+        [TimeoutError("timed out"),
+         '{"verdict": "fail", "evidence": "e"}']),
+        "Judge it.", "ctx", ["verdict", "evidence"], 100)
+    assert out["ok"] and out["attempts"] == 2, out
+    out = judge(stub_factory([TimeoutError("timed out")]),
+                "Judge it.", "ctx", ["verdict", "evidence"], 100)
+    assert not out["ok"] and out["cause"] == "timeout", out
+    print("JUDGE_OK (keys pinned in prompt; camelCase salvaged; "
+          "one repair re-ask; one timeout retry; causes coded)")
     return 0
 
 

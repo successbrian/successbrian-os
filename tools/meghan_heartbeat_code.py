@@ -97,6 +97,84 @@ def _conn():
     return sbos_common.connect()
 
 
+# --- debugging / testing instrumentation (Brian, 2026-12-10) ----------
+# "if we need to, we can put debugging or testing pieces in Meghan's code
+# so we are better able to determine how fast certain steps are
+# performing and how well they are performing."
+# Every step is timed (ms) and judged ok/fail; rows land in
+# successbrian_os.meghan_step_timings, one row per step per heartbeat,
+# so speed AND quality per step are queryable history, not log archaeology.
+# Overhead is a few perf_counter calls + one batched insert at the end.
+TIMINGS_DDL = """
+CREATE TABLE IF NOT EXISTS successbrian_os.meghan_step_timings (
+    id          bigserial PRIMARY KEY,
+    heartbeat_id bigint,
+    step        text NOT NULL,
+    engine      text,
+    elapsed_ms  integer NOT NULL,
+    ok          boolean NOT NULL,
+    detail      jsonb NOT NULL DEFAULT '{}'::jsonb,
+    created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS meghan_step_timings_step_time
+    ON successbrian_os.meghan_step_timings (step, created_at DESC);
+"""
+
+
+class StepTimer:
+    """Collect per-step timings; flush() writes them in one batch."""
+
+    def __init__(self, debug=False):
+        self.rows = []
+        self.debug = debug
+
+    def record(self, step, elapsed_ms, ok=True, engine=None, detail=None):
+        row = {"step": step, "engine": engine,
+               "elapsed_ms": int(elapsed_ms), "ok": bool(ok),
+               "detail": detail or {}}
+        self.rows.append(row)
+        if self.debug:
+            print(f"[timing] {step} {row['elapsed_ms']}ms "
+                  f"ok={row['ok']} engine={engine} {row['detail']}",
+                  file=sys.stderr)
+        return row
+
+    def timed(self, step, fn, engine=None, detail=None):
+        t0 = time.perf_counter()
+        try:
+            out = fn()
+        except Exception as e:
+            self.record(step, (time.perf_counter() - t0) * 1000, ok=False,
+                        engine=engine,
+                        detail={**(detail or {}), "error": str(e)[:300]})
+            raise
+        self.record(step, (time.perf_counter() - t0) * 1000, ok=True,
+                    engine=engine, detail=detail)
+        return out
+
+    def flush(self, heartbeat_id):
+        if not self.rows:
+            return 0
+        conn = _conn()
+        try:
+            cur = conn.cursor()
+            cur.execute(TIMINGS_DDL)
+            for r in self.rows:
+                cur.execute(
+                    """INSERT INTO successbrian_os.meghan_step_timings
+                         (heartbeat_id, step, engine, elapsed_ms, ok, detail)
+                       VALUES (%s,%s,%s,%s,%s,%s::jsonb)""",
+                    (heartbeat_id, r["step"], r["engine"], r["elapsed_ms"],
+                     r["ok"], json.dumps(r["detail"])))
+            conn.commit()
+            return len(self.rows)
+        finally:
+            conn.close()
+
+    def summary(self):
+        return {r["step"]: r["elapsed_ms"] for r in self.rows}
+
+
 def judge(engine, subject, body, context=""):
     """One constrained judgment call. Returns validated dict or raises."""
     prompt = CONTRACT + "\n\nINTEL SUBJECT: " + subject + "\nINTEL BODY:\n" + body
@@ -166,13 +244,15 @@ def judge_item(subject, body):
     return v
 
 
-def run(dry_run=False):
+def run(dry_run=False, debug=False):
+    timer = StepTimer(debug=debug)
     lock = open(LOCK_PATH, "w")
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
         return {"skipped": "another heartbeat run holds the lock"}
     t_start = time.time()
+    _t = time.perf_counter()
     conn = _conn()
     cur = conn.cursor()
     cur.execute(
@@ -188,6 +268,9 @@ def run(dry_run=False):
            ORDER BY created_at LIMIT 20""")
     stale = cur.fetchall()
     conn.close()
+    timer.record("read_intel_and_stale_scan",
+                 (time.perf_counter() - _t) * 1000,
+                 detail={"intel": len(intel), "stale": len(stale)})
 
     decisions, failures, test_read = [], [], 0
     for iid, src, subject, body, created in intel:
@@ -198,11 +281,20 @@ def run(dry_run=False):
                     "WHERE id=%s", (iid,))
             test_read += 1
             continue
+        _t = time.perf_counter()
         try:
             v = judge_item(subject or "", body or "")
         except Exception as e:
+            timer.record("judge", (time.perf_counter() - _t) * 1000,
+                         ok=False, detail={"intel_id": iid,
+                                            "error": str(e)[:300]})
             failures.append({"intel_id": iid, "error": str(e)[:300]})
             continue  # stays unread; next heartbeat retries
+        timer.record("judge", v["_elapsed_s"] * 1000, ok=True,
+                     engine=v["_engine"],
+                     detail={"intel_id": iid, "route": v["_route"],
+                             "confidence": v.get("confidence"),
+                             "tokens": v.get("_usage", {}).get("total_tokens")})
         title = (subject or "intel")[:120]
         text = (f"{v['decision']} Owner: {v['owner']}. "
                 f"Next step: {v['next_step']} "
@@ -212,6 +304,7 @@ def run(dry_run=False):
             decisions.append({"intel_id": iid, "dry_run": True,
                               "engine": v["_engine"], "decision": text})
             continue
+        _t = time.perf_counter()
         sbos_common.pg_exec(
             """INSERT INTO successbrian_os.intel_buffer
                  (addressed_to, source_agent, category, subject, body)
@@ -220,6 +313,8 @@ def run(dry_run=False):
         sbos_common.pg_exec(
             "UPDATE successbrian_os.intel_buffer SET read_at=NOW() "
             "WHERE id=%s", (iid,))
+        timer.record("save_decision", (time.perf_counter() - _t) * 1000,
+                     detail={"intel_id": iid})
         decisions.append({"intel_id": iid, "engine": v["_engine"],
                           "elapsed_s": v["_elapsed_s"],
                           "route": v["_route"]})
@@ -239,11 +334,14 @@ def run(dry_run=False):
     if dry_run:
         result["summary"] = summary
         return result
+    _t = time.perf_counter()
     hb_id = sbos_common.pg_one(
         """INSERT INTO successbrian_os.ceo_heartbeats (source, actions_taken)
            VALUES ('coded', %s) RETURNING id""", (summary,))
+    timer.record("log_heartbeat", (time.perf_counter() - _t) * 1000,
+                 detail={"heartbeat_id": hb_id})
     result["heartbeat_id"] = hb_id
-    wb = msb.heartbeat_writeback()
+    wb = timer.timed("second_brain_writeback", msb.heartbeat_writeback)
     result["second_brain"] = wb
     try:
         sbos_common.pulse(
@@ -254,9 +352,12 @@ def run(dry_run=False):
             {"kind": "meghan_coded_heartbeat", "heartbeat_id": hb_id,
              "elapsed_s": elapsed, "decisions": len(decisions),
              "failures": len(failures),
-             "engines": [d["engine"] for d in decisions]})
+             "engines": [d["engine"] for d in decisions],
+             "step_ms": timer.summary()})
     except Exception:
         pass
+    result["step_ms"] = timer.summary()
+    result["timing_rows"] = timer.flush(hb_id)
     return result
 
 
@@ -282,10 +383,12 @@ def main(argv=None):
     sub = p.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run")
     r.add_argument("--dry-run", action="store_true")
+    r.add_argument("--debug", action="store_true",
+                   help="print per-step timings to stderr")
     sub.add_parser("selftest")
     a = p.parse_args(argv)
     if a.cmd == "run":
-        print(json.dumps(run(dry_run=a.dry_run), default=str))
+        print(json.dumps(run(dry_run=a.dry_run, debug=a.debug), default=str))
     else:
         selftest()
     return 0

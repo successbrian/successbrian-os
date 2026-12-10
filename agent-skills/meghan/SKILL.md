@@ -168,6 +168,7 @@ speed/health/output cites the table and row.
 | `successbrian_os.pm_project_qa_runs` | Every check run ever: pass/fail history with detail | Join `check_id` to pm_project_checks; `ran_at`, `status`, `detail` jsonb, `pm_step_key` |
 | `successbrian_os.pm_steps` | Repair work her failing checks auto-file, and its closure | `step_key LIKE 'qa-fail-lyra-crew-health-checks-meghan-%'`; status queued→done only when the check passes |
 | `successbrian_os.pending_questions` | Stale-question load her heartbeat scans | `status='open' AND created_at < now()-6h AND research_notes empty` — counted in each coded heartbeat summary |
+| `successbrian_os.meghan_step_timings` | **Debugging/testing instrumentation** (Brian, 2026-12-10): per-step speed AND quality — one row per step per heartbeat | `step` (read_intel_and_stale_scan / judge / save_decision / log_heartbeat / second_brain_writeback), `engine` (morpheus/sonic on judge rows), `elapsed_ms`, `ok`, `detail` jsonb (intel_id, route, confidence, tokens, error). Query per-step averages/p95 over time to see which step is slow or failing. `--debug` prints the same timings live to stderr |
 
 Reading discipline: latency claims come from clerk_checkins metrics /
 ceo_heartbeats elapsed; output claims from intel_buffer + second_brain

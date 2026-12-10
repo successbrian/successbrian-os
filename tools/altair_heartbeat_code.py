@@ -57,10 +57,91 @@ class Timer:
         return {r["step"]: r["elapsed_ms"] for r in self.rows}
 
 
+
+ENGINES = {"morpheus": 11437, "penny": 11438, "sonic": 11439}
+
+def engine_health():
+    out = {}
+    for name, port in ENGINES.items():
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=3) as r:
+                out[name] = json.load(r).get("status", "?")
+        except Exception as e:
+            out[name] = f"down:{type(e).__name__}"
+    return out
+
+def collect_state(timer):
+    """Altair's 4 project kinds, all deterministic code (Brian Dec 6):
+    1 lane-keeping 2 execution 3 Brian's day 4 desk coordination."""
+    state = {}
+    _t = time.perf_counter()
+    state["lanes"] = engine_health()
+    timer.record("lane_keeping", (time.perf_counter()-_t)*1000, detail=state["lanes"])
+    _t = time.perf_counter()
+    conn = sbos_common.connect(); cur = conn.cursor()
+    cur.execute("SELECT status,count(*) FROM successbrian_os.decider_packages GROUP BY status")
+    pkgs = dict(cur.fetchall())
+    cur.execute("""SELECT id,title FROM successbrian_os.decider_packages
+                   WHERE status='breaking_down' ORDER BY created_at LIMIT 5""")
+    oldest = [(r[0], (r[1] or "")[:80]) for r in cur.fetchall()]
+    cur.execute("SELECT count(*) FROM successbrian_os.pm_project_checks WHERE last_status='fail'")
+    qa_fail = cur.fetchone()[0]
+    cur.execute("""SELECT check_key FROM successbrian_os.pm_project_checks
+                   WHERE project_key='lyra-crew-health-checks' AND last_status='fail'
+                   ORDER BY id LIMIT 10""")
+    crew_fail = [r[0] for r in cur.fetchall()]
+    cur.execute("SELECT status,count(*) FROM successbrian_os.pm_steps GROUP BY status")
+    steps = dict(cur.fetchall())
+    state["execution"] = {"packages": pkgs, "oldest_breakdown": oldest,
+                          "qa_failing": qa_fail, "pm_steps": steps}
+    timer.record("execution_state", (time.perf_counter()-_t)*1000,
+                 detail={"qa_failing": qa_fail, "breaking_down": pkgs.get("breaking_down",0)})
+    _t = time.perf_counter()
+    cur.execute("SELECT count(*) FROM successbrian_os.decision_queue WHERE status='pending'")
+    dq = cur.fetchone()[0]
+    cur.execute("""SELECT count(*) FROM successbrian_os.pending_questions
+                   WHERE status='open' AND created_at < now()-interval '6 hours'""")
+    stale_q = cur.fetchone()[0]
+    state["brian_day"] = {"decision_queue_pending": dq,
+                          "held_brian_steps": steps.get("held_brian",0),
+                          "stale_open_questions": stale_q}
+    timer.record("brian_day_state", (time.perf_counter()-_t)*1000, detail=state["brian_day"])
+    _t = time.perf_counter()
+    cur.execute("""SELECT source, max(created_at) FROM successbrian_os.clerk_checkins
+                   WHERE created_at > now()-interval '2 hours' GROUP BY source""")
+    recent = {r[0] for r in cur.fetchall()}
+    state["desks"] = {"crew_checks_failing": crew_fail,
+                      "sources_active_2h": len(recent)}
+    conn.close()
+    timer.record("desk_coordination", (time.perf_counter()-_t)*1000,
+                 detail={"crew_failing": len(crew_fail)})
+    return state
+
+def candidates(state):
+    """Deterministic ranked action candidates; model picks/refines, never invents the list."""
+    c = []
+    for name, st in state["lanes"].items():
+        if st != "ok":
+            c.append((100, f"Restore {name} engine (health={st})"))
+    ex, bd = state["execution"], state["brian_day"]
+    if ex["qa_failing"] >= 50:
+        c.append((90, f"Work top failing QA checks ({ex['qa_failing']} failing)"))
+    if ex["packages"].get("breaking_down",0) >= 100:
+        c.append((85, f"Break down oldest decider packages ({ex['packages']['breaking_down']} waiting, oldest #{ex['oldest_breakdown'][0][0] if ex['oldest_breakdown'] else '?'})"))
+    if bd["decision_queue_pending"] >= 50:
+        c.append((80, f"Prepare decision queue for Brian ({bd['decision_queue_pending']} pending)"))
+    if state["desks"]["crew_checks_failing"]:
+        c.append((75, f"Fix crew health checks: {', '.join(state['desks']['crew_checks_failing'][:4])}"))
+    if bd["stale_open_questions"] >= 10:
+        c.append((60, f"Research stale open questions ({bd['stale_open_questions']} over 6h)"))
+    if not c:
+        c.append((10, "Lanes healthy; feed next queued work to Morpheus/Penny"))
+    return sorted(c, reverse=True)
+
 def judge(engine, state_text):
     prompt = (
-        "You are Altair, Sr VP operations. From this state of play, pick the "
-        "ONE most important operational action for the next 30 minutes. "
+        "You are Altair, Sr VP operations. Code ranked these action candidates; "
+        "pick ONE, refine it into a concrete next step with a named owner. "
         "Reply ONLY JSON: {\"action\": str, \"owner\": str, \"why\": str, "
         "\"confidence\": 0-1, \"escalate\": bool}. No status words, a real action.\n\n"
         + state_text[:5000])
@@ -93,31 +174,19 @@ def run(debug=False):
         return {"skipped": "lock held"}
     timer = Timer(debug)
     t_start = time.time()
-    _t = time.perf_counter()
-    conn = sbos_common.connect(); cur = conn.cursor()
-    cur.execute("""SELECT status, count(*) FROM successbrian_os.decider_packages
-                   GROUP BY status ORDER BY 2 DESC""")
-    pkgs = dict(cur.fetchall())
-    cur.execute("""SELECT count(*) FROM successbrian_os.pm_project_checks
-                   WHERE last_status='fail'""")
-    qa_fail = cur.fetchone()[0]
-    cur.execute("""SELECT id, title FROM successbrian_os.decider_packages
-                   WHERE status='breaking_down' ORDER BY created_at LIMIT 5""")
-    oldest = cur.fetchall()
-    conn.close()
-    timer.record("read_state", (time.perf_counter() - _t) * 1000,
-                 detail={"packages": pkgs, "qa_failing": qa_fail})
-    state = (f"Decider packages: {pkgs}. QA checks failing: {qa_fail}. "
-             f"Oldest waiting breakdown: {oldest}")
-    result = {"packages": pkgs, "qa_failing": qa_fail}
+    state = collect_state(timer)
+    cands = candidates(state)
+    pkgs = state["execution"]["packages"]; qa_fail = state["execution"]["qa_failing"]
+    state_text = json.dumps({"state": state, "candidates": cands}, default=str)
+    result = {"state": state, "candidates": cands}
     try:
-        v = judge(MORPHEUS, state)
+        v = judge(MORPHEUS, state_text)
         if v.get("escalate") or float(v.get("confidence", 0)) < 0.6:
             raise ValueError("morpheus escalated/low confidence")
     except Exception as e:
         timer.record("judge", 0, ok=False, engine="morpheus",
                      detail={"error": str(e)[:200], "escalating": "sonic"})
-        v = judge(SONIC, state)
+        v = judge(SONIC, state_text)
     timer.record("judge", v["_elapsed_s"] * 1000, engine=v["_engine"],
                  detail={"confidence": v.get("confidence"),
                          "tokens": v["_usage"].get("total_tokens")})
@@ -147,6 +216,21 @@ def run(debug=False):
     return result
 
 
+def report():
+    conn = sbos_common.connect(); cur = conn.cursor()
+    cur.execute("""SELECT step, engine, count(*), round(avg(elapsed_ms)),
+                          percentile_cont(0.95) WITHIN GROUP (ORDER BY elapsed_ms)::int,
+                          count(*) FILTER (WHERE NOT ok)
+                   FROM successbrian_os.altair_step_timings
+                   WHERE created_at > now()-interval '7 days'
+                   GROUP BY step, engine ORDER BY step""")
+    rows = [{"step": r[0], "engine": r[1], "runs": r[2], "avg_ms": int(r[3] or 0),
+             "p95_ms": r[4], "failures": r[5]} for r in cur.fetchall()]
+    conn.close()
+    print(json.dumps({"window": "7d", "steps": rows}, default=str))
+    return 0
+
+
 def selftest():
     conn = sbos_common.connect(); cur = conn.cursor()
     cur.execute("SELECT count(*) FROM successbrian_os.decider_packages")
@@ -160,7 +244,10 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(); sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run"); r.add_argument("--debug", action="store_true")
     sub.add_parser("selftest")
+    sub.add_parser("report")
     a = ap.parse_args()
     if a.cmd == "selftest":
         sys.exit(selftest())
+    if a.cmd == "report":
+        sys.exit(report())
     print(json.dumps(run(debug=a.debug), default=str))

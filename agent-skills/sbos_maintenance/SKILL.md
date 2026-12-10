@@ -162,6 +162,36 @@ push. Seat write-backs carry source='<seat>' through Python code,
 never prose instructions. Era-stamp extracted/historical records;
 wisdom retained permanently, designs re-derived.
 
+## Process improvements (Brian yes, 2026-12-10)
+
+Built in at 98% confidence:
+
+- **Baseline gate:** no optimization ships without a measured baseline
+  row first (seconds/tokens/counts in the relevant table). After-state
+  compared against it; no baseline = no improvement claim.
+- **Shadow before swap:** new coded path runs dry-run/manual first with
+  `--debug`, output inspected, only then cron-swapped; old path
+  disabled-not-deleted with crontab backup + rollback note in the
+  commit/second-brain record.
+- **Proving report scheduled at ship time:** every in-proving change
+  gets a dated check-back (cycles completed, elapsed, failures, real
+  judgments, Lyra verdicts) reported to Brian without him asking.
+  Proven is earned by repeated real runs, then recorded.
+- **Check-first:** the Lyra check that will judge a fix is registered
+  or retargeted in the same pass as the fix, never after.
+- **Skill-drift check:** seat skill vs live machinery compared during
+  digs; a skill describing dead machinery is a finding, fixed same pass.
+- **Exception-only reporting:** Brian hears failures, decisions, and
+  proving verdicts — not routine pulses. Digests over drips.
+
+Proposals below 98%, Brian rules individually: shared heartbeat
+library module (one StepTimer/judge/route implementation for all
+seats instead of per-seat copies); one unified step_timings table with
+seat column; Sonic slot budget/accounting per seat with weekly job
+inventory; decision-quality sampling + confidence calibration weekly;
+Atlas project auto-link to PM steps; maintenance-vs-revenue time ratio
+reported monthly with the pillar report.
+
 ## Access and safety notes
 
 - Alpha: `~/workspace/ssh-alpha.sh` (Tailscale proxy to

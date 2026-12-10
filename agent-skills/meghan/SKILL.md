@@ -151,6 +151,30 @@ one-off fix. Rules of the program:
 - Targets are proposals until Brian rules them. Do not invent a
   latency target and then report against it as if he set it.
 
+## Where her measurements live (database tables)
+
+All in PostgreSQL `ecosystem_central` on k11-alpha. No measurement
+about Meghan lives only in chat, a log file, or an agent's memory —
+if it matters, it is in one of these tables, and a claim about her
+speed/health/output cites the table and row.
+
+| Table | What it measures for Meghan | How to read her rows |
+|---|---|---|
+| `successbrian_os.clerk_checkins` | Lyra's common table: every heartbeat run's pulse — duration, decisions, failures, engines used; cron exit code + duration per run | `source='meghan'` (coded heartbeat + write-back pulses, metrics jsonb: heartbeat_id, elapsed_s, decisions, failures, engines); `source='cron:meghan-heartbeat-code'` (cron_wrap: exit_code, duration_s); old OpenClaw runs under `source='openclaw-cron:main'` with message ILIKE '%meghan-ceo-heartbeat%' (runs/failed in metrics — the abort-rate history) |
+| `successbrian_os.ceo_heartbeats` | One row per heartbeat: when, source, what she did | `source='coded'` = Python heartbeat (old rows: 'wake' = OpenClaw agent, 'script' = snapshot script). `ran_at`, `actions_taken` carries counts + elapsed |
+| `successbrian_os.intel_buffer` | Her work queue and output: intel in, decisions out | In: `addressed_to IN ('meghan-alpha','all') AND read_at IS NULL`. Out: `source_agent='meghan-alpha' AND category='decision'` (320 at 2026-12-10); decision body carries engine, elapsed_s, route, confidence |
+| `altair.second_brain` | Her durable memory writes + the record about her | Hers: `source='meghan'` (first entries 109997/109998, 2026-12-10). About her: topic/tags ILIKE '%meghan%' (109994-109999 build/investigation records) |
+| `successbrian_os.pm_project_checks` | Lyra's managed checks on her: definition, interval, last verdict | `project_key='lyra-crew-health-checks'`, her checks 913/914/924/925; `last_status`, `last_run_at`, `next_due_at` |
+| `successbrian_os.pm_project_qa_runs` | Every check run ever: pass/fail history with detail | Join `check_id` to pm_project_checks; `ran_at`, `status`, `detail` jsonb, `pm_step_key` |
+| `successbrian_os.pm_steps` | Repair work her failing checks auto-file, and its closure | `step_key LIKE 'qa-fail-lyra-crew-health-checks-meghan-%'`; status queued→done only when the check passes |
+| `successbrian_os.pending_questions` | Stale-question load her heartbeat scans | `status='open' AND created_at < now()-6h AND research_notes empty` — counted in each coded heartbeat summary |
+
+Reading discipline: latency claims come from clerk_checkins metrics /
+ceo_heartbeats elapsed; output claims from intel_buffer + second_brain
+counts; health claims from pm_project_checks last_status with its
+window stated. Timestamps are timestamptz — present in
+America/Chicago.
+
 ## Open items (as of 2026-12-10 evening)
 
 - Coded heartbeat **in proving**: needs several cron cycles + a real

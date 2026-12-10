@@ -115,6 +115,42 @@ functions efficiently."
    explicit go for that action. Approval of a direction is not
    approval of execution.
 
+## The optimization program (Brian, 2026-12-10 17:16 CST)
+
+"We are in the process of optimizing Meghan's code so she responds
+snappier and does more quicker." That is the standing program, not a
+one-off fix. Rules of the program:
+
+- **Snappier is measured, never vibes.** Every optimization claim
+  carries before/after seconds and tokens from a live run. Baselines
+  on record: old OpenClaw heartbeat 955s last run, 19/46 aborted in
+  24h, ~22-25k framework tokens before work; coded empty-inbox
+  heartbeat 0.1s, zero model calls; Morpheus routine judgment 32.1s /
+  269 tokens; Sonic same-prompt probe >5 min under slot contention.
+- **Code first, model last.** Any heartbeat/chat chore that is a
+  database lookup, a count, a log, or a write-back is Python. Models
+  sit only at judgment points, smallest model that can hold the
+  packet: Morpheus routine, Sonic escalation. A new model call in her
+  path needs a measured reason.
+- **Small packets, short outputs.** Prompt budgets and max_tokens caps
+  are latency controls. Giant prefills are the dominant Sonic cost and
+  starve small jobs (measured 2026-11-08) — Meghan's calls stay small
+  so she never queues behind her own bloat or adds to it.
+- **Does more quicker = throughput, not just latency.** Batch what
+  code can batch, parallelize independent judgments when intel volume
+  warrants it, dedupe so re-runs are free, and keep her 5-packet table
+  moving instead of serializing on one slow call.
+- **Next levers, in order, each measured before/after:** (1) prove the
+  coded heartbeat over real cron cycles and a real intel decision;
+  (2) parallel Morpheus judgments when >1 routine item lands;
+  (3) trim judgment max_tokens/prompt further if quality holds;
+  (4) chat-side latency — her OpenClaw/Sonic conversation path still
+  carries framework weight the heartbeat no longer does; measure it
+  separately, do not conflate it with heartbeat numbers;
+  (5) Telegram write-back wiring through the Python path.
+- Targets are proposals until Brian rules them. Do not invent a
+  latency target and then report against it as if he set it.
+
 ## Open items (as of 2026-12-10 evening)
 
 - Coded heartbeat **in proving**: needs several cron cycles + a real

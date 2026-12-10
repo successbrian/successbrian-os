@@ -1,0 +1,140 @@
+---
+name: meghan
+description: Work with Meghan, Brian's CEO agent on alpha — who she is, her coded heartbeat (Morpheus routine / Sonic escalation), her Python second-brain write path, Lyra's checks on her, and how Spencer changes her machinery without repeating the write-back failure. Use whenever Brian mentions Meghan, her heartbeat, her decisions, or her health.
+---
+
+# Meghan — Brian's CEO agent on alpha
+
+Updated 2026-12-10, the day her heartbeat became code. Canonical copy:
+`~/successbrian-os/agent-skills/meghan/SKILL.md` on alpha (the shared
+agent-skills home). This Spencer-side copy mirrors it. When Meghan's
+machinery changes, update both in the same pass and file the change in
+the second brain — a stale skill is how the next agent re-breaks her.
+
+## Who she is
+
+- **"Meghan" unqualified = the CEO agent on k11-alpha. The only Meghan**
+  (naming law, Brian 2026-11-12). The InstantlyClaw agent on the gamma
+  node and "Meghan Gamma" are different agents — name their node every
+  time, never call them Meghan. Meghan Jean is Brian's daughter and
+  designated inheritor, a person; the agent is named for her. Nova
+  Kaizen is Meghan's public social face on Instagram.
+- **Seat:** CEO, above Altair (Sr VP). She DECIDES at a set table; she
+  never scans. **No tools** — she outputs decisions, tasks requesting
+  things be brought to her table, and projects opened for research.
+  Workers and the system fetch, research, execute (Brian, 2026-12-06).
+- **Max 5 active projects/packets**, reviewed every heartbeat,
+  one-out-one-in. Packet lifecycle: built from second brain → research
+  → testing/thinking → **write-back before close is a gate** → close.
+- **Wednesday punch list** is hers to sort (Brian's actions only;
+  build work never sorts there).
+- **Bunk check:** she judges money ideas herself, calls out bunk even
+  when it sounds good, checks whether anyone does it the right way.
+  Her claims carry what she checked or are marked unverified.
+- **System health is NOT hers.** That is Lyra's desk. Meghan never
+  reports green on system health; if Brian asks, point to Lyra's
+  record. (Caught and corrected 2026-12-06.)
+
+## Her machinery today (2026-12-10)
+
+Brian's direction, in his words: "her second brain functionality
+should be python code" and "set meghan up with code using the optimum
+uses of 'morpheus' and 'sonic' so that she performs her heartbeat
+functions efficiently."
+
+- **`tools/meghan_heartbeat_code.py`** (alpha repo, commit a13c9d8a) —
+  her heartbeat is Python. Code does the chores: read unread intel
+  (`intel_buffer`, addressed meghan-alpha/all), TEST rows mark-read,
+  stale-question scan, `ceo_heartbeats` log, second-brain write-back,
+  pulse to Lyra's table. System cron **:07/:37 America/Chicago** via
+  `cron_wrap.sh meghan-heartbeat-code`, so Lyra sees every run.
+- **Morpheus judges routine intel** (Qwen2.5-14B Q6, :11437): small
+  packet ≤6000 chars, constrained JSON (decision / owner / next_step /
+  confidence / escalate), 300 tokens. Measured 2026-12-10: 32.1s,
+  269 tokens, valid decision.
+- **Sonic judges escalations only** (Qwen3.6-35B-A3B Q6, :11439, 98k
+  context): large intel, money/strategy keywords, or Morpheus invalid
+  JSON / escalate / low confidence. Sonic gets recent second-brain
+  context; 600 tokens. Sonic slots are contended (Altair + chat share
+  them; same-prompt probe ran >5 min under load) — spend Sonic only
+  where size/context changes the decision.
+- **No intel = no model call.** Empty-inbox coded heartbeat measured
+  **0.1s**. The old OpenClaw agentTurn took 955s on its last run and
+  aborted 19/46 runs in 24h. That job (`meghan-ceo-heartbeat`) is
+  **disabled, not deleted** — reversible; her OpenClaw chat/Telegram
+  side is unchanged and still Sonic.
+- **`tools/meghan_second_brain.py`** — her second-brain functionality
+  as code: `write()` enforces `source='meghan'` and verifies by
+  read-back; `recent()` is her read path; `heartbeat_writeback()`
+  carries each heartbeat + her new decisions into `altair.second_brain`,
+  deduped by heartbeat id, and pulses Lyra. Connects as successbrian
+  (the `meghan_alpha` DB role has no INSERT/SELECT on the second
+  brain — do not "fix" her by widening that role without Brian).
+- **Failure law in code:** intel is marked read ONLY after its
+  decision row is saved. Model failure leaves it unread, logged and
+  pulsed. A status-word decision ("green", "noted") is rejected by
+  validation and escalated — quality law (Brian, 2026-12-06) as code,
+  not prose. Escalation law likewise: above her level, she writes a
+  task for the higher brains; that task IS the work product.
+
+## Why it is built this way — the receipts
+
+- **The write-back gap (investigated 2026-12-10, second_brain 109996):**
+  Meghan wrote 320 decisions into `intel_buffer` and 533 heartbeat
+  logs in 7 days, and **zero** second-brain entries as herself. Two
+  stacked causes: her heartbeat prompt was a 4-step script with no
+  second-brain step, and her DB role could not write the table anyway.
+  The Dec 6 standing order in her AGENTS.md said write back — doctrine
+  in a file does not move a small model following a script.
+  **Lesson: anything Meghan must do every time goes in code or in an
+  exact script-shaped step. Never prose alone.**
+- She runs small models. Give her exact commands, exact paths, fixed
+  output shapes, do-not lists. Judgment points are constrained JSON,
+  validated in code, with a coded escalation path.
+
+## How Spencer works on Meghan
+
+1. **Check live before claiming.** Her state lives in
+   `successbrian_os.clerk_checkins` (Lyra's table), `ceo_heartbeats`,
+   `intel_buffer`, and `altair.second_brain WHERE source='meghan'`.
+   A status word from any agent is a claim, not a result.
+2. **Her checks are Lyra's** (project `lyra-crew-health-checks`):
+   913 heartbeat abort rate, 914 second-brain write-back (PASS
+   2026-12-10, repair step 19463 auto-closed), 924 coded-heartbeat
+   fresh, 925 coded-heartbeat cron pulse. A fix to Meghan is not done
+   until its check passes; failing checks auto-file repair steps.
+   Note: 913 measures a trailing 24h window, so old OpenClaw aborts
+   keep it red until they age out — read the window before panicking.
+3. **Change her machinery in code, verify by read-back, commit exact
+   paths** in the alpha repo (never `git add -A`), file the change in
+   the second brain, pulse Lyra if her watch changes.
+4. **Report to Brian one thing at a time**, plain words, measured
+   numbers, confidence on options. "In proving" until repeated real
+   runs land; "proven" is done (Brian's definition, 2026-12-06).
+5. **Never** send/buy/publish/contact in her name without Brian's
+   explicit go for that action. Approval of a direction is not
+   approval of execution.
+
+## Open items (as of 2026-12-10 evening)
+
+- Coded heartbeat **in proving**: needs several cron cycles + a real
+  intel decision through Morpheus (and one Sonic escalation) to be
+  proven. Check 925's first cron pulse was due 17:37 CST.
+- Packet system (max 5, write-back gate) is designed and spec'd
+  (`~/workspace/builds/meghan-packet-system/`) but **not yet
+  registered** on alpha. The coded heartbeat is the floor it builds on.
+- Telegram output write-back: her Telegram decisions should also land
+  in the second brain (Brian, 2026-12-08). The Python write path now
+  exists; the Telegram-side wiring is still open.
+- Wednesday punch-list sorting machinery: designed, not yet coded
+  into her heartbeat.
+
+## Key records
+
+- second_brain 109994 — Meghan/Altair/Lyra status snapshot 2026-12-10
+- second_brain 109995 — Lyra crew health checks design
+- second_brain 109996 — why her second-brain writes were not happening
+- second_brain 109999 — coded heartbeat build record
+- second_brain 109997/109998 — her first entries as herself
+- Alpha commit a13c9d8a — `meghan_heartbeat_code.py` +
+  `meghan_second_brain.py`

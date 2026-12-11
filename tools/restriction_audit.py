@@ -31,7 +31,7 @@ import hashlib
 import json
 import re
 import sys
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -191,6 +191,62 @@ def corpus_paths(corpus_dir):
             if not (set(f.relative_to(root).parts[:-1]) & CORPUS_SKIP_DIRS)]
 
 
+MANIFEST_NAME = ".corpus-manifest.json"
+REQUIRED_CORPUS = ("AGENTS.md", "MEMORY.md")
+
+
+def corpus_status(corpus_dir, max_age_days=8, now=None):
+    """B55 piece 3: is the collector corpus fresh and untampered?
+
+    The corpus is pushed from the Muse workspace (AGENTS/MEMORY/cron.d)
+    by restriction_corpus_push.py, which stamps MANIFEST_NAME with the
+    push time and a sha256 per file. Status is FRESH only when the
+    manifest exists, is younger than max_age_days, the required files
+    are present, and every manifest hash still matches the file on
+    disk (drift = someone edited the copy, or a partial push)."""
+    root = Path(corpus_dir).expanduser()
+    now = now or datetime.now(timezone.utc)
+    out = {"corpus_dir": str(root), "max_age_days": max_age_days,
+           "files": 0, "pushed_at": None, "age_days": None,
+           "missing": [], "drift": [], "status": None}
+    mp = root / MANIFEST_NAME
+    if not mp.is_file():
+        out["status"] = "CORPUS_MISSING_MANIFEST"
+        return out
+    try:
+        man = json.loads(mp.read_text())
+        pushed = datetime.fromisoformat(man["pushed_at"])
+        if pushed.tzinfo is None:
+            pushed = pushed.replace(tzinfo=timezone.utc)
+    except Exception as e:
+        out["status"] = "CORPUS_BAD_MANIFEST"
+        out["error"] = str(e)[:200]
+        return out
+    out["pushed_at"] = man["pushed_at"]
+    out["age_days"] = round((now - pushed).total_seconds() / 86400, 2)
+    entries = man.get("files") or {}
+    out["files"] = len(entries)
+    for req in REQUIRED_CORPUS:
+        if req not in entries or not (root / req).is_file():
+            out["missing"].append(req)
+    for rel, sha in sorted(entries.items()):
+        f = root / rel
+        if not f.is_file():
+            if rel not in out["missing"]:
+                out["missing"].append(rel)
+        elif hashlib.sha256(f.read_bytes()).hexdigest() != sha:
+            out["drift"].append(rel)
+    if out["missing"]:
+        out["status"] = "CORPUS_MISSING_FILES"
+    elif out["drift"]:
+        out["status"] = "CORPUS_DRIFT"
+    elif out["age_days"] > max_age_days:
+        out["status"] = "CORPUS_STALE"
+    else:
+        out["status"] = "CORPUS_FRESH"
+    return out
+
+
 def default_paths():
     home = Path.home()
     return [str(home / "AGENTS.md"), str(home / "MEMORY.md"),
@@ -257,6 +313,24 @@ def selftest():
         assert any(c.endswith("weekly/job.md") for c in cps), cps
         assert not any("runonce" in c for c in cps), cps
         assert corpus_paths(str(Path(td) / "nope")) == []
+        # corpus-status: fresh / stale / drift / missing-manifest
+        assert corpus_status(td)["status"] == "CORPUS_MISSING_MANIFEST"
+        (Path(td) / "MEMORY.md").write_text("- Never invent a ruling.\n")
+        man = {"pushed_at": datetime.now(timezone.utc).isoformat(),
+               "files": {n: hashlib.sha256(
+                   (Path(td) / n).read_bytes()).hexdigest()
+                   for n in REQUIRED_CORPUS}}
+        (Path(td) / MANIFEST_NAME).write_text(json.dumps(man))
+        assert corpus_status(td)["status"] == "CORPUS_FRESH"
+        old = datetime.now(timezone.utc).timestamp() - 30 * 86400
+        man["pushed_at"] = datetime.fromtimestamp(
+            old, timezone.utc).isoformat()
+        (Path(td) / MANIFEST_NAME).write_text(json.dumps(man))
+        assert corpus_status(td)["status"] == "CORPUS_STALE"
+        man["pushed_at"] = datetime.now(timezone.utc).isoformat()
+        (Path(td) / MANIFEST_NAME).write_text(json.dumps(man))
+        (Path(td) / "AGENTS.md").write_text(FIXTURE + "edited\n")
+        assert corpus_status(td)["status"] == "CORPUS_DRIFT"
     print("RESTRICTION_AUDIT_SELFTEST_OK")
     return 0
 
@@ -276,12 +350,23 @@ def main():
         if name == "sweep":
             p.add_argument("--file-captures", action="store_true")
             p.add_argument("--capture-limit", type=int, default=5)
+    pc = sub.add_parser("corpus-status")
+    pc.add_argument("--corpus-dir", required=True)
+    pc.add_argument("--max-age-days", type=float, default=8)
     sub.add_parser("selftest")
     args = ap.parse_args()
     if args.cmd == "selftest":
         return selftest()
+    if args.cmd == "corpus-status":
+        st = corpus_status(args.corpus_dir, args.max_age_days)
+        print(json.dumps(st, indent=1))
+        print(st["status"])
+        return 0 if st["status"] == "CORPUS_FRESH" else 1
     paths = list(args.path)
     if args.corpus_dir:
+        # B55 piece 3: a stale corpus must be loud in the sweep log,
+        # never silently swept as if current. Sweep still runs.
+        print(json.dumps(corpus_status(args.corpus_dir)))
         paths += corpus_paths(args.corpus_dir)
     if not paths:
         paths = default_paths()

@@ -190,6 +190,14 @@ def trap_or_class_reason(title):
     hit = _TRAPS_MOD.check_item(title)
     if hit is not None:
         return "TRAP %s: %s" % (hit["id"], hit["name"])
+    # DO-NOT-TRACK (Brian 2026-11-17: banned models are under spec and
+    # banned from ALL tracking; ruling_census row 19 / BUILD_QUEUE B49):
+    # this PicClick pipeline stored options without consulting the ban.
+    # A tracking class rule, NOT a trap -- the card works, the desk
+    # simply does not track it, so it is never stored as an option.
+    dnt = _TRAPS_MOD.check_do_not_track(title)
+    if dnt is not None:
+        return "DO-NOT-TRACK %s: %s" % (dnt["id"], dnt["name"])
     cls = _TRAPS_MOD.check_cpu_class(title)
     if cls is not None and cls["verdict"] == "reject":
         return cls["reason"]

@@ -146,12 +146,35 @@ def sql_lit(v):
 
 
 def split_name(full):
-    parts = (full or "").strip().split()
+    # A literal pipe in a header name ("Chris | Adilo") must not land
+    # in first/last_name: psql rows below are pipe-delimited, and a
+    # stored pipe crashed upsert_person daily (B53, 2026-12-11).
+    parts = (full or "").replace("|", " ").strip().split()
     if not parts:
         return "", ""
     if len(parts) == 1:
         return parts[0], ""
     return parts[0], " ".join(parts[1:])
+
+
+def parse_person_row(existing):
+    """Parse 'id|first|last' where first/last may themselves carry
+    literal pipes (legacy rows). maxsplit keeps the id exact and the
+    remainder whole; missing fields pad to ''."""
+    line = (existing or "").strip().splitlines()[0] if (existing or "").strip() else ""
+    parts = line.split("|", 2)
+    while len(parts) < 3:
+        parts.append("")
+    return parts[0], parts[1], parts[2]
+
+
+def parse_company_row(existing):
+    """Parse 'id|contact_email' defensively (see parse_person_row)."""
+    line = (existing or "").strip().splitlines()[0] if (existing or "").strip() else ""
+    parts = line.split("|", 1)
+    while len(parts) < 2:
+        parts.append("")
+    return parts[0], parts[1]
 
 
 def upsert_person(ent, source_note):
@@ -172,7 +195,7 @@ def upsert_person(ent, source_note):
         "company": ent.get("company"), "role": ent.get("role"),
         "source": source_note}})
     if existing:
-        pid, ef, el = existing.split("|")
+        pid, ef, el = parse_person_row(existing)
         ename = (ef + " " + el).strip().lower()
         if name and ename and name.lower() != ename and ef:
             return ("quarantine",
@@ -213,7 +236,7 @@ def upsert_company(ent, contact_email, mhash=None):
         % sql_lit(company)
     ).strip()
     if existing:
-        cid, cemail = existing.split("|")
+        cid, cemail = parse_company_row(existing)
         extra = {"is_hiring": True, "source_type": "employment_scan",
                  "last_seen_at": datetime.datetime.now().isoformat()}
         if contact_email and not cemail:
@@ -312,7 +335,10 @@ def main():
                         "~/workspace/outlook-mail-download/"
                         "archive-brian.lathe/cur"))
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--selftest", action="store_true")
     args = ap.parse_args()
+    if args.selftest:
+        return selftest()
 
     profile = load_profile()
 
@@ -416,6 +442,7 @@ def main():
         elif cstat == "merged":
             stats["company_merged"] += 1
 
+        notes_extra = []
         # Skill-fit grading: Penny's nuanced read merges with the
         # deterministic grade_skills.py baseline (union; Penny wins).
         pstat_track = None
@@ -424,7 +451,7 @@ def main():
                 "ecosystem_central",
                 "SELECT track, source FROM public.job_tracking WHERE "
                 "message_id_hash = %s;" % sql_lit(mhash)
-            ).strip().split("\n")[0].split("|")
+            ).strip().split("\n")[0].split("|", 1)
             if len(trow) == 2:
                 pstat_track = trow
         except Exception:
@@ -444,7 +471,6 @@ def main():
                 sets.append("company_confidence = 'masked'")
         if ent.get("pay"):
             sets.append("pay_range = %s" % sql_lit(ent["pay"][:60]))
-        notes_extra = []
         if ent.get("role"):
             notes_extra.append("role: " + ent["role"][:80])
         if schedule:
@@ -475,5 +501,27 @@ def main():
             print("  -", q)
 
 
+
+def selftest():
+    """Offline checks for the B53 pipe-split fix. No DB, no models."""
+    cases = [
+        (parse_person_row("290864637|Chris|| Adilo"),
+         ("290864637", "Chris", "| Adilo")),
+        (parse_person_row("1|Fiona||Support Dept"),
+         ("1", "Fiona", "|Support Dept")),
+        (parse_person_row("2|Ann|Lee"), ("2", "Ann", "Lee")),
+        (parse_person_row("3|Ann"), ("3", "Ann", "")),
+        (parse_person_row("4"), ("4", "", "")),
+        (parse_company_row("9|a@b.c"), ("9", "a@b.c")),
+        (parse_company_row("9"), ("9", "")),
+        (split_name("Chris | Adilo"), ("Chris", "Adilo")),
+        (split_name(""), ("", "")),
+    ]
+    for got, want in cases:
+        assert got == want, (got, want)
+    print("EXTRACT_ENTITIES_SELFTEST_OK cases=%d" % len(cases))
+    return 0
+
 if __name__ == "__main__":
     main()
+

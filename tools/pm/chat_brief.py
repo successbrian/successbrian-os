@@ -56,30 +56,35 @@ def build(cur, conn):
 
     def deadlines():
         cur.execute(
-            """SELECT node_key, details->>'deadline' AS dl FROM atlas.nodes
-                WHERE details->>'deadline' IS NOT NULL
-                  AND (details->>'deadline')::date BETWEEN CURRENT_DATE
-                      AND CURRENT_DATE + 14
-                ORDER BY (details->>'deadline')::date LIMIT 4""")
+            """SELECT id, payload->>'deadline' AS dl, title
+               FROM successbrian_os.pm_steps
+               WHERE status='held_brian' AND payload->>'deadline' IS NOT NULL
+                 AND (payload->>'deadline')::date BETWEEN CURRENT_DATE
+                     AND CURRENT_DATE + 14
+               ORDER BY (payload->>'deadline')::date, id LIMIT 6""")
         rows = cur.fetchall()
         if not rows:
             return "Deadlines (14d): none on record"
         return "Deadlines (14d): " + "; ".join(
-            f"{r['dl']} {r['node_key']}" for r in rows)
+            f"{r['dl']} [{r['id']}] {r['title'][:60]}" for r in rows)
     lines.append("- " + section(deadlines, conn))
 
     def blockers():
         cur.execute(
-            """SELECT step_key, title FROM successbrian_os.pm_steps
-                WHERE status='held_brian' ORDER BY priority DESC LIMIT 1""")
-        held = cur.fetchall()
+            """SELECT id, title FROM successbrian_os.pm_steps
+               WHERE status='held_brian'
+                 AND payload->>'tonight' = to_char(CURRENT_DATE,'YYYY-MM-DD')
+               ORDER BY priority DESC, id""")
+        tonight = cur.fetchall()
         cur.execute(
             """SELECT count(*) AS n FROM successbrian_os.pm_steps
-                WHERE status='held_brian'""")
+               WHERE status='held_brian'""")
         n = cur.fetchone()["n"]
-        if not held:
-            return "Blockers: nothing held for Brian"
-        return f"Blockers: {n} held for Brian — top: {held[0]['title']}"
+        items = "; ".join(f"[{r['id']}] {r['title'][:60]}" for r in tonight)
+        return (f"Talk list (tools/pm/state/TALK_LIST.md, one list, "
+                f"numbers are permanent step ids, never renumber): "
+                f"TONIGHT {len(tonight)}: {items or 'none'} | "
+                f"{n} held for Brian total")
     lines.append("- " + section(blockers, conn))
 
 

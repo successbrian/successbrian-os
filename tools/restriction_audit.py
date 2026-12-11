@@ -289,6 +289,25 @@ def report_to_lyra(cen, writer=None):
         return False
 
 
+
+def lyra_status(max_age_days=9, rows=None):
+    """Is the latest sweep row in Lyra's table fresh (weekly + slack)?"""
+    if rows is None:
+        sys.path.insert(0, str(HERE))
+        import sbos_common as sc
+        rows = sc.lyra_recent(1, "restriction-audit")
+    if not rows:
+        return {"status": "LYRA_MISSING", "rows": 0}
+    created = rows[0].get("created_at")
+    if isinstance(created, str):
+        created = datetime.fromisoformat(created)
+    age = (datetime.now(timezone.utc)
+           - created.astimezone(timezone.utc)).total_seconds() / 86400
+    return {"status": "LYRA_FRESH" if age <= max_age_days else "LYRA_STALE",
+            "age_days": round(age, 2), "max_age_days": max_age_days,
+            "latest_id": rows[0].get("id")}
+
+
 def run_sweep(paths, log_paths, do_captures, capture_limit,
               lyra=True):
     rows = extract(paths)
@@ -381,6 +400,13 @@ def selftest():
         def boom(*a):
             raise RuntimeError("table down")
         assert report_to_lyra(cen, writer=boom) is False
+        assert lyra_status(rows=[])["status"] == "LYRA_MISSING"
+        fresh = [{"id": 1, "created_at": datetime.now(timezone.utc)}]
+        assert lyra_status(rows=fresh)["status"] == "LYRA_FRESH"
+        stale = [{"id": 1, "created_at": datetime.fromtimestamp(
+            datetime.now(timezone.utc).timestamp() - 30 * 86400,
+            timezone.utc)}]
+        assert lyra_status(rows=stale)["status"] == "LYRA_STALE"
     print("RESTRICTION_AUDIT_SELFTEST_OK")
     return 0
 
@@ -402,6 +428,8 @@ def main():
             p.add_argument("--capture-limit", type=int, default=5)
             p.add_argument("--no-lyra", action="store_true",
                            help="skip the clerk_checkins report")
+    pl = sub.add_parser("lyra-status")
+    pl.add_argument("--max-age-days", type=float, default=9)
     pc = sub.add_parser("corpus-status")
     pc.add_argument("--corpus-dir", required=True)
     pc.add_argument("--max-age-days", type=float, default=8)
@@ -409,6 +437,11 @@ def main():
     args = ap.parse_args()
     if args.cmd == "selftest":
         return selftest()
+    if args.cmd == "lyra-status":
+        st = lyra_status(args.max_age_days)
+        print(json.dumps(st, indent=1, default=str))
+        print(st["status"])
+        return 0 if st["status"] == "LYRA_FRESH" else 1
     if args.cmd == "corpus-status":
         st = corpus_status(args.corpus_dir, args.max_age_days)
         print(json.dumps(st, indent=1))

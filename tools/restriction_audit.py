@@ -1,0 +1,265 @@
+#!/usr/bin/env python3
+"""restriction_audit — Restriction Guard, deterministic layer (B55 piece 1).
+
+Spec: tools/restriction_audit/RESTRICTION_AUDIT_SPEC.md (Brian 2026-11-28:
+"Build it, but reports monthly" 11:12, superseded 11:19 "I want weekly
+reviews, not monthly" — weekly cadence governs).
+
+This piece is the cheap deterministic layer only:
+  extract   restriction clauses from operative text (AGENTS.md / MEMORY.md /
+            cron-body files passed with --path), each pre-classed by
+            provenance: A-quoted (Brian's quoted words on the line),
+            B-labeled (ASSISTANT DEFAULT (provisional)), or
+            C-no-quote-candidate (unlabeled — a defect candidate per spec
+            4a, NOT a final judgment).
+  census    counts by pre-class + deferral-marker counts in run logs
+            ("no fix attempt", "not a cycle fix", "flagged for Brian").
+  ratify    weekly grouped ratification list ->
+            tools/restriction_audit/ratification/ratification-YYYY-MM-DD.md
+            + LATEST.md pointer (his words vs enforced text per item).
+  sweep     extract + census + ratify; --file-captures files ONE Intel
+            Bridge capture per NEW C-no-quote candidate (idempotent state
+            file, --capture-limit caps a run; default files none).
+
+Final A/B/C/R classification (B-widened / B-unquoted / R-reverse) is the
+Einstein-or-better judgment pass (spec A5) — a later piece; this tool
+never claims it. The audit NEVER edits or deletes operative text:
+flags are reported, corrections are Brian's.
+"""
+import argparse
+import hashlib
+import json
+import re
+import sys
+from datetime import date
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+STATE_DIR = HERE / "restriction_audit" / "state"
+RATIFY_DIR = HERE / "restriction_audit" / "ratification"
+
+RESTRICTION_RE = re.compile(
+    r"\b(never|do not|must not|must never|shall not|not allowed|"
+    r"prohibited|read-only|flag(?:ged)? for Brian|only when|"
+    r"must not)\b", re.I)
+QUOTE_RE = re.compile(r'"([^"]{2,600})"|“([^”]{2,600})”|«([^»]{2,600})»')
+BRIAN_RE = re.compile(r"\bBrian\b")
+ASSISTANT_DEFAULT = "ASSISTANT DEFAULT (provisional)"
+DEFERRAL_MARKERS = ("no fix attempt", "not a cycle fix", "flagged for Brian",
+                    "needs Brian to decide", "parked for Brian")
+
+
+def quotes_of(text):
+    out = []
+    for m in QUOTE_RE.finditer(text):
+        q = next((g for g in m.groups() if g), "").strip()
+        if q:
+            out.append(q)
+    return out
+
+
+def pre_class(line):
+    if ASSISTANT_DEFAULT in line:
+        return "B-labeled"
+    if BRIAN_RE.search(line) and quotes_of(line):
+        return "A-quoted"
+    return "C-no-quote-candidate"
+
+
+def clause_id(source, line_no, text):
+    h = hashlib.sha1(f"{source}:{line_no}:{text}".encode()).hexdigest()[:12]
+    return f"ra-{h}"
+
+
+def extract(paths):
+    rows = []
+    for p in paths:
+        path = Path(p).expanduser()
+        if not path.is_file():
+            print(f"skip missing: {path}", file=sys.stderr)
+            continue
+        for ln, line in enumerate(
+                path.read_text(errors="replace").splitlines(), 1):
+            s = line.strip()
+            if len(s) < 25 or not RESTRICTION_RE.search(s):
+                continue
+            rows.append({
+                "id": clause_id(str(path), ln, s),
+                "source": str(path), "line": ln,
+                "text": s[:600], "quotes": quotes_of(s)[:4],
+                "pre_class": pre_class(s),
+            })
+    return rows
+
+
+def deferral_counts(paths):
+    counts = {m: 0 for m in DEFERRAL_MARKERS}
+    for p in paths:
+        path = Path(p).expanduser()
+        if not path.is_file():
+            continue
+        text = path.read_text(errors="replace").lower()
+        for m in DEFERRAL_MARKERS:
+            counts[m] += text.count(m.lower())
+    return counts
+
+
+def census(rows, deferrals):
+    by = {}
+    for r in rows:
+        by[r["pre_class"]] = by.get(r["pre_class"], 0) + 1
+    return {"total_clauses": len(rows), "by_pre_class": by,
+            "deferral_markers": deferrals,
+            "generated": date.today().isoformat()}
+
+
+def ratification_md(rows, cen, limit=40):
+    cands = [r for r in rows if r["pre_class"] == "C-no-quote-candidate"]
+    lines = [
+        f"# Restriction ratification list — {cen['generated']}",
+        "",
+        "Weekly list (Brian 2026-11-28 11:19). Deterministic pre-classes "
+        "only; final A/B/C/R judgment is the Einstein-or-better pass. "
+        "Keep/strike is Brian's — this file edits nothing.",
+        "",
+        f"Clauses: {cen['total_clauses']}  by pre-class: "
+        + ", ".join(f"{k}={v}" for k, v in sorted(cen['by_pre_class'].items())),
+        "Deferral markers: "
+        + ", ".join(f"{k}={v}" for k, v in cen['deferral_markers'].items()),
+        "",
+        f"## C-no-quote candidates (showing {min(limit, len(cands))} "
+        f"of {len(cands)})",
+        "",
+    ]
+    for r in cands[:limit]:
+        lines += [f"- `{r['id']}` {r['source']}:{r['line']}",
+                  f"  enforced text: {r['text'][:300]}",
+                  "  Brian's words: (none quoted on the line)", ""]
+    return "\n".join(lines) + "\n"
+
+
+def file_captures(rows, limit):
+    """One capture per NEW C candidate, idempotent, capped. Opt-in only."""
+    import subprocess
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    sp = STATE_DIR / "capture_state.json"
+    state = json.loads(sp.read_text()) if sp.exists() else {"filed": []}
+    tool = HERE / "atlas" / "atlas_manage.py"
+    filed = skipped = 0
+    for r in rows:
+        if filed >= limit:
+            break
+        if r["pre_class"] != "C-no-quote-candidate":
+            continue
+        if r["id"] in state["filed"]:
+            skipped += 1
+            continue
+        raw = (f"RESTRICTION-AUDIT FLAG [{r['id']}] {r['source']}:"
+               f"{r['line']}\nENFORCED TEXT: {r['text'][:500]}\n"
+               "No Brian quote and no ASSISTANT DEFAULT label on the "
+               "line (spec 4a defect candidate; final class needs the "
+               "Einstein-or-better pass). Flag only — do not edit "
+               "without Brian's word.")
+        res = subprocess.run(
+            [sys.executable, str(tool), "capture", "--actor",
+             "restriction-audit", "--title",
+             f"Restriction-audit flag: {r['text'][:70]}",
+             "--context", "restriction_audit.py weekly sweep (B55)",
+             "--raw", raw], capture_output=True, text=True, timeout=120)
+        if res.returncode == 0:
+            state["filed"].append(r["id"])
+            filed += 1
+        else:
+            print(f"capture failed {r['id']}: {res.stderr[:160]}",
+                  file=sys.stderr)
+    sp.write_text(json.dumps(state, indent=1))
+    return filed, skipped
+
+
+def default_paths():
+    home = Path.home()
+    return [str(home / "AGENTS.md"), str(home / "MEMORY.md"),
+            str(HERE.parent / "AGENTS.md")]
+
+
+def run_sweep(paths, log_paths, do_captures, capture_limit):
+    rows = extract(paths)
+    cen = census(rows, deferral_counts(log_paths))
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    RATIFY_DIR.mkdir(parents=True, exist_ok=True)
+    (STATE_DIR / "census.json").write_text(json.dumps(cen, indent=1))
+    (STATE_DIR / "clauses.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in rows) + ("\n" if rows else ""))
+    md = ratification_md(rows, cen)
+    dated = RATIFY_DIR / f"ratification-{cen['generated']}.md"
+    dated.write_text(md)
+    (RATIFY_DIR / "LATEST.md").write_text(md)
+    out = {"census": cen, "ratification": str(dated),
+           "latest": str(RATIFY_DIR / "LATEST.md")}
+    if do_captures:
+        filed, skipped = file_captures(rows, capture_limit)
+        out["captures_filed"] = filed
+        out["captures_skipped"] = skipped
+    print(json.dumps(out, indent=1))
+    ok = cen["total_clauses"] > 0 and dated.is_file()
+    print("RESTRICTION_AUDIT_OK" if ok else "RESTRICTION_AUDIT_EMPTY")
+    return 0 if ok else 1
+
+
+FIXTURE = """- NEVER send email (Brian, 2026-11-03: "never cold outreach"): warm only.
+- ASSISTANT DEFAULT (provisional): never auto-delete backups.
+- Do not touch the production table without a second check.
+- This line is ordinary prose with nothing binding in it at all.
+- short never
+"""
+
+
+def selftest():
+    import tempfile
+    with tempfile.TemporaryDirectory() as td:
+        f = Path(td) / "AGENTS.md"
+        f.write_text(FIXTURE)
+        rows = extract([str(f)])
+        classes = [r["pre_class"] for r in rows]
+        assert classes == ["A-quoted", "B-labeled",
+                           "C-no-quote-candidate"], classes
+        assert rows[0]["quotes"] and "cold" in rows[0]["quotes"][0]
+        cen = census(rows, deferral_counts([str(f)]))
+        assert cen["total_clauses"] == 3, cen
+        md = ratification_md(rows, cen)
+        assert "C-no-quote candidates (showing 1 of 1)" in md
+        assert "production table" in md
+        # idempotent ids
+        assert extract([str(f)])[0]["id"] == rows[0]["id"]
+    print("RESTRICTION_AUDIT_SELFTEST_OK")
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name in ("extract", "sweep", "ratify"):
+        p = sub.add_parser(name)
+        p.add_argument("--path", action="append", default=[],
+                       help="operative-text file (repeatable)")
+        p.add_argument("--log", action="append", default=[],
+                       help="run-log file for deferral counts")
+        if name == "sweep":
+            p.add_argument("--file-captures", action="store_true")
+            p.add_argument("--capture-limit", type=int, default=5)
+    sub.add_parser("selftest")
+    args = ap.parse_args()
+    if args.cmd == "selftest":
+        return selftest()
+    paths = args.path or default_paths()
+    if args.cmd == "extract":
+        rows = extract(paths)
+        print(json.dumps(census(rows, deferral_counts(args.log)), indent=1))
+        return 0
+    return run_sweep(paths, args.log,
+                     getattr(args, "file_captures", False),
+                     getattr(args, "capture_limit", 5))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -21,6 +21,10 @@ Usage:
   blog_search.py --init            create tables (idempotent)
   blog_search.py --sync            rebuild index from published renditions
   blog_search.py --status          index + query-intel counts
+  blog_search.py --intake-zero-results
+                                   file zero-result queries into
+                                   campaignsdesk.article_ideas (origin
+                                   'search-gap', spec s4), idempotent
   blog_search.py search QUERY [--blog REF] [--limit N] [--no-record]
   blog_search.py --selftest
 """
@@ -57,6 +61,10 @@ create table if not exists campaignsdesk.blog_search_queries (
   zero_result boolean not null,
   searched_at timestamptz not null default now()
 );
+alter table campaignsdesk.blog_search_queries
+  add column if not exists idea_id integer;
+alter table campaignsdesk.blog_search_queries
+  add column if not exists filed_at timestamptz;
 """
 
 SYNC = """
@@ -113,6 +121,84 @@ def sync():
     return int(n)
 
 
+INTAKE = """
+with groups as (
+  select lower(btrim(query)) as qnorm,
+         min(query) as query,
+         scope_ref,
+         count(*) as searches,
+         min(searched_at) as first_at,
+         max(searched_at) as last_at
+  from campaignsdesk.blog_search_queries
+  where zero_result and filed_at is null
+  group by lower(btrim(query)), scope_ref
+),
+existing as (
+  select g.*, a.id as existing_id
+  from groups g
+  left join campaignsdesk.article_ideas a
+    on a.origin = 'search-gap'
+   and a.evidence->>'query_norm' = g.qnorm
+   and coalesce(a.evidence->>'scope_ref','') = coalesce(g.scope_ref,'')
+),
+inserted as (
+  insert into campaignsdesk.article_ideas
+    (raw_idea, serves_kind, serves_ref, format, reasoning, origin, evidence)
+  select 'Search gap: readers searched the blog fleet for "' || e.query ||
+         '" and found nothing' ||
+         case when e.scope_ref is null then ''
+              else ' (scoped to ' || e.scope_ref || ')' end,
+         'blog_search', e.scope_ref, 'article',
+         'Zero-result fleet search x' || e.searches ||
+         ' (first ' || e.first_at || ', last ' || e.last_at ||
+         '). Content-gap intel per BLOG_SEARCH_SPEC s4: the missing ' ||
+         'article readers asked for. Nothing auto-publishes; ' ||
+         'CampaignsDesk judges whether it becomes an article.',
+         'search-gap',
+         jsonb_build_object('source','blog_search_zero_result',
+                            'query', e.query, 'query_norm', e.qnorm,
+                            'scope_ref', e.scope_ref,
+                            'searches', e.searches,
+                            'first_at', e.first_at, 'last_at', e.last_at)
+  from existing e where e.existing_id is null
+  returning id, evidence->>'query_norm' as qnorm,
+            evidence->>'scope_ref' as scope_ref
+),
+resolved as (
+  select e.qnorm, e.scope_ref,
+         coalesce(e.existing_id, i.id) as idea_id,
+         (e.existing_id is null) as is_new
+  from existing e
+  left join inserted i on i.qnorm = e.qnorm
+    and coalesce(i.scope_ref,'') = coalesce(e.scope_ref,'')
+),
+marked as (
+  update campaignsdesk.blog_search_queries q
+  set idea_id = r.idea_id, filed_at = now()
+  from resolved r
+  where q.zero_result and q.filed_at is null
+    and lower(btrim(q.query)) = r.qnorm
+    and coalesce(q.scope_ref,'') = coalesce(r.scope_ref,'')
+  returning q.id
+)
+select (select count(*) from resolved where is_new) || '|' ||
+       (select count(*) from marked);
+"""
+
+
+def intake_zero_results():
+    """File unfiled zero-result queries as search-gap article ideas.
+
+    One idea per (normalized query, scope); a repeat of an already-filed
+    query reuses its idea instead of duplicating it. Idempotent: a second
+    run with no new zero-result searches files 0.
+    """
+    run(DDL)
+    filed, marked = scalar(INTAKE).split("|")
+    print(f"BLOG_SEARCH_INTAKE_OK filed={filed} marked={marked}")
+    return int(filed), int(marked)
+
+
 def status():
     run(DDL)
     total = scalar("select count(*) from campaignsdesk.blog_search_index;")
@@ -121,8 +207,10 @@ def status():
               "group by publication_ref order by 1;")
     queries = scalar("select count(*)||'/'||count(*) filter (where zero_result) "
                      "from campaignsdesk.blog_search_queries;")
+    unfiled = scalar("select count(*) from campaignsdesk.blog_search_queries "
+                     "where zero_result and filed_at is null;")
     print(f"indexed={total} per_blog={','.join(per) or 'none'} "
-          f"queries_total/zero={queries}")
+          f"queries_total/zero={queries} zero_unfiled={unfiled}")
 
 
 def search(query, blog=None, limit=20, record=True):
@@ -177,12 +265,24 @@ def selftest():
         "select count(*) from campaignsdesk.blog_search_queries "
         "where query = :'q' and zero_result;", {"q": probe}))
     assert recorded >= 1, "zero-result probe not recorded"
+    filed, marked = intake_zero_results()
+    assert filed >= 1 and marked >= 1, "intake filed nothing for probe"
+    idea = scalar(
+        "select id from campaignsdesk.article_ideas "
+        "where origin = 'search-gap' and evidence->>'query_norm' = :'q';",
+        {"q": probe})
+    assert idea, "search-gap idea not created for probe"
+    filed2, marked2 = intake_zero_results()
+    assert filed2 == 0 and marked2 == 0, "intake not idempotent"
     run("delete from campaignsdesk.blog_search_queries where query = :'q';",
         {"q": probe})
+    run("delete from campaignsdesk.article_ideas where id = :'i'::int;",
+        {"i": idea})
     # idempotent re-sync
     assert sync() == n, "re-sync changed the count"
     print(f"BLOG_SEARCH_OK indexed={n} published={published} leaks=0 "
-          f"title_word={word} hits={len(hits)} zero_result_recorded=1")
+          f"title_word={word} hits={len(hits)} zero_result_recorded=1 "
+          f"intake_filed=1 intake_idempotent=1")
 
 
 def main():
@@ -190,6 +290,7 @@ def main():
     ap.add_argument("--init", action="store_true")
     ap.add_argument("--sync", action="store_true")
     ap.add_argument("--status", action="store_true")
+    ap.add_argument("--intake-zero-results", action="store_true")
     ap.add_argument("--selftest", action="store_true")
     sub = ap.add_subparsers(dest="cmd")
     s = sub.add_parser("search")
@@ -206,6 +307,8 @@ def main():
         sync()
     elif a.status:
         status()
+    elif a.intake_zero_results:
+        intake_zero_results()
     elif a.cmd == "search":
         search(a.query, a.blog, a.limit, record=not a.no_record)
     else:

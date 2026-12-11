@@ -76,6 +76,8 @@ Usage:
   decision_queue.py --list        pending items, queue order
   decision_queue.py --next        the single next decision, full context
   decision_queue.py --rule REF --ruling TEXT [--by NAME]
+                                  REF may be a bare talk-list number
+                                  (= PM step id); auto-syncs first
                                   apply Brian's ruling, write-back +
                                   queue row ruled (verified both sides)
   decision_queue.py --carry REF [--note TEXT]
@@ -443,15 +445,34 @@ def _write_back(source, ref, ruling, by):
     raise ValueError(f"unknown source {source!r}")
 
 
+def normalize_ref(ref):
+    """B61 piece 2: the chat-ruling path. Brian rules by talk-list
+    number (= PM step id, tools/talk_list.py); accept that bare
+    number (or step:N) directly instead of demanding pm_steps:N
+    syntax chat never sees. Other refs pass through unchanged."""
+    r = str(ref).strip().lstrip("#")
+    if r.isdigit():
+        return f"pm_steps:{r}"
+    if r.startswith("step:") and r[5:].isdigit():
+        return f"pm_steps:{r[5:]}"
+    return r
+
+
 def rule(ref, ruling, by="brian"):
     """Apply Brian's ruling: owning table + queue row, verified."""
     if not ruling or not ruling.strip():
         print("rule: --ruling text is required (Brian's words, verbatim)")
         return 2
+    ref = normalize_ref(ref)
     init()
     q = _queue_row(ref)
     if q is None:
-        print(f"rule: no decision-queue row for {ref} - run --sync first")
+        # Same-pass chat ruling: sync once so a just-held item can be
+        # ruled immediately, without a separate --sync step.
+        sync()
+        q = _queue_row(ref)
+    if q is None:
+        print(f"rule: no decision-queue row for {ref} even after sync")
         return 1
     if q["status"] == "ruled":
         if q["ruling"] == ruling:
@@ -491,10 +512,14 @@ def rule(ref, ruling, by="brian"):
 
 def carry(ref, note="", by="spencer"):
     """Record an explicit carry-forward on a pending item."""
+    ref = normalize_ref(ref)
     init()
     q = _queue_row(ref)
     if q is None:
-        print(f"carry: no decision-queue row for {ref} - run --sync first")
+        sync()
+        q = _queue_row(ref)
+    if q is None:
+        print(f"carry: no decision-queue row for {ref} even after sync")
         return 1
     if q["status"] != "pending":
         print(f"carry: {ref} is {q['status']}, not pending - cannot carry")
@@ -811,6 +836,32 @@ def selftest():
         (probe_ref,), dbname=DB)
     assert len(fetch_pending()) == len(fetch_residue()), \
         "queue does not reconcile after B8b-2 depth probe"
+    # 12. B61 piece 2: chat-ruling path - a bare talk-list number
+    #     rules the step, and auto-sync admits a just-held item that
+    #     was never explicitly synced.
+    assert normalize_ref("123") == "pm_steps:123"
+    assert normalize_ref("#123") == "pm_steps:123"
+    assert normalize_ref("step:123") == "pm_steps:123"
+    assert normalize_ref("capture:9") == "capture:9"
+    step_id = pg_one(
+        """insert into successbrian_os.pm_steps
+               (step_key, kind, origin, payload, priority, status, title)
+            values (%s, 'selftest', 'system', '{}'::jsonb, 50,
+                    'held_brian', 'B61 selftest disposable')
+            returning id""",
+        (SELFTEST_PM_KEY,), dbname=DB)
+    bare_ref = f"pm_steps:{step_id}"
+    assert _queue_row(bare_ref) is None, "probe unexpectedly pre-synced"
+    assert rule(str(step_id), "selftest ruling: bare number",
+                by="selftest") == 0
+    assert _queue_row(bare_ref)["status"] == "ruled"
+    st = _owning_state("held_brian_step", bare_ref)
+    assert st["status"] == "done" and \
+        st["ruling_field"] == "selftest ruling: bare number", \
+        f"bare-number write-back failed: {st}"
+    _cleanup_selftest_probe({"held_brian_step": bare_ref})
+    assert len(fetch_pending()) == len(fetch_residue()), \
+        "queue does not reconcile after B61 bare-number probe"
     print("DECISION_QUEUE_OK")
     return 0
 

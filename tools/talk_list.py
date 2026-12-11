@@ -54,6 +54,11 @@ def render(rows, today):
     out += [line(r) for r in important] or ["- none"]
     out += ["", f"## REST HELD FOR BRIAN: {len(rest)} items (not tonight; "
             "system handles or ages them, Brian does not rule 3,000 things)"]
+    out += ["",
+            "Ruling an item (chat, same pass): "
+            "python3 tools/decision_queue.py --rule <item number> "
+            "--ruling \"<Brian's words>\"  (writes back to the step "
+            "and the decision queue, verified both sides)"]
     return "\n".join(out) + "\n"
 
 def fetch():
@@ -87,6 +92,7 @@ def selftest():
     assert "## DATED, NEXT 14 DAYS (1)" in text and "[2] Dated item" in text
     assert "## IMPORTANT, NOT DETERMINED (1)" in text and "[3] Important item" in text
     assert "REST HELD FOR BRIAN: 1" in text and "[4]" not in text
+    assert "decision_queue.py --rule <item number>" in text
     print("selftest PASS")
 
 def main():

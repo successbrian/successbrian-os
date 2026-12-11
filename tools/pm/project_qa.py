@@ -173,6 +173,29 @@ def add_check(cur, project, check_key, title, check_type, spec, interval_s):
                 "judgment check spec output_keys must be a non-empty "
                 "list of key names — refusing to register a check "
                 "whose steps would be malformed at the worker")
+    if check_type == "command":
+        # Same door, command leaf (2026-12-11, QA 961): the runner
+        # execs spec.cmd as an argv list and reads spec.contains.
+        # A shell-string cmd (or an 'expect' key) registers cleanly
+        # and then fails forever with FileNotFoundError — a
+        # definition error, refused here where it is written.
+        spec = spec or {}
+        cmd = spec.get("cmd")
+        if (not isinstance(cmd, list) or not cmd
+                or any(not isinstance(a, str) or not a for a in cmd)):
+            raise ValueError(
+                "command check spec.cmd must be a non-empty argv "
+                "list of strings (e.g. [\"bash\", \"-lc\", \"...\"]) "
+                "— refusing to register a check that can only fail "
+                "as a malformed command")
+        if "expect" in spec:
+            raise ValueError(
+                "command check spec uses 'expect', which the runner "
+                "never reads — use 'contains' for the stdout token")
+        contains = spec.get("contains")
+        if contains is not None and not isinstance(contains, str):
+            raise ValueError(
+                "command check spec.contains must be a string")
     cur.execute(
         """INSERT INTO successbrian_os.pm_project_checks
              (project_key, check_key, title, check_type, spec, interval_s,
@@ -724,6 +747,17 @@ def selftest():
     except ValueError:
         print("PASS add_check refuses a judgment spec with no "
               "instruction (Fix 2)")
+    # 2026-12-11: add_check refuses a shell-string command spec
+    # (QA 961's definition error) at the door.
+    try:
+        add_check(cur, tag, "string-cmd", "shell-string command",
+                  "command",
+                  {"cmd": "echo qa-ok", "expect": "qa-ok"}, 0)
+        raise AssertionError(
+            "add_check accepted a shell-string command spec")
+    except ValueError:
+        print("PASS add_check refuses a shell-string command spec "
+              "(QA 961 leaf)")
     # Failure budget (Fix 5): three consecutive machinery-class
     # terminal failures + an open repair step = no new filing.
     bid = add_check(cur, tag, "blocked-judge", "budget-blocked judge",

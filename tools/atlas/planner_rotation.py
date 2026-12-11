@@ -86,6 +86,16 @@ DEFAULT_TIER = "planner"
 # their own seat in the ledger - provenance that separates them from
 # looks a planner seat filed by hand.
 DRIVER_SEAT = "planner-driver"
+# B62: a driver look whose record contradicts itself BOTH ways
+# (target passed AND progress 100% while still active) needs a final
+# verdict - complete or re-target - which is sonic-tier judgment by
+# the tier rule above, not planner shaping. The cadence driver used
+# to file planner tier for every condition, so hard-judgment looks
+# never reached Sonic (1 sonic look ever vs 702 planner, 2026-12-11).
+# Cooldown bounds demand: at most one sonic look per goal per 14d
+# (24 of 62 rotation goals currently carry both conditions; drive
+# files 12 looks/day, so steady-state sonic demand stays ~2/day).
+SONIC_COOLDOWN_DAYS = 14
 # B20-1: a driver look names a condition only when the live record
 # proves it (target passed, progress 100% while still active). A
 # condition is never invented, and a look never flips a goal's
@@ -234,8 +244,11 @@ def classify_look(state):
     Returns (findings, work, tier, blocker_or_None). Every clause
     of the findings comes from a live row; work is spawned only
     for a record-proven condition (target passed, progress 100%
-    while still active), at tier planner - the driver shapes, it
-    never judges at a harder tier and never flips status.
+    while still active). One condition = planner tier (shaping).
+    BOTH conditions = the record contradicts itself and needs a
+    final verdict, so tier sonic (B62) unless state["sonic_recent"]
+    says a sonic look already judged this goal inside the cooldown.
+    The driver never flips status either way.
     """
     slug = state["slug"]
     status = state["status"]
@@ -282,7 +295,15 @@ def classify_look(state):
     if pct == 100:
         conditions.append(
             f"progress 100% while status {status}")
+    if len(conditions) == 2 and not state.get("sonic_recent"):
+        work = ("final verdict: is this goal complete or does it "
+                "need re-targeting? " + "; ".join(conditions))
+        return findings, work, "sonic", "; ".join(conditions)
     if conditions:
+        if len(conditions) == 2:
+            findings += (f" Sonic verdict inside "
+                         f"{SONIC_COOLDOWN_DAYS}d cooldown; "
+                         f"planner tier this look.")
         work = ("confirm whether this goal is complete or needs "
                 "re-targeting: " + "; ".join(conditions))
         return findings, work, "planner", "; ".join(conditions)
@@ -325,7 +346,43 @@ def assess_goal(cur, slug):
                  "updated_at": updated, "tasks_total": total,
                  "tasks_done": done, "blocker": node_blocker,
                  "has_record": True}
+    cur.execute(
+        "SELECT EXISTS (SELECT 1 FROM successbrian_os.goal_coverage "
+        "WHERE goal_slug = %s AND engine_tier = 'sonic' "
+        "AND looked_at > now() - make_interval(days => %s))",
+        [slug, SONIC_COOLDOWN_DAYS])
+    state["sonic_recent"] = bool(cur.fetchone()[0])
     return classify_look(state)
+
+
+def sonic_demand_status():
+    """B62 persistence probe: pure classify checks + live counts.
+    Prints SONIC_DEMAND_OK only when the escalation rule holds."""
+    from datetime import date as _date
+    base = {"slug": "g", "status": "planning",
+            "target_date": _date(2026, 9, 23), "progress_pct": 100,
+            "updated_at": None, "tasks_total": 0, "tasks_done": 0,
+            "blocker": None, "has_record": True}
+    _f, _w, tier, _b = classify_look(base)
+    assert tier == "sonic" and _w.startswith("final verdict"), tier
+    _f, _w, tier, _b = classify_look(dict(base, sonic_recent=True))
+    assert tier == "planner" and "cooldown" in _f, tier
+    _f, _w, tier, _b = classify_look(dict(base, progress_pct=50))
+    assert tier == "planner", tier
+    eligible = sbos_common.pg_one(
+        "SELECT count(*) FROM successbrian_os.sbos_goals g "
+        "JOIN atlas.goal_nodes n ON n.goal_slug = g.goal_slug "
+        "WHERE n.status NOT IN ('done', 'cancelled') "
+        "AND g.target_date < CURRENT_DATE AND g.progress_pct = 100")
+    sonic_14d = sbos_common.pg_one(
+        "SELECT count(*) FROM successbrian_os.goal_coverage "
+        "WHERE engine_tier = 'sonic' "
+        "AND looked_at > now() - make_interval(days => %s)",
+        [SONIC_COOLDOWN_DAYS])
+    print(f"SONIC_DEMAND_OK eligible={eligible} "
+          f"sonic_looks_{SONIC_COOLDOWN_DAYS}d={sonic_14d} "
+          f"cooldown_days={SONIC_COOLDOWN_DAYS}")
+    return 0
 
 
 def drive(limit=1, dry_run=False):
@@ -774,10 +831,17 @@ def selftest():
              "updated_at": None, "tasks_total": 0, "tasks_done": 0,
              "blocker": None, "has_record": True}
     _f, _w, _t, _b = classify_look(_past)
-    check("driver: target passed -> confirm work + blocker, planner",
-          _w.startswith("confirm") and _t == "planner"
+    check("driver: both conditions -> sonic final verdict (B62)",
+          _w.startswith("final verdict") and _t == "sonic"
           and _b is not None and "2026-09-23" in _b
           and "passed" in _f and "2026-09-23" in _f)
+    _fc, _wc, _tc, _bc = classify_look(dict(_past, sonic_recent=True))
+    check("driver: both conditions in sonic cooldown -> planner",
+          _wc.startswith("confirm") and _tc == "planner"
+          and "cooldown" in _fc)
+    _fs, _ws, _ts, _bs = classify_look(dict(_past, progress_pct=50))
+    check("driver: target passed only -> planner confirm",
+          _ws.startswith("confirm") and _ts == "planner")
     _cur = {"slug": "g", "status": "in_progress",
             "target_date": _date(2099, 1, 1), "progress_pct": 50,
             "updated_at": None, "tasks_total": 2, "tasks_done": 1,
@@ -848,6 +912,8 @@ def main():
     ap.add_argument("--selftest", action="store_true")
     ap.add_argument("--plan", nargs="?", const=10, type=int, metavar="N")
     ap.add_argument("--status", action="store_true")
+    ap.add_argument("--sonic-demand-status", action="store_true",
+                    help="B62: escalation-rule probe + live counts")
     ap.add_argument("--look", metavar="SLUG")
     ap.add_argument("--findings")
     ap.add_argument("--work", default="")
@@ -874,6 +940,8 @@ def main():
         return selftest()
     if a.plan is not None:
         return plan(a.plan)
+    if a.sonic_demand_status:
+        return sonic_demand_status()
     if a.status:
         return status()
     if a.look:

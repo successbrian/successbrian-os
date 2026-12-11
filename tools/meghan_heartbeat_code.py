@@ -14,7 +14,12 @@ The coded shape (architecture law: deterministic code + PG lookups +
 small models only at defined judgment points, constrained JSON out):
 
   CODE does, every heartbeat, no model:
-    1. Read unread intel addressed to meghan-alpha/all.
+    1. Read unread intel addressed to meghan-alpha ONLY. Never 'all':
+       operational/QA/system-health traffic is Lyra's and Altair's desk,
+       never Meghan's (Brian, 2026-12-06, hard code not prompt). Decision
+       rows are output, never her input -- reading them made her heartbeat
+       re-judge her own and Altair's decisions in a self-feeding loop
+       (329 Meghan decisions in 24h measured 2026-12-11).
     2. TEST rows: mark read, no decision (old rule, now coded).
     3. Stale-question scan (open >6h, no research notes): counted and
        listed in the log; research itself is not a heartbeat chore.
@@ -81,6 +86,10 @@ STATUS_WORDS = {"green", "ok", "fine", "settled", "judged", "noted",
                 "acknowledged", "done", "complete"}
 
 CONTRACT = """You are Meghan, CEO agent of SuccessBrian OS, judging ONE intel item.
+DESK LAW (Brian, 2026-12-06): system health, QA failures, and operations
+are Lyra's and Altair's desk, never yours. If an item is system health,
+your only decision is to route it to Lyra, owner lyra -- never judge,
+report, or worry about health yourself.
 QUALITY LAW: a status word (green, settled, noted) is not a decision.
 Your decision must name a concrete action, who owns it, and the next step.
 ESCALATION LAW: if this is above a small model's ability, set escalate=true
@@ -258,7 +267,9 @@ def run(dry_run=False, debug=False):
     cur.execute(
         """SELECT id, source_agent, subject, body, created_at
            FROM successbrian_os.intel_buffer
-           WHERE read_at IS NULL AND addressed_to IN ('meghan-alpha','all')
+           WHERE read_at IS NULL AND addressed_to = 'meghan-alpha'
+             AND category <> 'decision'
+             AND source_agent <> 'meghan-alpha'
            ORDER BY created_at""")
     intel = cur.fetchall()
     cur.execute(
@@ -308,7 +319,7 @@ def run(dry_run=False, debug=False):
         sbos_common.pg_exec(
             """INSERT INTO successbrian_os.intel_buffer
                  (addressed_to, source_agent, category, subject, body)
-               VALUES ('all','meghan-alpha','decision',%s,%s)""",
+               VALUES ('altair','meghan-alpha','decision',%s,%s)""",
             (title, text))
         sbos_common.pg_exec(
             "UPDATE successbrian_os.intel_buffer SET read_at=NOW() "
@@ -368,8 +379,9 @@ def selftest():
     conn = _conn()
     cur = conn.cursor()
     cur.execute("SELECT count(*) FROM successbrian_os.intel_buffer "
-                "WHERE read_at IS NULL AND addressed_to IN "
-                "('meghan-alpha','all')")
+                "WHERE read_at IS NULL AND addressed_to = 'meghan-alpha' "
+                "AND category <> 'decision' "
+                "AND source_agent <> 'meghan-alpha'")
     unread = cur.fetchone()[0]
     conn.close()
     print(f"SELFTEST PASS meghan_heartbeat_code: routing morpheus=routine "

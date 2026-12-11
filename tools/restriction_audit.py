@@ -176,6 +176,21 @@ def file_captures(rows, limit):
     return filed, skipped
 
 
+CORPUS_SKIP_DIRS = {"_archive", "_invalid", "runonce"}
+
+
+def corpus_paths(corpus_dir):
+    """Operative-text files under a collector corpus dir (B55 piece 2):
+    every *.md recursively, skipping archived/invalid/one-shot bodies --
+    dead text is not operative and must not flag."""
+    root = Path(corpus_dir).expanduser()
+    if not root.is_dir():
+        print(f"skip missing corpus dir: {root}", file=sys.stderr)
+        return []
+    return [str(f) for f in sorted(root.rglob("*.md"))
+            if not (set(f.relative_to(root).parts[:-1]) & CORPUS_SKIP_DIRS)]
+
+
 def default_paths():
     home = Path.home()
     return [str(home / "AGENTS.md"), str(home / "MEMORY.md"),
@@ -231,6 +246,17 @@ def selftest():
         assert "production table" in md
         # idempotent ids
         assert extract([str(f)])[0]["id"] == rows[0]["id"]
+        # corpus-dir: operative files in, dead dirs out (B55 piece 2)
+        (Path(td) / "weekly").mkdir()
+        (Path(td) / "weekly" / "job.md").write_text(
+            "- Never publish without Brian's explicit go on the item.\n")
+        (Path(td) / "runonce").mkdir()
+        (Path(td) / "runonce" / "dead.md").write_text(
+            "- Never resurrect this one-shot body restriction line.\n")
+        cps = corpus_paths(td)
+        assert any(c.endswith("weekly/job.md") for c in cps), cps
+        assert not any("runonce" in c for c in cps), cps
+        assert corpus_paths(str(Path(td) / "nope")) == []
     print("RESTRICTION_AUDIT_SELFTEST_OK")
     return 0
 
@@ -244,6 +270,9 @@ def main():
                        help="operative-text file (repeatable)")
         p.add_argument("--log", action="append", default=[],
                        help="run-log file for deferral counts")
+        p.add_argument("--corpus-dir", default=None,
+                       help="collector corpus dir; sweeps its operative "
+                            "*.md files (skips _archive/_invalid/runonce)")
         if name == "sweep":
             p.add_argument("--file-captures", action="store_true")
             p.add_argument("--capture-limit", type=int, default=5)
@@ -251,7 +280,11 @@ def main():
     args = ap.parse_args()
     if args.cmd == "selftest":
         return selftest()
-    paths = args.path or default_paths()
+    paths = list(args.path)
+    if args.corpus_dir:
+        paths += corpus_paths(args.corpus_dir)
+    if not paths:
+        paths = default_paths()
     if args.cmd == "extract":
         rows = extract(paths)
         print(json.dumps(census(rows, deferral_counts(args.log)), indent=1))

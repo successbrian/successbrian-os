@@ -58,6 +58,21 @@ def psql(sql, write=False):
 
 
 def record(key, price, source):
+    # DO-NOT-TRACK (Brian 2026-11-17; census row 19 / B49 piece 2):
+    # banned models get no price watch -- refuse the observation.
+    # Keys use underscores (rtx_a400), so normalize before checking.
+    try:
+        import os as _os_d, sys as _sys_d
+        _sys_d.path.insert(0, _os_d.path.dirname(_os_d.path.abspath(__file__)))
+        import hardware_traps as _traps
+        probe = (str(key) + " " + str(source)).replace("_", " ")
+        hit = _traps.check_do_not_track(probe)
+        if hit:
+            LOG.error("do-not-track %s: refusing market price for %s",
+                      hit["id"], key)
+            return False
+    except ImportError:
+        pass
     ok = psql(f"""INSERT INTO dealsdesk.market_prices
                     (component_key, price, source, observed_at)
                   VALUES ('{esc(key)}', {price}, '{esc(source)}', NOW())

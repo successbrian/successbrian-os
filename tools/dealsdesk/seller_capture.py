@@ -166,7 +166,17 @@ def aggregate_spencer_sightings():
                 """SELECT seller, platform, listing_title, price,
                           capacity_gb, health_pct, url, seen_at::text
                    FROM dealsdesk.spencer_sightings WHERE seller <> ''""")
+    try:
+        import os as _os_d, sys as _sys_d
+        _sys_d.path.insert(0, _os_d.path.dirname(_os_d.path.abspath(__file__)))
+        import hardware_traps as _traps
+    except ImportError:
+        _traps = None
     for seller, platform, title, price, gb, health, url, seen in rows:
+        # DO-NOT-TRACK (Brian 2026-11-17; census row 19 / B49 piece 2):
+        # a sighting naming a banned model never feeds seller tracking.
+        if _traps is not None and _traps.check_do_not_track(title):
+            continue
         k = dedupe_key(seller, platform)
         b = agg.setdefault(k, {
             "name": seller.strip(), "platform": platform,

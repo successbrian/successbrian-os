@@ -224,6 +224,17 @@ def classify(title):
     """Return (ram_class, total_gb) or None if not a RAM kit we track."""
     if not title or EXCLUDE.search(title):
         return None
+    # DO-NOT-TRACK (Brian 2026-11-17; census row 19 / B49 piece 2): a
+    # banned GPU model named in a listing title is never tracked, even
+    # if the title also carries RAM-kit words.
+    try:
+        import os as _os_d, sys as _sys_d
+        _sys_d.path.insert(0, _os_d.path.dirname(_os_d.path.abspath(__file__)))
+        import hardware_traps as _traps
+        if _traps.check_do_not_track(title):
+            return None
+    except ImportError:
+        pass
     t = title.upper()
     if "GDDR" in t or "DDR2" in t:
         return None

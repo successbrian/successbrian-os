@@ -25,6 +25,12 @@ Usage:
                                    file zero-result queries into
                                    campaignsdesk.article_ideas (origin
                                    'search-gap', spec s4), idempotent
+  blog_search.py --fresh-check [--max-age-min N]
+                                   exit 0 iff the index was synced
+                                   within N minutes (default 720);
+                                   sync runs on a 6-hourly alpha cron
+                                   (B57 piece 3), so a stale index
+                                   means the cadence broke
   blog_search.py search QUERY [--blog REF] [--limit N] [--no-record]
   blog_search.py --selftest
 """
@@ -209,8 +215,32 @@ def status():
                      "from campaignsdesk.blog_search_queries;")
     unfiled = scalar("select count(*) from campaignsdesk.blog_search_queries "
                      "where zero_result and filed_at is null;")
+    age = scalar("select coalesce(round(extract(epoch from "
+                 "(now() - max(indexed_at))) / 60)::text, 'never') "
+                 "from campaignsdesk.blog_search_index;")
     print(f"indexed={total} per_blog={','.join(per) or 'none'} "
-          f"queries_total/zero={queries} zero_unfiled={unfiled}")
+          f"queries_total/zero={queries} zero_unfiled={unfiled} "
+          f"last_sync_age_min={age}")
+
+
+def fresh_check(max_age_min=720):
+    """True iff the index exists and was synced within max_age_min.
+
+    Every sync rewrites indexed_at on every row, so max(indexed_at)
+    is the last sync time. An empty index is never fresh: with posts
+    published, empty means sync never ran or broke.
+    """
+    run(DDL)
+    row = scalar(
+        "select count(*) || '|' || coalesce(round(extract(epoch from "
+        "(now() - max(indexed_at))) / 60)::text, 'never') "
+        "from campaignsdesk.blog_search_index;")
+    total, age = row.split("|")
+    ok = int(total) > 0 and age != "never" and int(age) <= max_age_min
+    print(f"{'BLOG_SEARCH_FRESH_OK' if ok else 'BLOG_SEARCH_STALE'} "
+          f"indexed={total} last_sync_age_min={age} "
+          f"max_age_min={max_age_min}")
+    return ok
 
 
 def search(query, blog=None, limit=20, record=True):
@@ -280,6 +310,10 @@ def selftest():
         {"i": idea})
     # idempotent re-sync
     assert sync() == n, "re-sync changed the count"
+    # freshness: just-synced index is fresh; an impossible age cap
+    # must report stale (the cadence-broke detector)
+    assert fresh_check(), "just-synced index not fresh"
+    assert not fresh_check(max_age_min=-1), "stale probe passed"
     print(f"BLOG_SEARCH_OK indexed={n} published={published} leaks=0 "
           f"title_word={word} hits={len(hits)} zero_result_recorded=1 "
           f"intake_filed=1 intake_idempotent=1")
@@ -291,6 +325,8 @@ def main():
     ap.add_argument("--sync", action="store_true")
     ap.add_argument("--status", action="store_true")
     ap.add_argument("--intake-zero-results", action="store_true")
+    ap.add_argument("--fresh-check", action="store_true")
+    ap.add_argument("--max-age-min", type=int, default=720)
     ap.add_argument("--selftest", action="store_true")
     sub = ap.add_subparsers(dest="cmd")
     s = sub.add_parser("search")
@@ -309,6 +345,8 @@ def main():
         status()
     elif a.intake_zero_results:
         intake_zero_results()
+    elif a.fresh_check:
+        return 0 if fresh_check(a.max_age_min) else 1
     elif a.cmd == "search":
         search(a.query, a.blog, a.limit, record=not a.no_record)
     else:

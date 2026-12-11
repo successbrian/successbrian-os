@@ -38,12 +38,25 @@ Usage:
                                    visits -> contacts); a day with
                                    no reach row prints 'unmeasured',
                                    never zero
+  blog_search.py --crawl-discover  walk each active blog publication's
+                                   public feed/sitemap (spec s2 crawler),
+                                   record discovered post URLs in
+                                   blog_search_discovered, and report
+                                   which are not yet in the index
+                                   (posts published outside renditions);
+                                   discovery only - promotion into the
+                                   index is a later piece, so search
+                                   still serves rendition-backed rows
   blog_search.py search QUERY [--blog REF] [--limit N] [--no-record]
   blog_search.py --selftest
 """
 import argparse
+import html as html_mod
+import re
 import subprocess
 import sys
+import urllib.request
+import xml.etree.ElementTree as ET
 
 DB = ["psql", "-d", "ecosystem_central", "-Atq", "-v", "ON_ERROR_STOP=1"]
 
@@ -78,6 +91,14 @@ alter table campaignsdesk.blog_search_queries
   add column if not exists idea_id integer;
 alter table campaignsdesk.blog_search_queries
   add column if not exists filed_at timestamptz;
+create table if not exists campaignsdesk.blog_search_discovered (
+  url text primary key,
+  publication_ref text not null,
+  title text,
+  source text not null,
+  discovered_at timestamptz not null default now(),
+  last_seen_at timestamptz not null default now()
+);
 """
 
 SYNC = """
@@ -332,6 +353,120 @@ def measure(days=30, quiet=False):
             "top": top}
 
 
+# --- crawler discovery (B57 piece 5, spec s2) ---------------------------
+# Renditions only cover posts filed through CampaignsDesk. Posts that
+# went straight onto a surface (Substack pieces, hand-posted Wix posts)
+# never enter the index and are invisible to fleet search. The crawler
+# walks each active blog publication's public feed/sitemap and records
+# what is actually live; the gap report (discovered minus indexed) is
+# the promotion queue for the next piece. Discovery never writes the
+# search index itself.
+
+def _clean(text):
+    text = re.sub(r"<[^>]+>", " ", text or "")
+    return re.sub(r"\s+", " ", html_mod.unescape(text)).strip()
+
+
+def parse_feed(xml_text):
+    """RSS items -> [{title, url}]; non-post links kept, caller filters."""
+    root = ET.fromstring(xml_text)
+    out = []
+    for item in root.iter("item"):
+        title = _clean(item.findtext("title"))
+        link = (item.findtext("link") or "").strip()
+        if link:
+            out.append({"title": title or None, "url": link})
+    return out
+
+
+def parse_sitemap(xml_text):
+    """Sitemap or sitemapindex -> (post_urls, child_sitemaps)."""
+    root = ET.fromstring(xml_text)
+    locs = [(e.text or "").strip() for e in root.iter()
+            if e.tag.rsplit("}", 1)[-1] == "loc" and (e.text or "").strip()]
+    if root.tag.rsplit("}", 1)[-1] == "sitemapindex":
+        return [], locs
+    return locs, []
+
+
+def _fetch(url):
+    req = urllib.request.Request(
+        url, headers={"User-Agent": "SBOS-blog-search-crawler/1.0"})
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        return resp.read().decode("utf-8", "replace")
+
+
+def discover_publication(ref, platform, base_url, fetch=_fetch):
+    """Live post URLs for one publication: [{title, url, source}]."""
+    base = base_url.rstrip("/")
+    found = []
+    if platform == "substack":
+        for it in parse_feed(fetch(base + "/feed")):
+            if "/p/" in it["url"]:
+                found.append({**it, "source": "substack-feed"})
+    elif platform == "wix_blog":
+        posts, children = parse_sitemap(fetch(base + "/sitemap.xml"))
+        for child in children:
+            if "blog-posts" in child:
+                sub, _ = parse_sitemap(fetch(child))
+                posts += sub
+        for url in posts:
+            if "/post/" in url:
+                slug = url.rstrip("/").rsplit("/", 1)[-1]
+                found.append({"title": slug.replace("-", " ") or None,
+                              "url": url, "source": "wix-sitemap"})
+    # de-dupe by url, first title wins
+    seen = {}
+    for f in found:
+        seen.setdefault(f["url"], f)
+    return list(seen.values())
+
+
+def crawl_discover(fetch=_fetch):
+    run(DDL)
+    pubs = run(
+        "select ref||'|'||platform||'|'||url from campaignsdesk.publications "
+        "where status='active' and url is not null "
+        "and platform in ('wix_blog','substack') order by ref;")
+    totals = {"publications": 0, "discovered": 0, "unindexed": 0,
+              "errors": 0}
+    for row in pubs:
+        ref, platform, url = row.split("|", 2)
+        totals["publications"] += 1
+        try:
+            found = discover_publication(ref, platform, url, fetch)
+        except Exception as exc:  # one dead surface never stops the walk
+            totals["errors"] += 1
+            print(f"{ref} ERROR {type(exc).__name__}: {exc}")
+            continue
+        for f in found:
+            run("insert into campaignsdesk.blog_search_discovered "
+                "(url, publication_ref, title, source) "
+                "values (:'u', :'r', nullif(:'t',''), :'s') "
+                "on conflict (url) do update set "
+                "publication_ref=excluded.publication_ref, "
+                "title=coalesce(excluded.title, "
+                "campaignsdesk.blog_search_discovered.title), "
+                "source=excluded.source, last_seen_at=now();",
+                {"u": f["url"], "r": ref, "t": f["title"] or "",
+                 "s": f["source"]})
+        gap = run(
+            "select d.url from campaignsdesk.blog_search_discovered d "
+            "where d.publication_ref=:'r' and not exists ("
+            "  select 1 from campaignsdesk.blog_search_index i "
+            "  where i.url=d.url) order by d.url;", {"r": ref})
+        totals["discovered"] += len(found)
+        totals["unindexed"] += len(gap)
+        print(f"{ref} discovered={len(found)} unindexed={len(gap)}")
+        for u in gap[:10]:
+            print(f"  unindexed {u}")
+    print(f"BLOG_SEARCH_CRAWL_OK publications={totals['publications']} "
+          f"discovered={totals['discovered']} "
+          f"unindexed={totals['unindexed']} errors={totals['errors']}")
+    return totals
+
+
+
 def search(query, blog=None, limit=20, record=True):
     run(DDL)
     rows = run(
@@ -416,9 +551,51 @@ def selftest():
     run("delete from campaignsdesk.blog_search_queries "
         "where query = 'zzq-measure-probe-zzq';")
     assert measure(days=30, quiet=True)["searches"] == before["searches"]
+    # crawler parsers (piece 5): feed + sitemap fixtures, no network
+    feed = parse_feed(
+        "<rss><channel><item><title>Hello &amp; World</title>"
+        "<link>https://x.substack.com/p/hello</link></item>"
+        "<item><title>About</title>"
+        "<link>https://x.substack.com/about</link></item>"
+        "</channel></rss>")
+    assert feed[0] == {"title": "Hello & World",
+                       "url": "https://x.substack.com/p/hello"}, feed
+    posts, children = parse_sitemap(
+        '<sitemapindex xmlns="http://www.sitemaps.org/schemas/'
+        'sitemap/0.9"><sitemap><loc>https://x/blog-posts-sitemap.xml'
+        "</loc></sitemap></sitemapindex>")
+    assert posts == [] and children == [
+        "https://x/blog-posts-sitemap.xml"], (posts, children)
+    fake = {
+        "https://x.substack.com/feed":
+            "<rss><channel><item><title>P1</title>"
+            "<link>https://x.substack.com/p/p1</link></item>"
+            "<item><title>About</title>"
+            "<link>https://x.substack.com/about</link></item>"
+            "</channel></rss>",
+        "https://w.example/sitemap.xml":
+            '<sitemapindex xmlns="http://www.sitemaps.org/schemas/'
+            'sitemap/0.9"><sitemap><loc>https://w.example/'
+            "blog-posts-sitemap.xml</loc></sitemap><sitemap><loc>"
+            "https://w.example/pages-sitemap.xml</loc></sitemap>"
+            "</sitemapindex>",
+        "https://w.example/blog-posts-sitemap.xml":
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/'
+            '0.9"><url><loc>https://w.example/post/first-post</loc>'
+            "</url><url><loc>https://w.example/blog</loc></url>"
+            "</urlset>",
+    }
+    sub = discover_publication("substack", "substack",
+                               "https://x.substack.com", fake.__getitem__)
+    assert [d["url"] for d in sub] == ["https://x.substack.com/p/p1"], sub
+    wix = discover_publication("wix-x", "wix_blog",
+                               "https://w.example", fake.__getitem__)
+    assert [d["url"] for d in wix] == [
+        "https://w.example/post/first-post"], wix
+    assert wix[0]["title"] == "first post", wix
     print(f"BLOG_SEARCH_OK indexed={n} published={published} leaks=0 "
           f"title_word={word} hits={len(hits)} zero_result_recorded=1 "
-          f"intake_filed=1 intake_idempotent=1 measure_join=1")
+          f"intake_filed=1 intake_idempotent=1 measure_join=1 crawl_parse=1")
 
 
 def main():
@@ -429,6 +606,7 @@ def main():
     ap.add_argument("--intake-zero-results", action="store_true")
     ap.add_argument("--fresh-check", action="store_true")
     ap.add_argument("--measure", action="store_true")
+    ap.add_argument("--crawl-discover", action="store_true")
     ap.add_argument("--days", type=int, default=30)
     ap.add_argument("--max-age-min", type=int, default=720)
     ap.add_argument("--selftest", action="store_true")
@@ -451,6 +629,8 @@ def main():
         intake_zero_results()
     elif a.measure:
         measure(a.days)
+    elif a.crawl_discover:
+        crawl_discover()
     elif a.fresh_check:
         return 0 if fresh_check(a.max_age_min) else 1
     elif a.cmd == "search":

@@ -395,7 +395,19 @@ def build_flags(rows, sweep_results, deep_results):
                           "source_file": r["source_file"], "line": r["line"],
                           "headline": r["headline"], "quotes": []})
     for rid, d in deep_results.items():
-        if d["verdict"] == "INTERPRETATION-RISK":
+        if rid not in by_id and d["verdict"] in ("INTERPRETATION-RISK", "UNRESOLVED"):
+            # Stale verdict: entry left the extract (e.g. MEMORY.md bullet
+            # moved/removed; mem-* ids are positional). Keep the flag
+            # visible instead of crashing or silently dropping it.
+            flags.append({"id": rid,
+                          "class": "interpretation-risk" if d["verdict"] == "INTERPRETATION-RISK" else "unresolved",
+                          "source_file": "(entry no longer in extract)",
+                          "line": 0,
+                          "headline": f"stale deep verdict for {rid} — entry no longer extracted; check deep_results.jsonl",
+                          "quotes": [],
+                          "deep_reason": d["raw"],
+                          "audit_sample": d.get("audit_sample", False)})
+        elif d["verdict"] == "INTERPRETATION-RISK":
             r = by_id[rid]
             flags.append({"id": rid, "class": "interpretation-risk",
                           "source_file": r["source_file"], "line": r["line"],

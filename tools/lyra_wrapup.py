@@ -32,7 +32,13 @@ the 15-minute health check and the judgment work.
 
     lyra_wrapup.py            compute + pulse the wrap-up
     lyra_wrapup.py --dry-run  compute + print, file nothing
-    lyra_wrapup.py --selftest dry-run + window assertions
+    lyra_wrapup.py --selftest dry-run + window/missing-hour assertions
+    lyra_wrapup.py --check [--hours N]
+                              verify every one of the last N completed
+                              clock hours (default 24) holds a wrap-up
+                              row; a missed hour is named and exits 1
+                              (B58: the absence must be visible, QA-
+                              checked hourly, not just inferable)
 """
 import json
 import sys
@@ -158,14 +164,62 @@ def compute_summary():
     return message, metrics
 
 
+def missing_buckets(expected, present):
+    """Pure: expected hour-bucket labels with no wrap-up row."""
+    return [b for b in expected if b not in present]
+
+
+def check(hours=24):
+    """Last `hours` completed clock-hour buckets each hold >=1 row.
+
+    The cron lands at :05 for the previous hour, so the current
+    (incomplete) bucket is never expected; the newest expected bucket
+    is the previous clock hour. Returns (ok, missing, present_count).
+    """
+    rows = sc.pg_rows(
+        """SELECT to_char(date_trunc('hour', now()) - (g || ' hours')::interval,
+                          'YYYY-MM-DD HH24:MI TZ')
+             FROM generate_series(1, %s) AS g ORDER BY g DESC""",
+        (hours,))
+    expected = [r[0] for r in rows]
+    rows = sc.pg_rows(
+        """SELECT DISTINCT to_char(date_trunc('hour', created_at),
+                                   'YYYY-MM-DD HH24:MI TZ')
+             FROM successbrian_os.clerk_checkins
+            WHERE source = %s
+              AND created_at >= date_trunc('hour', now())
+                                - (%s || ' hours')::interval
+              AND created_at < date_trunc('hour', now())""",
+        (SOURCE, hours))
+    present = {r[0] for r in rows}
+    missing = missing_buckets(expected, present)
+    return (not missing), missing, len(expected) - len(missing)
+
+
 def main() -> int:
+    if "--check" in sys.argv:
+        hours = 24
+        if "--hours" in sys.argv:
+            hours = int(sys.argv[sys.argv.index("--hours") + 1])
+        ok, missing, present_n = check(hours)
+        if ok:
+            print(f"LYRA_WRAPUP_OK hours={hours} present={present_n}")
+            return 0
+        print(f"LYRA_WRAPUP_MISSING hours={hours} present={present_n} "
+              f"missing={','.join(missing)}")
+        return 1
     dry = "--dry-run" in sys.argv or "--selftest" in sys.argv
     message, metrics = compute_summary()
     if "--selftest" in sys.argv:
         assert metrics["window_start"] < metrics["window_end"], metrics
         assert metrics["total_rows"] == sum(
             metrics["sources"].values()), metrics
-        print("SELFTEST OK")
+        # Missing-hour detection bites on a synthetic gap.
+        assert missing_buckets(["a", "b", "c"], {"a", "c"}) == ["b"]
+        assert missing_buckets(["a"], {"a"}) == []
+        ok, missing, present_n = check(24)
+        assert ok, f"wrap-up gaps in last 24h: {missing}"
+        print(f"SELFTEST OK LYRA_WRAPUP_OK present={present_n}/24")
     print(message)
     print(json.dumps(metrics, default=str))
     if dry:

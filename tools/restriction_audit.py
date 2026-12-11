@@ -17,7 +17,11 @@ This piece is the cheap deterministic layer only:
   ratify    weekly grouped ratification list ->
             tools/restriction_audit/ratification/ratification-YYYY-MM-DD.md
             + LATEST.md pointer (his words vs enforced text per item).
-  sweep     extract + census + ratify; --file-captures files ONE Intel
+  sweep     extract + census + ratify, and reports the census to
+            Lyra's table (clerk_checkins) so her heartbeat sees the
+            weekly sweep land (--no-lyra opts out; best-effort, a
+            failed report never fails the sweep). --file-captures
+            files ONE Intel
             Bridge capture per NEW C-no-quote candidate (idempotent state
             file, --capture-limit caps a run; default files none).
 
@@ -253,7 +257,40 @@ def default_paths():
             str(HERE.parent / "AGENTS.md")]
 
 
-def run_sweep(paths, log_paths, do_captures, capture_limit):
+
+def lyra_report(cen):
+    """(title, body) for Lyra's table: the sweep census in one row,
+    so absence of the weekly row is itself visible to her heartbeat."""
+    by = cen.get("by_pre_class", {})
+    title = (f"restriction-audit sweep {cen.get('generated', '?')}: "
+             f"{cen.get('total_clauses', 0)} clauses "
+             f"(A-quoted={by.get('A-quoted', 0)}, "
+             f"B-labeled={by.get('B-labeled', 0)}, "
+             f"C-no-quote-candidate={by.get('C-no-quote-candidate', 0)})")
+    body = ("ratification list: tools/restriction_audit/ratification/"
+            "LATEST.md; final A/B/C/R classification still owed "
+            "(Einstein-or-better pass); capture filing stays off "
+            "until classification filtering lands")
+    return title, body
+
+
+def report_to_lyra(cen, writer=None):
+    """Best-effort clerk_checkins write; returns True/False, never raises."""
+    title, body = lyra_report(cen)
+    try:
+        if writer is None:
+            sys.path.insert(0, str(HERE))
+            import sbos_common as sc
+            writer = sc.lyra_write
+        return bool(writer("restriction-audit", "sweep", title, body,
+                           cen, "B55", 100))
+    except Exception as e:  # visibility must not break the sweep
+        print(f"!! lyra report failed: {e}", file=sys.stderr)
+        return False
+
+
+def run_sweep(paths, log_paths, do_captures, capture_limit,
+              lyra=True):
     rows = extract(paths)
     cen = census(rows, deferral_counts(log_paths))
     STATE_DIR.mkdir(parents=True, exist_ok=True)
@@ -271,6 +308,8 @@ def run_sweep(paths, log_paths, do_captures, capture_limit):
         filed, skipped = file_captures(rows, capture_limit)
         out["captures_filed"] = filed
         out["captures_skipped"] = skipped
+    if lyra:
+        out["lyra_reported"] = report_to_lyra(cen)
     print(json.dumps(out, indent=1))
     ok = cen["total_clauses"] > 0 and dated.is_file()
     print("RESTRICTION_AUDIT_OK" if ok else "RESTRICTION_AUDIT_EMPTY")
@@ -331,6 +370,17 @@ def selftest():
         (Path(td) / MANIFEST_NAME).write_text(json.dumps(man))
         (Path(td) / "AGENTS.md").write_text(FIXTURE + "edited\n")
         assert corpus_status(td)["status"] == "CORPUS_DRIFT"
+        # lyra visibility (B55 piece 5): builder + injected writer
+        title, body = lyra_report(cen)
+        assert "3 clauses" in title and "A-quoted=1" in title, title
+        assert "C-no-quote-candidate=1" in title, title
+        seen = []
+        assert report_to_lyra(cen, writer=lambda *a: seen.append(a)
+                              or True)
+        assert seen and seen[0][0] == "restriction-audit", seen
+        def boom(*a):
+            raise RuntimeError("table down")
+        assert report_to_lyra(cen, writer=boom) is False
     print("RESTRICTION_AUDIT_SELFTEST_OK")
     return 0
 
@@ -350,6 +400,8 @@ def main():
         if name == "sweep":
             p.add_argument("--file-captures", action="store_true")
             p.add_argument("--capture-limit", type=int, default=5)
+            p.add_argument("--no-lyra", action="store_true",
+                           help="skip the clerk_checkins report")
     pc = sub.add_parser("corpus-status")
     pc.add_argument("--corpus-dir", required=True)
     pc.add_argument("--max-age-days", type=float, default=8)
@@ -376,7 +428,8 @@ def main():
         return 0
     return run_sweep(paths, args.log,
                      getattr(args, "file_captures", False),
-                     getattr(args, "capture_limit", 5))
+                     getattr(args, "capture_limit", 5),
+                     lyra=not getattr(args, "no_lyra", False))
 
 
 if __name__ == "__main__":

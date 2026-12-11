@@ -28,8 +28,17 @@ Registry: program_registry 'sbos-dashboard-py', probe = table
 freshness of dashboard_snapshots.generated_at, cadence 30 min.
 QA: pm_project_checks sbos-program-registry/dashboard-headlines-true
 proves the latest snapshot is <40 min old AND its three headline
-numbers (decisions waiting, pm_steps queued, QA failing) equal live
-recounts.
+numbers (decisions waiting, pm_steps queued, QA failing) were true
+when the snapshot was generated. The check is the check-headlines
+mode below (B59, 2026-12-11): ONE SQL statement reads the snapshot
+and every recount leg, so the legs cannot straddle a snapshot
+rollover the way the old per-leg shell spec could (its 2026-12-08
+fail had every printed diff in tolerance). Decisions/oldest/QA
+recounts are anchored as of the snapshot's generated_at; the
+pm_steps leg has no status history to anchor against, so its
+tolerance is burst-aware: 15 + 1 per minute of snapshot age
+(capped +30), and steps created after generation that are still
+queued are subtracted from the live count before comparing.
 
 Selftest: python3 tools/dashboard/dashboard.py selftest
 """
@@ -739,6 +748,103 @@ def do_generate():
     return 0
 
 
+# ------------------------------------------------- headline truth check
+# B59 (2026-12-11): QA 799's old shell spec re-read "latest snapshot"
+# separately for every leg, so a generation landing mid-check mixed
+# two snapshots and could fail with every diff in tolerance
+# (2026-12-08 02:10). One statement = one Postgres snapshot for the
+# snapshot row and all recount legs together.
+HEADLINES_SQL = """
+WITH snap AS (
+  SELECT id, generated_at, data
+  FROM successbrian_os.dashboard_snapshots
+  ORDER BY generated_at DESC LIMIT 1
+)
+SELECT
+  snap.id,
+  extract(epoch FROM (now() - snap.generated_at)) / 60.0,
+  (snap.data->'headlines'->>'decisions_waiting')::int,
+  (snap.data->'headlines'->>'pm_steps_queued')::int,
+  (snap.data->'headlines'->>'qa_failing')::int,
+  snap.data->'panels'->'needs_brian'->>'oldest_date',
+  (SELECT count(*) FROM successbrian_os.pending_questions q
+    WHERE q.created_at <= snap.generated_at
+      AND (q.status = 'open' OR q.updated_at > snap.generated_at)),
+  (SELECT (min(q.created_at) AT TIME ZONE 'America/Chicago')::date::text
+     FROM successbrian_os.pending_questions q
+    WHERE q.created_at <= snap.generated_at
+      AND (q.status = 'open' OR q.updated_at > snap.generated_at)),
+  (SELECT count(*) FROM successbrian_os.pm_steps
+    WHERE status = 'queued'),
+  (SELECT count(*) FROM successbrian_os.pm_steps
+    WHERE status = 'queued' AND created_at > snap.generated_at),
+  (SELECT count(*) FROM (
+     SELECT DISTINCT ON (c.id) c.id, r.status
+     FROM successbrian_os.pm_project_checks c
+     JOIN successbrian_os.pm_project_qa_runs r
+       ON r.check_id = c.id AND r.ran_at <= snap.generated_at
+     ORDER BY c.id, r.ran_at DESC) latest
+   WHERE status = 'fail')
+FROM snap
+"""
+
+
+def evaluate_headlines(row):
+    """Pure verdict over one HEADLINES_SQL row -> (ok, diag, fail_legs).
+
+    Tolerances: decisions/QA recounts are anchored as of generation,
+    so only panel-read vs snapshot-insert skew (seconds) is allowed
+    (<=2). Oldest date is exact as of generation. pm_steps has no
+    status history: burst-aware tolerance 15 + age minutes (cap +30)
+    against the live count minus still-queued steps created after
+    generation (those provably were not in the snapshot)."""
+    import math
+    (snap_id, age_min, dec, steps, qa, oldest,
+     dec_asof, oldest_asof, steps_live, steps_new, qa_asof) = row
+    age_min = float(age_min or 0)
+    steps_adj = steps_live - steps_new
+    steps_tol = 15 + min(30, math.ceil(age_min))
+    legs = [
+        ("fresh", age_min <= 40,
+         "age=%.1fm tol=40m" % age_min),
+        ("dec", dec is not None and abs(dec - dec_asof) <= 2,
+         "dec=%s/%s(d%s tol2)" % (dec, dec_asof,
+                                  None if dec is None
+                                  else abs(dec - dec_asof))),
+        ("steps", steps is not None
+         and abs(steps - steps_adj) <= steps_tol,
+         "steps=%s/%s(adj d%s tol%s live=%s new_since=%s)"
+         % (steps, steps_adj,
+            None if steps is None else abs(steps - steps_adj),
+            steps_tol, steps_live, steps_new)),
+        ("qa", qa is not None and abs(qa - qa_asof) <= 2,
+         "qa=%s/%s(d%s tol2)" % (qa, qa_asof,
+                                 None if qa is None
+                                 else abs(qa - qa_asof))),
+        ("oldest", oldest == oldest_asof,
+         "oldest=%s/%s" % (oldest, oldest_asof)),
+    ]
+    fail_legs = [name for name, ok, _d in legs if not ok]
+    diag = "diag snap=%s %s" % (
+        snap_id, " ".join(d for _n, _o, d in legs))
+    if fail_legs:
+        diag += " FAIL_LEGS=%s" % ",".join(fail_legs)
+    return (not fail_legs), diag, fail_legs
+
+
+def do_check_headlines():
+    row = pg_one(HEADLINES_SQL)
+    if not row:
+        print("diag no dashboard snapshot row FAIL_LEGS=fresh")
+        return 1
+    ok, diag, _fail = evaluate_headlines(row)
+    print(diag)
+    if ok:
+        print("DASHBOARD-HEADLINES-TRUE")
+        return 0
+    return 1
+
+
 def do_selftest():
     fails = []
 
@@ -768,6 +874,40 @@ def do_selftest():
     check("status vocabulary present",
           all(("st-%s" % s) in page for s in
               ("ok", "warn", "bad", "unknown")))
+    # B59 headline-check verdict probes (pure, no DB):
+    # row = snap_id, age_min, dec, steps, qa, oldest, dec_asof,
+    #       oldest_asof, steps_live, steps_new, qa_asof
+    base = [1, 5.0, 57, 2926, 112, "2026-10-25",
+            58, "2026-10-25", 2927, 0, 112]
+    ok, _d, fl = evaluate_headlines(base)
+    check("headlines in-tolerance dec d1 passes (2026-12-08 case)",
+          ok and not fl)
+    burst = list(base)
+    burst[1] = 10.0
+    burst[3] = 2175
+    burst[8] = 2194  # d19 burst, tol 15+10=25
+    ok, _d, fl = evaluate_headlines(burst)
+    check("headlines steps burst d19 within burst-aware tol", ok)
+    new_since = list(base)
+    new_since[8] = 2926 + 40
+    new_since[9] = 40  # all growth created after generation
+    ok, _d, fl = evaluate_headlines(new_since)
+    check("headlines steps created-after-generation subtracted", ok)
+    wrong = list(base)
+    wrong[8] = 2926 + 500
+    ok, _d, fl = evaluate_headlines(wrong)
+    check("headlines genuinely wrong steps fails naming leg",
+          not ok and fl == ["steps"])
+    stale = list(base)
+    stale[1] = 41.0
+    ok, _d, fl = evaluate_headlines(stale)
+    check("headlines stale snapshot fails naming fresh",
+          not ok and "fresh" in fl)
+    old = list(base)
+    old[7] = "2026-11-01"
+    ok, _d, fl = evaluate_headlines(old)
+    check("headlines oldest mismatch fails naming oldest",
+          not ok and fl == ["oldest"])
     # live collect: every panel either answers or declares UNKNOWN
     data = collect()
     for key, _t, _fn in PANELS:
@@ -784,10 +924,13 @@ def do_selftest():
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("mode", choices=["generate", "selftest"])
+    ap.add_argument("mode",
+                    choices=["generate", "selftest", "check-headlines"])
     args = ap.parse_args()
     if args.mode == "generate":
         return do_generate()
+    if args.mode == "check-headlines":
+        return do_check_headlines()
     return do_selftest()
 
 

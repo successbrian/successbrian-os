@@ -379,9 +379,63 @@ def sonic_demand_status():
         "WHERE engine_tier = 'sonic' "
         "AND looked_at > now() - make_interval(days => %s)",
         [SONIC_COOLDOWN_DAYS])
+    # B62 piece 2 (cycle 2125): live-proof state, mechanically.
+    # The proof that matters is a DRIVER-filed sonic look (seat
+    # planner-driver) dispatched to a sonic-tier pm_step and served
+    # (step done) - not the one hand-filed sonic look from B38.
+    # Report that chain plus the next rotation candidate, so a
+    # cycle reads proof state in one line instead of digging logs
+    # (the 2026-12-11 16:45 queue note guessed the next drive time
+    # and candidate wrong; this probe derives both from live rows).
+    driver_sonic = sbos_common.pg_one(
+        "SELECT count(*) FROM successbrian_os.goal_coverage "
+        "WHERE engine_tier = 'sonic' AND planner_seat = %s",
+        [DRIVER_SEAT])
+    driver_sonic_served = sbos_common.pg_one(
+        "SELECT count(*) FROM successbrian_os.goal_coverage gc "
+        "JOIN successbrian_os.pm_steps ps "
+        "ON ps.step_key = 'goal-look-' || gc.id || '-dispatch' "
+        "WHERE gc.engine_tier = 'sonic' AND gc.planner_seat = %s "
+        "AND ps.status = 'done'", [DRIVER_SEAT])
+    last = sbos_common.pg_rows(
+        "SELECT gc.id, gc.goal_slug, gc.planner_seat, "
+        "gc.dispatched_at IS NOT NULL, ps.status, ps.actor "
+        "FROM successbrian_os.goal_coverage gc "
+        "LEFT JOIN successbrian_os.pm_steps ps "
+        "ON ps.step_key = 'goal-look-' || gc.id || '-dispatch' "
+        "WHERE gc.engine_tier = 'sonic' ORDER BY gc.id DESC LIMIT 1")
+    if last:
+        lid, lslug, lseat, ldispatched, lstep, lactor = last[0]
+        last_s = (f"last_sonic_look={lid}:{lslug}:seat={lseat}:"
+                  f"dispatched={int(bool(ldispatched))}:"
+                  f"step={lstep or 'none'}:actor={lactor or 'none'}")
+    else:
+        last_s = "last_sonic_look=none"
+    # Next candidate: first goal in CURRENT rotation order carrying
+    # both conditions outside the sonic cooldown. Position is in
+    # drive units (1 look per drive); other seats filing looks can
+    # reorder the rotation, so this is a live estimate, not a promise.
+    nxt = "none"
+    rotation = fetch_rotation()
+    eligible_slugs = {r[0] for r in sbos_common.pg_rows(
+        "SELECT g.goal_slug FROM successbrian_os.sbos_goals g "
+        "JOIN atlas.goal_nodes n ON n.goal_slug = g.goal_slug "
+        "WHERE n.status NOT IN ('done', 'cancelled') "
+        "AND g.target_date < CURRENT_DATE AND g.progress_pct = 100 "
+        "AND NOT EXISTS (SELECT 1 FROM successbrian_os.goal_coverage gc "
+        "WHERE gc.goal_slug = g.goal_slug AND gc.engine_tier = 'sonic' "
+        "AND gc.looked_at > now() - make_interval(days => %s))",
+        [SONIC_COOLDOWN_DAYS])}
+    for pos, row in enumerate(rotation, 1):
+        if row[0] in eligible_slugs:
+            nxt = f"{row[0]}@rotation_pos={pos}"
+            break
     print(f"SONIC_DEMAND_OK eligible={eligible} "
           f"sonic_looks_{SONIC_COOLDOWN_DAYS}d={sonic_14d} "
-          f"cooldown_days={SONIC_COOLDOWN_DAYS}")
+          f"cooldown_days={SONIC_COOLDOWN_DAYS} "
+          f"driver_sonic_looks={driver_sonic} "
+          f"driver_sonic_served={driver_sonic_served} "
+          f"{last_s} next_candidate={nxt}")
     return 0
 
 

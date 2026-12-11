@@ -1,0 +1,507 @@
+[
+ {
+  "seed_ref": "1",
+  "company": "Keck Legal, LLC",
+  "posting_title": "Legal Assistant (Entry-Level, Will Train)",
+  "industry": "Law firms",
+  "verification": "verified_live",
+  "source_urls": [
+   "https://ccld.mga.edu/jobs/keck-legal-llc-legal-assistant-entry-level-will-train/"
+  ],
+  "pain_phrases": [
+   "Scan, file, and organize client documents and case files",
+   "Screen and sort the managing attorney's email, flag what's urgent",
+   "Request documents from new clients and follow up on missing items",
+   "Help with new-client intake",
+   "Update client information and our case tracking spreadsheet"
+  ],
+  "gap_note": null,
+  "detail": "\u2014 \u2705 Verified live - Atlanta, GA; in-person; full-time; $18\u201322/hr. Recruitment began Nov 17, 2026, expires Dec 18, 2026. - Source: Middle Georgia State University career board (Handshake) \u2014 https://ccld.mga.edu/jobs/keck-legal-llc-legal-assistant-entry-level-will-train/ - Pain phrases: \"Scan, file, and organize client documents and case files\" \u00b7 \"Screen and sort the managing attorney's email, flag what's urgent\" \u00b7 \"Request documents from new clients and follow up on missing items\" \u00b7 \"Help with new-client intake\" \u00b7 \"Update client information and our case tracking spreadsheet\""
+ },
+ {
+  "seed_ref": "2",
+  "company": "Baron Law LLC",
+  "posting_title": "Legal Administrative Assistant",
+  "industry": "Law firms",
+  "verification": "index",
+  "source_urls": [
+   "https://career.alma.edu/jobs/baron-law-llc-legal-administrative-assistant/"
+  ],
+  "pain_phrases": [
+   "Scan, copy, file, and organize physical and electronic documents",
+   "Enter and update client information in firm software, spreadsheets, and databases",
+   "Prepare routine correspondence and document drafts using established templates",
+   "Follow up on outstanding information and administrative tasks"
+  ],
+  "gap_note": null,
+  "detail": "\u2014 Index - Independence, OH; full-time, in-office; $50,000\u2013$65,000/yr. Began Nov 19, 2026, expires Dec 20, 2026. - Source: Alma College career board \u2014 https://career.alma.edu/jobs/baron-law-llc-legal-administrative-assistant/ - Pain phrases: \"Scan, copy, file, and organize physical and electronic documents\" \u00b7 \"Enter and update client information in firm software, spreadsheets, and databases\" \u00b7 \"Prepare routine correspondence and document drafts using established templates\" \u00b7 \"Follow up on outstanding information and administrative tasks\""
+ },
+ {
+  "seed_ref": "3",
+  "company": "L.A. Injury Attorneys",
+  "posting_title": "Intake Specialist / Administrative Assistant",
+  "industry": "Law firms",
+  "verification": "index",
+  "source_urls": [
+   "https://www.careerbuilder.com/job-details/intake-specialist-administrative-assistant-burbank-ca--e3cf18c1-428a-487e-936e-e2f03ae04868"
+  ],
+  "pain_phrases": [
+   "Scan all outgoing mail and upload to server and FileVine",
+   "Type and perform data entry to rename scanned documents, enter new case information into FileVine",
+   "Maintain an organized filing system for both physical files and electronic files"
+  ],
+  "gap_note": null,
+  "detail": "\u2014 Index - Burbank, CA; personal-injury firm. - Source: CareerBuilder \u2014 https://www.careerbuilder.com/job-details/intake-specialist-administrative-assistant-burbank-ca--e3cf18c1-428a-487e-936e-e2f03ae04868 - Pain phrases: \"Scan all outgoing mail and upload to server and FileVine\" \u00b7 \"Type and perform data entry to rename scanned documents, enter new case information into FileVine\" \u00b7 \"Maintain an organized filing system for both physical files and electronic files\""
+ },
+ {
+  "seed_ref": "4",
+  "company": "BOYNECLARKE LLP",
+  "posting_title": "Legal Assistant, Business Law",
+  "industry": "Law firms",
+  "verification": "index",
+  "source_urls": [
+   "https://builtin.com/job/legal-assistant-business-law/12248989"
+  ],
+  "pain_phrases": [
+   "Conduct client intake, complete conflict searches, and open new client files",
+   "scan and copy documents",
+   "Maintain accurate and up-to-date paper and electronic client files",
+   "Monitor and track deadlines as they relate to Business Law files"
+  ],
+  "gap_note": null,
+  "detail": "\u2014 Index - Fully in-office; location not stated in captured text (firm is Atlantic Canada \u2014 not verified from the posting). Apply by Nov 30, 2026. - Source: Built In \u2014 https://builtin.com/job/legal-assistant-business-law/12248989 - Pain phrases: \"Conduct client intake, complete conflict searches, and open new client files\" \u00b7 \"scan and copy documents\" \u00b7 \"Maintain accurate and up-to-date paper and electronic client files\" \u00b7 \"Monitor and track deadlines as they relate to Business Law files\""
+ },
+ {
+  "seed_ref": "5",
+  "company": "Barfield McCain Ayoub, P.A.",
+  "posting_title": "Legal Assistant",
+  "industry": "Law firms",
+  "verification": "index",
+  "source_urls": [
+   "https://www.glassdoor.com/Job/lake-worth-legal-assistant-jobs-SRCH_IL.0,10_IC1154168_KO11,26.htm"
+  ],
+  "pain_phrases": [
+   "supporting a high-volume legal practice",
+   "Enter and maintain case data in the firm's case management system",
+   "Prepare, print, scan, and distribute legal documents"
+  ],
+  "gap_note": null,
+  "detail": "\u2014 Index (posting text truncated in index) - West Palm Beach, FL; in-office; $22\u201325/hr. - Source: Glassdoor \u2014 https://www.glassdoor.com/Job/lake-worth-legal-assistant-jobs-SRCH_IL.0,10_IC1154168_KO11,26.htm - Pain phrases: \"supporting a high-volume legal practice\" \u00b7 \"Enter and maintain case data in the firm's case management system\" \u00b7 \"Prepare, print, scan, and distribute legal documents\" ## Medical / dental"
+ },
+ {
+  "seed_ref": "6",
+  "company": "Flourish Research (Valkyrie Clinical Trials)",
+  "posting_title": "Patient Care & Front Desk Coordinator",
+  "industry": "Medical / dental",
+  "verification": "index",
+  "source_urls": [
+   "https://jobs.workable.com/view/gzPetuPmk2eKGSqKoYsM2b/patient-care-%26-front-desk-coordinator-in-denver-at-flourish-research"
+  ],
+  "pain_phrases": [
+   "Performs documentation and data entry within EMR and internal systems",
+   "verify patient information, insurance coverage",
+   "manage high volume calls"
+  ],
+  "gap_note": null,
+  "detail": "\u2014 Index - Denver, CO; $22\u201326/hr; published Oct 27, 2026. - Source: Workable \u2014 https://jobs.workable.com/view/gzPetuPmk2eKGSqKoYsM2b/patient-care-%26-front-desk-coordinator-in-denver-at-flourish-research - Pain phrases: \"Performs documentation and data entry within EMR and internal systems\" \u00b7 \"verify patient information, insurance coverage\" \u00b7 \"manage high volume calls\""
+ },
+ {
+  "seed_ref": "7",
+  "company": "Children's Cardiology (Children's Healthcare of Atlanta)",
+  "posting_title": "Intake Coordinator",
+  "industry": "Medical / dental",
+  "verification": "index",
+  "source_urls": [
+   "https://www.indeed.com/q-intake-coordinator-l-suwanee,-ga-jobs.html"
+  ],
+  "pain_phrases": [
+   "Handle high volume of incoming calls (40-60 calls per day)",
+   "accurately enter data into department's scheduling system",
+   "from faxes, phone or other instructions",
+   "EMR or Epic experience preferred"
+  ],
+  "gap_note": null,
+  "detail": "\u2014 Index - Suwanee, GA; hybrid after 4\u20136 weeks in-person training. - Source: Indeed \u2014 https://www.indeed.com/q-intake-coordinator-l-suwanee,-ga-jobs.html - Pain phrases: \"Handle high volume of incoming calls (40-60 calls per day)\" \u00b7 \"accurately enter data into department's scheduling system\" \u00b7 appointments taken \"from faxes, phone or other instructions\" \u00b7 \"EMR or Epic experience preferred\""
+ },
+ {
+  "seed_ref": "8",
+  "company": "Evolve Psychiatry",
+  "posting_title": "New Patient Coordinator",
+  "industry": "Medical / dental",
+  "verification": "index",
+  "source_urls": [
+   "https://www.indeed.com/viewjob?from=social_facebook&jk=6b02d12cd2c064bb"
+  ],
+  "pain_phrases": [
+   "high volume of patient inquiries",
+   "Verify patient demographics, insurance information, and eligibility prior to scheduling",
+   "Accurately document\u2026 within the electronic medical record (EMR)"
+  ],
+  "gap_note": null,
+  "detail": "\u2014 Index - Remote (applicants in NY/NC/VA/GA/FL/IL/OH/KY); M\u2013F 9\u20135 EST. - Source: Indeed \u2014 https://www.indeed.com/viewjob?from=social_facebook&jk=6b02d12cd2c064bb - Pain phrases: \"high volume of patient inquiries\" \u00b7 \"Verify patient demographics, insurance information, and eligibility prior to scheduling\" \u00b7 \"Accurately document\u2026 within the electronic medical record (EMR)\" \u00b7 EMR named: eClinicalWorks"
+ },
+ {
+  "seed_ref": "9",
+  "company": "Cano Health",
+  "posting_title": "Coordinator, Front Desk",
+  "industry": "Medical / dental",
+  "verification": "index",
+  "source_urls": [
+   "https://www.monster.com/job-openings/coordinator-front-desk-palm-springs-ca--9fdbe97d-e834-4329-b3a2-64cd3648dc88"
+  ],
+  "pain_phrases": [
+   "Scan and file all documents",
+   "eFile documents within 48 hours",
+   "Monitor fax inbox",
+   "Run and reconcile end-of-day financial reports",
+   "Reschedule all no-shows within 24 hours"
+  ],
+  "gap_note": null,
+  "detail": "\u2014 Index - Palm Springs, CA. - Source: Monster \u2014 https://www.monster.com/job-openings/coordinator-front-desk-palm-springs-ca--9fdbe97d-e834-4329-b3a2-64cd3648dc88 - Pain phrases: \"Scan and file all documents\" \u00b7 \"eFile documents within 48 hours\" \u00b7 \"Monitor fax inbox\" \u00b7 \"Run and reconcile end-of-day financial reports\" \u00b7 \"Reschedule all no-shows within 24 hours\""
+ },
+ {
+  "seed_ref": "10",
+  "company": "Rodeo Dental & Orthodontics",
+  "posting_title": "Front Desk Administration",
+  "industry": "Medical / dental",
+  "verification": "verified_live",
+  "source_urls": [
+   "https://builtin.com/job/front-desk-administration/12331527"
+  ],
+  "pain_phrases": [
+   "Input the required data to create insurance claims",
+   "verify insurance eligibility",
+   "Gather\u2026 data to obtain pre-authorizations",
+   "Place outgoing confirmation calls"
+  ],
+  "gap_note": null,
+  "detail": "\u2014 \u2705 Verified live - Location not stated on the page read; travel up to 25% to sister offices; bilingual English/Spanish required. Published Nov 19, 2026. - Source: Built In \u2014 https://builtin.com/job/front-desk-administration/12331527 - Pain phrases: \"Input the required data to create insurance claims\" \u00b7 \"verify insurance eligibility\" \u00b7 \"Gather\u2026 data to obtain pre-authorizations\" \u00b7 \"Place outgoing confirmation calls\" \u00b7 tools: Open Dental / Dentrix"
+ },
+ {
+  "seed_ref": "11",
+  "company": "Dental365",
+  "posting_title": "Front Desk Coordinator (two locations)",
+  "industry": "Medical / dental",
+  "verification": "index",
+  "source_urls": [
+   "https://builtin.Com/job/front-desk-coordinator/12349072",
+   "https://builtin.Com/job/front-desk-coordinator/12349075"
+  ],
+  "pain_phrases": [
+   "Entering in new patient records and updating ledgers with precision (Denticon)",
+   "verify insurance eligibility (PPO/FFS)",
+   "input and confirm patient appointments"
+  ],
+  "gap_note": null,
+  "detail": "\u2014 Index - Bellmore, NY ($18\u201324/hr) and Port Jefferson, NY ($22\u201325/hr); both published Nov 19, 2026. - Source: Built In \u2014 https://builtin.Com/job/front-desk-coordinator/12349072 and https://builtin.Com/job/front-desk-coordinator/12349075 - Pain phrases: \"Entering in new patient records and updating ledgers with precision (Denticon)\" \u00b7 \"verify insurance eligibility (PPO/FFS)\" \u00b7 \"input and confirm patient appointments\" ## Insurance"
+ },
+ {
+  "seed_ref": "12",
+  "company": "Storable",
+  "posting_title": "Assistant Account Manager, Commercial Insurance",
+  "industry": "Insurance",
+  "verification": "index",
+  "source_urls": [
+   "https://startup.jobs/assistant-account-manager-commercial-insurance-storable-4907719"
+  ],
+  "pain_phrases": [
+   "Prepare and process renewal quotes, issue policies, certificates, endorsements, accord forms\u2026 Documentation in agency system (Applied Epic)",
+   "Certificates of Insurance for new and renewal business",
+   "Maintain the Applied EPIC Agency Management System records in an up-to-date manner"
+  ],
+  "gap_note": null,
+  "detail": "\u2014 Index - Remote US; $38,000\u2013$52,000. Note: a tech platform's in-house insurance agency operation \u2014 mid-sized, not a storefront agency. - Source: Startup.jobs \u2014 https://startup.jobs/assistant-account-manager-commercial-insurance-storable-4907719 - Pain phrases: \"Prepare and process renewal quotes, issue policies, certificates, endorsements, accord forms\u2026 Documentation in agency system (Applied Epic)\" \u00b7 \"Certificates of Insurance for new and renewal business\" \u00b7 \"Maintain the Applied EPIC Agency Management System records in an up-to-date manner\" ## Property management"
+ },
+ {
+  "seed_ref": "13",
+  "company": "Northgate Commercial Real Estate",
+  "posting_title": "Property Management Assistant",
+  "industry": "Property management",
+  "verification": "verified_live",
+  "source_urls": [
+   "https://connections.villanova.edu/jobs/northgate-commercial-property-management-assistant/"
+  ],
+  "pain_phrases": [
+   "invoice entry, tenant billing, payment posting",
+   "account reconciliations",
+   "entering, updating, and tracking tenant maintenance requests and work orders in AppFolio",
+   "Maintain departmental tracking spreadsheets",
+   "filing, scanning, photocopying"
+  ],
+  "gap_note": null,
+  "detail": "\u2014 \u2705 Verified live - Sacramento or Stockton, CA; in-person; full-time or part-time. Published Nov 17, 2026. - Source: Villanova Career Connections \u2014 https://connections.villanova.edu/jobs/northgate-commercial-property-management-assistant/ - Pain phrases: \"invoice entry, tenant billing, payment posting\" \u00b7 \"account reconciliations\" \u00b7 \"entering, updating, and tracking tenant maintenance requests and work orders in AppFolio\" \u00b7 \"Maintain departmental tracking spreadsheets\" \u00b7 \"filing, scanning, photocopying\""
+ },
+ {
+  "seed_ref": "14",
+  "company": "Kilroy Realty",
+  "posting_title": "Assistant Property Manager",
+  "industry": "Property management",
+  "verification": "index",
+  "source_urls": [
+   "https://www.monster.com/job-openings/assistant-property-manager-san-francisco-ca--ae7bec9a-d6e8-4a85-a38c-5ca0b3a0e840",
+   "https://www.theladders.com/job/assistant-property-manager-kilroyrealtycorporation-menlo-park-ca_88964251?source=company"
+  ],
+  "pain_phrases": [
+   "Review and process invoices in Yardi PayScan daily",
+   "running current aging reports\u2026 Contact tenants\u2026 for outstanding receivables",
+   "Prepare utility and submeter spreadsheets"
+  ],
+  "gap_note": null,
+  "detail": "\u2014 Index \u2014 \u26a0\ufe0f pattern example only - Menlo Park / San Francisco, CA. **Kilroy is a large public REIT, not an SMB** \u2014 kept because the posting text is a textbook example of the pattern, not as a target. - Sources: Monster \u2014 https://www.monster.com/job-openings/assistant-property-manager-san-francisco-ca--ae7bec9a-d6e8-4a85-a38c-5ca0b3a0e840 \u00b7 The Ladders \u2014 https://www.theladders.com/job/assistant-property-manager-kilroyrealtycorporation-menlo-park-ca_88964251?source=company - Pain phrases: \"Review and process invoices in Yardi PayScan daily\" \u00b7 \"running current aging reports\u2026 Contact tenants\u2026 for outstanding receivables\" \u00b7 \"Prepare utility and submeter spreadsheets\" ## Home services"
+ },
+ {
+  "seed_ref": "15",
+  "company": "Handy Dan Heating and Air",
+  "posting_title": "Office Manager",
+  "industry": "Home services",
+  "verification": "verified_live",
+  "source_urls": [
+   "https://jobs.gusto.com/postings/handy-dan-office-manager-665f83c5-cee0-445c-bfbd-4832f3e915bf"
+  ],
+  "pain_phrases": [
+   "Reconcile invoices, deposits, and work orders using QuickBooks",
+   "Create, update, and maintain customer profiles and work orders",
+   "Upload photos, job notes, and files into the CRM",
+   "Dispatch technicians efficiently using CRM tools (Workiz preferred)"
+  ],
+  "gap_note": null,
+  "detail": "\u2014 \u2705 Verified live - Jacksonville, FL area; full-time; $18\u201326/hr (work arrangement not stated on the page read). - Source: Gusto \u2014 https://jobs.gusto.com/postings/handy-dan-office-manager-665f83c5-cee0-445c-bfbd-4832f3e915bf - Pain phrases: \"Reconcile invoices, deposits, and work orders using QuickBooks\" \u00b7 \"Create, update, and maintain customer profiles and work orders\" \u00b7 \"Upload photos, job notes, and files into the CRM\" \u00b7 \"Dispatch technicians efficiently using CRM tools (Workiz preferred)\" \u00b7 also requires Housecall Pro / ServiceTitan"
+ },
+ {
+  "seed_ref": "16",
+  "company": "Monster Tree Service of South Charlotte",
+  "posting_title": "Office Manager / Operations Coordinator",
+  "industry": "Home services",
+  "verification": "index",
+  "source_urls": [
+   "https://www.recruit.net/job/office-manager-operations-coordinator-monster-jobs/4F0551471499F2A5"
+  ],
+  "pain_phrases": [
+   "Process payroll",
+   "Manage accounts receivable, including invoicing, payment posting, and collections follow-up",
+   "Manage accounts payable",
+   "email triage",
+   "reconciliation support, and general bookkeeping",
+   "Schedule estimates and jobs"
+  ],
+  "gap_note": null,
+  "detail": "\u2014 Index - Matthews, NC; small business; role called \"the operational backbone of our business.\" - Source: Recruit.net \u2014 https://www.recruit.net/job/office-manager-operations-coordinator-monster-jobs/4F0551471499F2A5 - Pain phrases: \"Process payroll\" \u00b7 \"Manage accounts receivable, including invoicing, payment posting, and collections follow-up\" \u00b7 \"Manage accounts payable\" \u00b7 \"email triage\" \u00b7 \"reconciliation support, and general bookkeeping\" \u00b7 \"Schedule estimates and jobs\""
+ },
+ {
+  "seed_ref": "17",
+  "company": "Landmark Electric",
+  "posting_title": "Office Manager",
+  "industry": "Home services",
+  "verification": "index",
+  "source_urls": [
+   "http://www.call-landmark.com/about/careers/office-administrator-customer-service-coordinator"
+  ],
+  "pain_phrases": [
+   "Use QuickBooks for routine invoices, payment records, expense categorization, accounts receivable/payable tracking, and reconciliations",
+   "Maintain accurate customer, job, and communication records in Housecall Pro"
+  ],
+  "gap_note": null,
+  "detail": "\u2014 Index - Troy, MI; full-time; $20\u201324/hr; leads 2\u20133 office staff. - Source: company careers page \u2014 http://www.call-landmark.com/about/careers/office-administrator-customer-service-coordinator - Pain phrases: \"Use QuickBooks for routine invoices, payment records, expense categorization, accounts receivable/payable tracking, and reconciliations\" \u00b7 \"Maintain accurate customer, job, and communication records in Housecall Pro\""
+ },
+ {
+  "seed_ref": "18",
+  "company": "ERTS Mechanical",
+  "posting_title": "Plumbing/HVAC Office Manager",
+  "industry": "Home services",
+  "verification": "index",
+  "source_urls": [
+   "https://apply.partners.jobcase.com/job/kM8yWtJMq24liLhv4hMk2peaLzNW9R/?cid=261335826"
+  ],
+  "pain_phrases": [
+   "Create and maintain customer accounts, work orders, estimates, purchase orders, and service records",
+   "Review technician paperwork, job notes, time entries\u2026 for accuracy",
+   "Prepare and send invoices, statements, proposals, and service-agreement renewals"
+  ],
+  "gap_note": null,
+  "detail": "\u2014 Index - Liberty, NY; full-time; $27\u201333/hr; posted Nov 6, 2026. - Source: Jobcase \u2014 https://apply.partners.jobcase.com/job/kM8yWtJMq24liLhv4hMk2peaLzNW9R/?cid=261335826 - Pain phrases: \"Create and maintain customer accounts, work orders, estimates, purchase orders, and service records\" \u00b7 \"Review technician paperwork, job notes, time entries\u2026 for accuracy\" \u00b7 \"Prepare and send invoices, statements, proposals, and service-agreement renewals\" \u00b7 payroll timesheet review"
+ },
+ {
+  "seed_ref": "19",
+  "company": "ServiceMaster (independent franchise)",
+  "posting_title": "Office Manager",
+  "industry": "Home services",
+  "verification": "index",
+  "source_urls": [
+   "https://exceptionaladminsjobs.com/job/1166514/office-manager/"
+  ],
+  "pain_phrases": [
+   "Oversee accounts payable and receivable",
+   "Process payroll",
+   "Maintain accurate financial records using QuickBooks",
+   "Reconcile bank statements",
+   "Coordinate appointments and job schedules for field technicians"
+  ],
+  "gap_note": null,
+  "detail": "\u2014 Index - Location not stated in captured text; $45,000\u2013$60,000/yr. The hiring party is an independently owned franchisee \u2014 an SMB, not ServiceMaster corporate. - Source: Exceptional Admins Jobs \u2014 https://exceptionaladminsjobs.com/job/1166514/office-manager/ - Pain phrases: \"Oversee accounts payable and receivable\" \u00b7 \"Process payroll\" \u00b7 \"Maintain accurate financial records using QuickBooks\" \u00b7 \"Reconcile bank statements\" \u00b7 \"Coordinate appointments and job schedules for field technicians\" \u00b7 tools: QuickBooks, Xactimate, DASH ## Accounting / bookkeeping"
+ },
+ {
+  "seed_ref": "20",
+  "company": "Unifi",
+  "posting_title": "Bookkeeping Specialist",
+  "industry": "Accounting / bookkeeping",
+  "verification": "index",
+  "source_urls": [
+   "https://careercenter.stmarytx.edu/jobs/unifi-bookkeeping-specialist/"
+  ],
+  "pain_phrases": [
+   "Data entry; Accounts receivable; Accounts payable; Reconciliations; Month closing procedures",
+   "Save all supporting documents and workpapers to the client folder"
+  ],
+  "gap_note": null,
+  "detail": "\u2014 Index - Location not stated; remote-appearing (dedicated home workspace, fixed 8:30\u20135:00 hours \u2014 confirm before outreach). Began Nov 17, 2026, expires Dec 3, 2026. - Source: St. Mary's University career center \u2014 https://careercenter.stmarytx.edu/jobs/unifi-bookkeeping-specialist/ - Pain phrases (QuickBooks Desktop/Online client work): \"Data entry; Accounts receivable; Accounts payable; Reconciliations; Month closing procedures\" \u00b7 \"Save all supporting documents and workpapers to the client folder\" ## Logistics / general admin"
+ },
+ {
+  "seed_ref": "21",
+  "company": "MDM Scaffolding Services, LLC",
+  "posting_title": "Dispatch Coordinator",
+  "industry": "Logistics / general admin",
+  "verification": "index",
+  "source_urls": [
+   "https://jooble.org/jdp/-5102914989998183468"
+  ],
+  "pain_phrases": [
+   "Maintain a live tracker of all excess pickup requests",
+   "documentation is added to the correct Trello card",
+   "daily Sage data entry",
+   "Build and distribute the daily trucking schedule"
+  ],
+  "gap_note": null,
+  "detail": "\u2014 Index - Hurst, TX. - Source: Jooble \u2014 https://jooble.org/jdp/-5102914989998183468 - Pain phrases: \"Maintain a live tracker of all excess pickup requests\" \u00b7 \"documentation is added to the correct Trello card\" \u00b7 \"daily Sage data entry\" \u00b7 \"Build and distribute the daily trucking schedule\""
+ },
+ {
+  "seed_ref": "22",
+  "company": "Columbia Distributing",
+  "posting_title": "Administrative Assistant",
+  "industry": "Logistics / general admin",
+  "verification": "index",
+  "source_urls": [
+   "https://diversityjobs.com/career/15630564/Administrative-Assistant-White-City-Or-Oregon-White-City"
+  ],
+  "pain_phrases": [
+   "wear many hats, and work in a fast-paced environment",
+   "Assist with AP/AR invoice processing",
+   "Timekeeping review and temp labor hours reporting",
+   "Maintain administration files and filing system"
+  ],
+  "gap_note": null,
+  "detail": "\u2014 Index - White City, OR; $22.00/hr. - Source: DiversityJobs \u2014 https://diversityjobs.com/career/15630564/Administrative-Assistant-White-City-Or-Oregon-White-City - Pain phrases: \"wear many hats, and work in a fast-paced environment\" \u00b7 \"Assist with AP/AR invoice processing\" \u00b7 \"Timekeeping review and temp labor hours reporting\" \u00b7 \"Maintain administration files and filing system\""
+ },
+ {
+  "seed_ref": "23",
+  "company": "Cherokee Federal",
+  "posting_title": "Data Entry & Document Scanning Clerk",
+  "industry": "Logistics / general admin",
+  "verification": "index",
+  "source_urls": [
+   "https://diversityjobs.com/career/15272737/Irs-Digitization-Clerk-Texas-Dallas"
+  ],
+  "pain_phrases": [
+   "Index key data into multiple software systems",
+   "input data from forms into the appropriate fields in multiple software applications",
+   "Prepare and scan documents",
+   "Data entry speed of 40 wpm/10,000 KPH with 99% accuracy"
+  ],
+  "gap_note": null,
+  "detail": "\u2014 Index \u2014 weaker lead - Dallas, TX, onsite; $17.08\u2013$17.58/hr; two shifts. Federal contractor; posting says \"pending a contract award.\" - Source: DiversityJobs \u2014 https://diversityjobs.com/career/15272737/Irs-Digitization-Clerk-Texas-Dallas - Pain phrases: \"Index key data into multiple software systems\" \u00b7 \"input data from forms into the appropriate fields in multiple software applications\" \u00b7 \"Prepare and scan documents\" \u00b7 \"Data entry speed of 40 wpm/10,000 KPH with 99% accuracy\""
+ },
+ {
+  "seed_ref": "P1",
+  "company": "Mozaffari Law",
+  "posting_title": "Legal Assistant/Secretary (Junior)",
+  "industry": null,
+  "verification": "partial",
+  "source_urls": [
+   "https://careerservices.alcorn.edu/jobs/mozaffari-law-legal-assistant-secretary-junior/"
+  ],
+  "pain_phrases": [
+   "Processing and entering data",
+   "Scanning/organizing/filing documents, sorting incoming mail"
+  ],
+  "gap_note": "company name comes only from the board's URL slug; the posting text says only \"Reputable boutique Santa Monica-based law firm.\" Pain phrases: \"Processing and entering data\" \u00b7 \"Scanning/organizing/filing documents, sorting incoming mail\" \u00b7 plus drafting, calendaring, phones, social media in one role. Source: https://careerservices.alcorn.edu/jobs/mozaffari-law-legal-assistant-secretary-junior/",
+  "detail": "\u2014 Santa Monica, CA, in-person, from $25/hr; began Nov 18, 2026, expires Dec 19, 2026. **Gap:** company name comes only from the board's URL slug; the posting text says only \"Reputable boutique Santa Monica-based law firm.\" Pain phrases: \"Processing and entering data\" \u00b7 \"Scanning/organizing/filing documents, sorting incoming mail\" \u00b7 plus drafting, calendaring, phones, social media in one role. Source: https://careerservices.alcorn.edu/jobs/mozaffari-law-legal-assistant-secretary-junior/"
+ },
+ {
+  "seed_ref": "P2",
+  "company": "EPIC Insurance Brokers and Consultants",
+  "posting_title": "Commercial Insurance Assistant",
+  "industry": null,
+  "verification": "partial",
+  "source_urls": [
+   "https://www.themuse.com/jobs/epicinsurancebrokersandconsultants/commercial-insurance-assistant-a17456"
+  ],
+  "pain_phrases": [
+   "Issue certificates of insurance\u2026 within standard turnaround times",
+   "Launch renewal workflow 150 days out",
+   "File policies, endorsements, and correspondence in ImageRight"
+  ],
+  "gap_note": "posting dated Apr 15, 2026 \u2014 liveness in Nov 2026 unconfirmed. Pain phrases: \"Issue certificates of insurance\u2026 within standard turnaround times\" \u00b7 \"Launch renewal workflow 150 days out\" \u00b7 \"File policies, endorsements, and correspondence in ImageRight\" \u00b7 systems: Sagitta, ImageRight. Source: https://www.themuse.com/jobs/epicinsurancebrokersandconsultants/commercial-insurance-assistant-a17456",
+  "detail": "\u2014 Carmel, IN or Terre Haute, IN, hybrid. **Gap:** posting dated Apr 15, 2026 \u2014 liveness in Nov 2026 unconfirmed. Pain phrases: \"Issue certificates of insurance\u2026 within standard turnaround times\" \u00b7 \"Launch renewal workflow 150 days out\" \u00b7 \"File policies, endorsements, and correspondence in ImageRight\" \u00b7 systems: Sagitta, ImageRight. Source: https://www.themuse.com/jobs/epicinsurancebrokersandconsultants/commercial-insurance-assistant-a17456"
+ },
+ {
+  "seed_ref": "P3",
+  "company": null,
+  "posting_title": "Administrative Assistant \u2014 Accounts Payable (Hialeah, FL)",
+  "industry": null,
+  "verification": "partial",
+  "source_urls": [
+   "https://cpd.cau.edu/jobs/righthire-staffing-solutions-administrative-assistant-accounts-payable-department/"
+  ],
+  "pain_phrases": [
+   "Perform high-volume data entry",
+   "maintain Excel spreadsheets and reports"
+  ],
+  "gap_note": "posted via RightHire Staffing Solutions; the end employer is unnamed. Pain phrases: \"Perform high-volume data entry\" \u00b7 \"maintain Excel spreadsheets and reports\" \u00b7 track Certificates of Insurance. Source: https://cpd.cau.edu/jobs/righthire-staffing-solutions-administrative-assistant-accounts-payable-department/",
+  "detail": "\u2014 **Gap:** posted via RightHire Staffing Solutions; the end employer is unnamed. Pain phrases: \"Perform high-volume data entry\" \u00b7 \"maintain Excel spreadsheets and reports\" \u00b7 track Certificates of Insurance. Source: https://cpd.cau.edu/jobs/righthire-staffing-solutions-administrative-assistant-accounts-payable-department/"
+ },
+ {
+  "seed_ref": "P4",
+  "company": null,
+  "posting_title": "Client Services Assistant (Atlanta\u2013Buckhead, $22/hr)",
+  "industry": null,
+  "verification": "partial",
+  "source_urls": [],
+  "pain_phrases": [
+   "manage repetitive tasks while maintaining accuracy",
+   "Generate recurring internal reports",
+   "data cleanup."
+  ],
+  "gap_note": "employer unnamed in the captured ADP posting text. Pain phrases: \"manage repetitive tasks while maintaining accuracy\" \u00b7 \"Generate recurring internal reports\" \u00b7 \"data cleanup.\" Source: ADP Workforce Now posting (long URL in source report).",
+  "detail": "\u2014 **Gap:** employer unnamed in the captured ADP posting text. Pain phrases: \"manage repetitive tasks while maintaining accuracy\" \u00b7 \"Generate recurring internal reports\" \u00b7 \"data cleanup.\" Source: ADP Workforce Now posting (long URL in source report)."
+ },
+ {
+  "seed_ref": "P5",
+  "company": "Swensen, Phelan, & Associates",
+  "posting_title": "Administrative Assistant (accounting firm)",
+  "industry": null,
+  "verification": "partial",
+  "source_urls": [
+   "https://sptax.us/wp-content/uploads/2025/07/Administrative-Assistant.pdf"
+  ],
+  "pain_phrases": [
+   "Data entry, bank reconciliations, & journal entries"
+  ],
+  "gap_note": "posting PDF dates to Jul 2025 \u2014 currency unconfirmed. Pain phrases: \"Data entry, bank reconciliations, & journal entries\" \u00b7 QuickBooks. Source: https://sptax.us/wp-content/uploads/2025/07/Administrative-Assistant.pdf",
+  "detail": "\u2014 **Gap:** posting PDF dates to Jul 2025 \u2014 currency unconfirmed. Pain phrases: \"Data entry, bank reconciliations, & journal entries\" \u00b7 QuickBooks. Source: https://sptax.us/wp-content/uploads/2025/07/Administrative-Assistant.pdf"
+ },
+ {
+  "seed_ref": "P6",
+  "company": "Langham Logistics",
+  "posting_title": "Logistics Coordinator, Dispatch Support",
+  "industry": null,
+  "verification": "partial",
+  "source_urls": [
+   "https://builtin.com/job/onsite-logistics-coordinator/12079733"
+  ],
+  "pain_phrases": [
+   "Process BOLs, PODs and receiving paperwork",
+   "Perform data entry."
+  ],
+  "gap_note": "location missing from captured text. Pain phrases: \"Process BOLs, PODs and receiving paperwork\" \u00b7 \"Perform data entry.\" Source: https://builtin.com/job/onsite-logistics-coordinator/12079733",
+  "detail": "\u2014 **Gap:** location missing from captured text. Pain phrases: \"Process BOLs, PODs and receiving paperwork\" \u00b7 \"Perform data entry.\" Source: https://builtin.com/job/onsite-logistics-coordinator/12079733"
+ }
+]

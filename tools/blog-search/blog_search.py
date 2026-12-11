@@ -31,6 +31,13 @@ Usage:
                                    sync runs on a 6-hourly alpha cron
                                    (B57 piece 3), so a stale index
                                    means the cadence broke
+  blog_search.py --measure [--days N]
+                                   search volume / zero-result rate /
+                                   top queries joined by day to
+                                   reach_daily_activity (spec s5:
+                                   visits -> contacts); a day with
+                                   no reach row prints 'unmeasured',
+                                   never zero
   blog_search.py search QUERY [--blog REF] [--limit N] [--no-record]
   blog_search.py --selftest
 """
@@ -243,6 +250,88 @@ def fresh_check(max_age_min=720):
     return ok
 
 
+MEASURE = """
+with days as (
+  select generate_series(current_date - (:'days'::int - 1),
+                         current_date, interval '1 day')::date as day
+),
+searches as (
+  select (searched_at at time zone 'America/Chicago')::date as day,
+         count(*) as searches,
+         count(*) filter (where zero_result) as zero
+  from campaignsdesk.blog_search_queries
+  where (searched_at at time zone 'America/Chicago')::date
+        > current_date - :'days'::int
+  group by 1
+),
+reach as (
+  select day_date as day,
+         max(value) filter (where platform='blog'
+                            and metric='post_views_delta') as views_delta,
+         max(value) filter (where platform='contacts'
+                            and metric='captured') as contacts,
+         max(value) filter (where platform='links'
+                            and metric='clicks') as clicks,
+         count(*) as reach_rows
+  from successbrian_os.reach_daily_activity
+  where day_date > current_date - :'days'::int
+  group by 1
+)
+select d.day || '|' || coalesce(s.searches,0) || '|' ||
+       coalesce(s.zero,0) || '|' ||
+       coalesce(r.views_delta::text,'unmeasured') || '|' ||
+       coalesce(r.contacts::text,'unmeasured') || '|' ||
+       coalesce(r.clicks::text,'unmeasured') || '|' ||
+       coalesce(r.reach_rows,0)
+from days d
+left join searches s on s.day = d.day
+left join reach r on r.day = d.day
+order by d.day;
+"""
+
+
+def measure(days=30, quiet=False):
+    """Spec s5 measurement join: search signal beside reach, by day.
+
+    Search counts are measured by this tool itself, so 0 is a real
+    zero. Reach values come from reach_daily_activity; a day with no
+    reach row is 'unmeasured', never reported as zero (missing data
+    is not a zero). Returns totals for the selftest / QA probe.
+    """
+    run(DDL)
+    rows = run(MEASURE, {"days": str(days)})
+    total = zero = reach_days = 0
+    lines = []
+    for r in rows:
+        day, searches, z, views, contacts, clicks, reach_rows = \
+            r.split("|")
+        total += int(searches)
+        zero += int(z)
+        reach_days += 1 if int(reach_rows) else 0
+        rate = f"{int(z)/int(searches):.0%}" if int(searches) else "-"
+        lines.append(f"{day} searches={searches} zero={z} "
+                     f"zero_rate={rate} views_delta={views} "
+                     f"contacts={contacts} clicks={clicks}")
+    top = run(
+        "select q||'='||n from ("
+        "  select lower(btrim(query)) as q, count(*) as n "
+        "  from campaignsdesk.blog_search_queries "
+        "  where (searched_at at time zone 'America/Chicago')::date "
+        "  > current_date - :'days'::int "
+        "  group by 1) t order by n desc, q limit 5;",
+        {"days": str(days)})
+    rate = f"{zero/total:.0%}" if total else "-"
+    if not quiet:
+        for line in lines:
+            print(line)
+        print(f"BLOG_SEARCH_MEASURE_OK days={days} searches={total} "
+              f"zero={zero} zero_rate={rate} "
+              f"reach_measured_days={reach_days}/{days} "
+              f"top_queries={','.join(top) or 'none'}")
+    return {"searches": total, "zero": zero, "reach_days": reach_days,
+            "top": top}
+
+
 def search(query, blog=None, limit=20, record=True):
     run(DDL)
     rows = run(
@@ -314,9 +403,22 @@ def selftest():
     # must report stale (the cadence-broke detector)
     assert fresh_check(), "just-synced index not fresh"
     assert not fresh_check(max_age_min=-1), "stale probe passed"
+    # measurement join: two probe searches move the totals by exactly
+    # 2 searches / 1 zero, then clean up (spec s5)
+    before = measure(days=30, quiet=True)
+    run("insert into campaignsdesk.blog_search_queries "
+        "(query, result_count, zero_result) values "
+        "('zzq-measure-probe-zzq', 3, false), "
+        "('zzq-measure-probe-zzq', 0, true);")
+    during = measure(days=30, quiet=True)
+    assert during["searches"] == before["searches"] + 2, during
+    assert during["zero"] == before["zero"] + 1, during
+    run("delete from campaignsdesk.blog_search_queries "
+        "where query = 'zzq-measure-probe-zzq';")
+    assert measure(days=30, quiet=True)["searches"] == before["searches"]
     print(f"BLOG_SEARCH_OK indexed={n} published={published} leaks=0 "
           f"title_word={word} hits={len(hits)} zero_result_recorded=1 "
-          f"intake_filed=1 intake_idempotent=1")
+          f"intake_filed=1 intake_idempotent=1 measure_join=1")
 
 
 def main():
@@ -326,6 +428,8 @@ def main():
     ap.add_argument("--status", action="store_true")
     ap.add_argument("--intake-zero-results", action="store_true")
     ap.add_argument("--fresh-check", action="store_true")
+    ap.add_argument("--measure", action="store_true")
+    ap.add_argument("--days", type=int, default=30)
     ap.add_argument("--max-age-min", type=int, default=720)
     ap.add_argument("--selftest", action="store_true")
     sub = ap.add_subparsers(dest="cmd")
@@ -345,6 +449,8 @@ def main():
         status()
     elif a.intake_zero_results:
         intake_zero_results()
+    elif a.measure:
+        measure(a.days)
     elif a.fresh_check:
         return 0 if fresh_check(a.max_age_min) else 1
     elif a.cmd == "search":

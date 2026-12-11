@@ -158,6 +158,10 @@ select 'unruled_capture',
  where depth = 'brian_decision' and ruled_at is null
    and status <> 'discarded'
 union all
+-- B61 (2026-12-11): only the LATEST compile snapshot per money line
+-- is residue. Daily snapshots supersede each other; selecting every
+-- unruled snapshot flooded the queue (92 pending = 4 lines x 23 days).
+-- Superseded snapshots leave residue and resolve source_left_residue.
 select 'compile_residue',
        'ki:' || canonical_id,
        coalesce(title, subject, canonical_id),
@@ -165,8 +169,16 @@ select 'compile_residue',
        jsonb_build_object('subject', subject, 'kind', kind,
                           'allm_workspace', allm_workspace,
                           'source_capture_id', source_capture_id) as context
-  from successbrian_os.knowledge_index
- where kind = 'compile' and status <> 'ruled'
+  from (select distinct on
+               (regexp_replace(canonical_id,
+                               '-[0-9]{4}-[0-9]{2}-[0-9]{2}$', ''))
+               canonical_id, title, subject, created_at, kind,
+               allm_workspace, source_capture_id
+          from successbrian_os.knowledge_index
+         where kind = 'compile' and status <> 'ruled'
+         order by regexp_replace(canonical_id,
+                                 '-[0-9]{4}-[0-9]{2}-[0-9]{2}$', ''),
+                  created_at desc) latest_compile
  order by created_at asc
 """
 

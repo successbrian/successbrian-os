@@ -51,12 +51,22 @@ select 'unruled_capture',
  where depth = 'brian_decision' and ruled_at is null
    and status <> 'discarded'
 union all
+-- B61 (2026-12-11): latest compile snapshot per money line only;
+-- daily snapshots supersede each other (see decision_queue.py).
 select 'compile_residue',
        'ki:' || canonical_id,
        coalesce(title, subject, canonical_id),
        created_at,
        coalesce(kind, '')
-  from successbrian_os.knowledge_index where kind = 'compile'
+  from (select distinct on
+               (regexp_replace(canonical_id,
+                               '-[0-9]{4}-[0-9]{2}-[0-9]{2}$', ''))
+               canonical_id, title, subject, created_at, kind
+          from successbrian_os.knowledge_index
+         where kind = 'compile'
+         order by regexp_replace(canonical_id,
+                                 '-[0-9]{4}-[0-9]{2}-[0-9]{2}$', ''),
+                  created_at desc) latest_compile
  order by created_at asc
 """
 

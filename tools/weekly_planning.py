@@ -330,6 +330,95 @@ def set_time(day, hhmm, tz=DEFAULT_TZ, lead=240, by="brian",
     return show_config()
 
 
+
+def talk_step_key(week_key):
+    return f"weekly-planning-session-{week_key}"
+
+
+def ensure_talk_step(cur, week_key, scheduled_at, pending):
+    """One held_brian PM step per due session, so the session surfaces
+    on the canonical talk list (tools/talk_list.py reads held_brian
+    steps only). Idempotent: a ruled/done step is never resurrected."""
+    payload = {
+        "deadline": scheduled_at.date().isoformat() if scheduled_at else None,
+        "needs_from_brian": (
+            "Run the weekly deep-planning session one question at a "
+            "time: Spencer drives tools/weekly_planning.py --next / "
+            "--answer / --skip, answers file back to owning tables, "
+            "then --close. Unreached questions carry forward."),
+        "week_key": week_key,
+        "pending_questions": pending,
+        "driver": "tools/weekly_planning.py --next",
+    }
+    cur.execute(
+        f"""INSERT INTO {SCHEMA}.pm_steps
+                (step_key, title, kind, source, origin, status,
+                 priority, payload)
+            VALUES (%s, %s, 'task', 'weekly-planning', 'system',
+                    'held_brian', 85, %s::jsonb)
+            ON CONFLICT (step_key) DO NOTHING RETURNING id""",
+        (talk_step_key(week_key),
+         f"Weekly deep-planning session {week_key} is due "
+         f"({pending} questions) - run it one question at a time",
+         json.dumps(payload)))
+    row = cur.fetchone()
+    if row is None:
+        cur.execute(
+            f"SELECT id, status FROM {SCHEMA}.pm_steps WHERE step_key=%s",
+            (talk_step_key(week_key),))
+        row = cur.fetchone()
+        if row["status"] == "held_brian":
+            cur.execute(
+                f"""UPDATE {SCHEMA}.pm_steps
+                       SET payload = payload || %s::jsonb,
+                           title = %s, updated_at = now()
+                     WHERE id = %s""",
+                (json.dumps(payload),
+                 f"Weekly deep-planning session {week_key} is due "
+                 f"({pending} questions) - run it one question at a time",
+                 row["id"]))
+    return row["id"]
+
+
+def close_talk_step(cur, week_key, note):
+    cur.execute(
+        f"""UPDATE {SCHEMA}.pm_steps
+               SET status='done', finished_at=now(), updated_at=now(),
+                   result=%s::jsonb
+             WHERE step_key=%s AND status='held_brian'""",
+        (json.dumps({"closed_by": "weekly_planning", "note": note}),
+         talk_step_key(week_key)))
+    return cur.rowcount
+
+
+def close_superseded(cur, current_week_key):
+    """Close open sessions from earlier weeks. Their pending residue
+    questions are snapshots of the decision queue and reappear in the
+    current session, so closing drops nothing (carry-forward law)."""
+    cur.execute(
+        f"""SELECT id, week_key FROM {SCHEMA}.planning_sessions
+             WHERE status IN ('prepared','due') AND week_key < %s
+             ORDER BY week_key""", (current_week_key,))
+    closed = []
+    for sess in cur.fetchall():
+        cur.execute(
+            f"""SELECT COUNT(*) AS n FROM {SCHEMA}.
+                planning_session_questions
+                 WHERE session_id=%s AND status IN ('pending','asked')""",
+            (sess["id"],))
+        pending = cur.fetchone()["n"]
+        cur.execute(
+            f"""UPDATE {SCHEMA}.planning_sessions
+                   SET status='closed', closed_at=now(), summary=%s::jsonb
+                 WHERE id=%s""",
+            (json.dumps({"superseded_by": current_week_key,
+                         "pending_at_close": pending}), sess["id"]))
+        close_talk_step(cur, sess["week_key"],
+                        f"superseded by {current_week_key}")
+        closed.append(sess["week_key"])
+    return closed
+
+
 def tick():
     """Crontab heartbeat: prepare when the lead window opens, mark
     due at the slot. Never double-prepares (week_key UNIQUE)."""
@@ -349,6 +438,18 @@ def tick():
     if now < lead_open:
         print(f"tick: slot {occ.isoformat()} not in lead window yet")
         return 0
+    # a closed session for this week stays closed: never re-prepare
+    # into it or resurrect its talk-list step
+    c = conn()
+    cur = c.cursor()
+    cur.execute(
+        f"SELECT status FROM {SCHEMA}.planning_sessions WHERE week_key=%s",
+        (wk,))
+    existing = cur.fetchone()
+    c.close()
+    if existing and existing["status"] == "closed":
+        print(f"tick: session {wk} already closed; nothing to do")
+        return 0
     sid = prepare(week_key=wk, scheduled_at=occ, quiet=True)
     c = conn()
     cur = c.cursor()
@@ -356,6 +457,16 @@ def tick():
         cur.execute(
             f"""UPDATE {SCHEMA}.planning_sessions SET status='due'
                  WHERE id=%s AND status='prepared'""", (sid,))
+        closed_old = close_superseded(cur, wk)
+        cur.execute(
+            f"""SELECT COUNT(*) AS n FROM {SCHEMA}.
+                planning_session_questions
+                 WHERE session_id=%s AND status IN ('pending','asked')""",
+            (sid,))
+        pending = cur.fetchone()["n"]
+        step_id = ensure_talk_step(cur, wk, occ, pending)
+        print(f"tick: superseded closed={closed_old} "
+              f"talk_step={step_id} pending={pending}")
     c.commit()
     cur.execute(f"SELECT status FROM {SCHEMA}.planning_sessions WHERE id=%s",
                 (sid,))
@@ -564,6 +675,7 @@ def close_session():
         f"""UPDATE {SCHEMA}.planning_sessions SET status='closed',
                closed_at=now(), summary=%s::jsonb WHERE id=%s""",
         (json.dumps(summary), s["id"]))
+    close_talk_step(cur, s["week_key"], "session closed")
     c.commit()
     c.close()
     print(f"session {s['week_key']} closed: {summary}. Unanswered "
@@ -696,6 +808,42 @@ def selftest():
                     (step2,))
         check("carried step stays held_brian (never dropped)",
               cur.fetchone()["status"] == "held_brian")
+        c.close()
+        # driver probes (B51 piece 1): talk step + supersede close
+        c = conn()
+        cur = c.cursor()
+        probe_wk = f"0000-B-{stamp}"
+        step_a = ensure_talk_step(cur, probe_wk, None, 3)
+        step_b = ensure_talk_step(cur, probe_wk, None, 5)
+        c.commit()
+        cur.execute(f"SELECT status, priority FROM {SCHEMA}.pm_steps "
+                    "WHERE id=%s", (step_a,))
+        r = cur.fetchone()
+        check("ensure_talk_step idempotent held_brian step",
+              step_a == step_b and r["status"] == "held_brian"
+              and r["priority"] == 85)
+        cur.execute(
+            f"INSERT INTO {SCHEMA}.planning_sessions (week_key, status) "
+            "VALUES (%s, 'due') RETURNING id", (f"0000-A-{stamp}",))
+        old_sid = cur.fetchone()["id"]
+        closed_old = close_superseded(cur, probe_wk)
+        c.commit()
+        cur.execute(f"SELECT status FROM {SCHEMA}.planning_sessions "
+                    "WHERE id=%s", (old_sid,))
+        check("close_superseded closes earlier open session",
+              f"0000-A-{stamp}" in closed_old
+              and cur.fetchone()["status"] == "closed")
+        n = close_talk_step(cur, probe_wk, "selftest")
+        c.commit()
+        cur.execute(f"SELECT status FROM {SCHEMA}.pm_steps WHERE id=%s",
+                    (step_a,))
+        check("close_talk_step completes the held step",
+              n == 1 and cur.fetchone()["status"] == "done")
+        cur.execute(f"DELETE FROM {SCHEMA}.planning_sessions "
+                    "WHERE week_key LIKE %s", (f"0000-%-{stamp}",))
+        cur.execute(f"DELETE FROM {SCHEMA}.pm_steps WHERE step_key=%s",
+                    (talk_step_key(probe_wk),))
+        c.commit()
         c.close()
     finally:
         globals()["file_goal_answer"] = orig_filer

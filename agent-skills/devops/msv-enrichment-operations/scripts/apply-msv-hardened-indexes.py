@@ -7,10 +7,10 @@ Run this script to apply the recommended indexes for the Sep 2026 performance st
 import psycopg
 import os
 
-DB_HOST = os.getenv("DB_HOST", "127.0.0.1")
-DB_PORT = os.getenv("DB_PORT", "5432")
-DB_NAME = os.getenv("DB_NAME", "people_unified")
-DB_USER = os.getenv("DB_USER", "postgres")
+DB_HOST = os.getenv("DB_HOST")
+DB_PORT = os.getenv("DB_PORT")
+DB_NAME = os.getenv("DB_NAME")
+DB_USER = os.getenv("DB_USER")
 DB_PASSWORD = os.getenv("DB_PASSWORD", None)
 
 INDEXES = [

@@ -23,7 +23,7 @@ REDIS_HOST = "127.0.0.1"
 REDIS_PORT = 6379
 REDIS_PASS = os.environ.get("REDIS_PASS")
 A2A_HUB = os.environ.get("A2A_HUB")
-MY_AGENT_ID = os.environ.get("BRIDGE_AGENT_ID", "altair")
+MY_AGENT_ID = os.environ.get("BRIDGE_AGENT_ID")
 POLL_INTERVAL = 3
 LOG_FILE = "/tmp/redis-inbox-a2a-bridge.log"
 

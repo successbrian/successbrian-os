@@ -37,9 +37,9 @@ TELEGRAM_BOT_TOKEN = os.getenv('TELEGRAM_BOT_TOKEN', '')
 TELEGRAM_CHAT_ID = '1116052367'  # Brian's chat ID
 
 # AnythingLLM config (from meghan_alpha_kilocode.py pattern)
-ANYTHING_URL = os.getenv('ANYTHING_URL', 'http://127.0.0.1:3001/api/v1')
-ANYTHING_KEY = os.getenv('ANYTHING_KEY', 'brx-f0e823115544-437ca8b9d060')
-ANYTHING_WORKSPACE = os.getenv('ANYTHING_WORKSPACE', 'Infrastructure & Nodes')
+ANYTHING_URL = os.getenv('ANYTHING_URL')
+ANYTHING_KEY = os.getenv('ANYTHING_KEY')
+ANYTHING_WORKSPACE = os.getenv('ANYTHING_WORKSPACE')
 ANYTHING_WORKSPACE_SLUG = urllib.parse.quote(ANYTHING_WORKSPACE, safe='')
 
 def post_to_anythingllm(title: str, content: str, tags: List[str] = None) -> bool:

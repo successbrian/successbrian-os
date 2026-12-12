@@ -18,10 +18,10 @@ from typing import Dict, Any, List
 # ----------------------------------------------------------------------
 API_KEY        = os.getenv("FASTPEOPLESEARCH_API_KEY", "")
 BASE_URL       = "https://api.fastpeoplesearch.com/v1/person"
-REQUEST_DELAY  = float(os.getenv("FPS_REQUEST_DELAY", "1.5"))
-MAX_RETRIES    = int(os.getenv("FPS_MAX_RETRIES", "3"))
-BATCH_SIZE     = int(os.getenv("FPS_BATCH_SIZE", "64"))
-SLEEP_IDLE     = float(os.getenv("FPS_SLEEP_IDLE", "2.0"))
+REQUEST_DELAY  = float(os.getenv("FPS_REQUEST_DELAY"))
+MAX_RETRIES    = int(os.getenv("FPS_MAX_RETRIES"))
+BATCH_SIZE     = int(os.getenv("FPS_BATCH_SIZE"))
+SLEEP_IDLE     = float(os.getenv("FPS_SLEEP_IDLE"))
 MAX_EMAILS_PER_PERSON = 5
 
 logging.basicConfig(
@@ -35,10 +35,10 @@ log = logging.getLogger("fastpeoplesearch")
 # ----------------------------------------------------------------------
 def get_dsn() -> str:
     return (
-        f"host={os.getenv('PGHOST', '127.0.0.1')}"
-        f" port={os.getenv('PGPORT', '6432')}"
-        f" dbname={os.getenv('PGDATABASE', 'people_unified')}"
-        f" user={os.getenv('PGUSER', 'successbrian')}"
+        f"host={os.getenv('PGHOST')}"
+        f" port={os.getenv('PGPORT')}"
+        f" dbname={os.getenv('PGDATABASE')}"
+        f" user={os.getenv('PGUSER')}"
         f" password={os.getenv('PGPASSWORD', '')}"
     )
 
@@ -150,7 +150,7 @@ def main():
                     WHERE t.id = c.task_id
                     RETURNING c.task_id, c.person_id, c.prompt_data
                     """,
-                    ("<task_type>", BATCH_SIZE, os.getenv("HOSTNAME", "<source>-worker")),
+                    ("<task_type>", BATCH_SIZE, os.getenv("HOSTNAME")),
                 )
                 rows = cur.fetchall()
                 if not rows:

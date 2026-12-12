@@ -18,12 +18,11 @@ from psycopg2.extras import RealDictCursor
 # ── Config ─────────────────────────────────────────────────────────────────
 PG_CONN = os.environ.get(
     "PG_CONN",
-    "host=/var/run/postgresql dbname=people_unified user=successbrian",
 )
 
-SLEEP_INTERVAL = int(os.environ.get("SLEEP_INTERVAL", "300"))  # 5 minutes
-BATCH_SIZE = int(os.environ.get("BATCH_SIZE", "500"))  # max tasks per cycle
-MAX_RETRIES = int(os.environ.get("MAX_RETRIES", "3"))
+SLEEP_INTERVAL = int(os.environ.get("SLEEP_INTERVAL"))  # 5 minutes
+BATCH_SIZE = int(os.environ.get("BATCH_SIZE"))  # max tasks per cycle
+MAX_RETRIES = int(os.environ.get("MAX_RETRIES"))
 RETRY_BACKOFF = 5
 
 logging.basicConfig(

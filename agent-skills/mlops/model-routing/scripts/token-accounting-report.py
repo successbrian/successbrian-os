@@ -20,11 +20,11 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent))
 def get_connection():
     """Get PostgreSQL connection from environment."""
     return psycopg2.connect(
-        host=os.getenv("PG_HOST", "127.0.0.1"),
-        port=int(os.getenv("PG_PORT", "5432")),
-        user=os.getenv("PG_USER", "gamma_fleet"),
+        host=os.getenv("PG_HOST"),
+        port=int(os.getenv("PG_PORT")),
+        user=os.getenv("PG_USER"),
         password=os.getenv("PG_PASS"),
-        dbname=os.getenv("PG_DB", "leads_db"),
+        dbname=os.getenv("PG_DB"),
         cursor_factory=RealDictCursor
     )
 

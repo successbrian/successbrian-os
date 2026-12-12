@@ -7,7 +7,7 @@ from psycopg2.extras import RealDictCursor
 PG_CONN = os.environ.get("PG_CONN")
 OLLAMA_URL = os.environ.get("OLLAMA_URL")
 OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL")
-BATCH_SIZE = int(os.environ.get("BATCH_SIZE", "10"))
+BATCH_SIZE = int(os.environ.get("BATCH_SIZE"))
 LIMIT = 50
 stats = {'occupations_added': 0}
 

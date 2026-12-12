@@ -86,7 +86,7 @@ def escalate_knowledge_bridge(to_agent, message, urgency="critical"):
         user=os.environ.get("PGUSER"),
         password=os.environ.get("PGPASSWORD", ""),
         dbname=os.environ.get("PGDATABASE"),
-        port=int(os.environ.get("PGPORT", "5432")),
+        port=int(os.environ.get("PGPORT")),
     )
     cur = conn.cursor()
     cur.execute(
@@ -106,7 +106,7 @@ def escalate_monitoring_health(check_name, status, value, message, threshold="")
         user=os.environ.get("PGUSER"),
         password=os.environ.get("PGPASSWORD", ""),
         dbname=os.environ.get("PGDATABASE"),
-        port=int(os.environ.get("PGPORT", "5432")),
+        port=int(os.environ.get("PGPORT")),
     )
     cur = conn.cursor()
     cur.execute(

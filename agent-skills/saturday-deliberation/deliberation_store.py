@@ -21,10 +21,10 @@ from enum import Enum
 
 # Database connection
 DB_CONFIG = {
-    'host': os.getenv('POSTGRES_HOST', '127.0.0.1'),
-    'port': int(os.getenv('POSTGRES_PORT', '5432')),
-    'database': os.getenv('POSTGRES_DB', 'ecosystem_central'),
-    'user': os.getenv('POSTGRES_USER', 'postgres'),
+    'host': os.getenv('POSTGRES_HOST'),
+    'port': int(os.getenv('POSTGRES_PORT')),
+    'database': os.getenv('POSTGRES_DB'),
+    'user': os.getenv('POSTGRES_USER'),
     'password': os.getenv('POSTGRES_PASSWORD', ''),
 }
 

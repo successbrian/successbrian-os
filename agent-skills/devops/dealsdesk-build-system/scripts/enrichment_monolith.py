@@ -35,8 +35,8 @@ import urllib.request
 PG_CONN = os.environ.get("PG_CONN")
 EC_CONN = os.environ.get("EC_CONN")
 A2A_HUB = os.environ.get("A2A_HUB")
-CYCLE_INTERVAL = int(os.environ.get("CYCLE_INTERVAL", "300"))
-BATCH_SIZE = int(os.environ.get("BATCH_SIZE", "500"))
+CYCLE_INTERVAL = int(os.environ.get("CYCLE_INTERVAL"))
+BATCH_SIZE = int(os.environ.get("BATCH_SIZE"))
 
 LOG_DIR = Path("/home/successbrian/.openclaw/workspace/agents/enrichment-specialist/logs")
 LOG_DIR.mkdir(parents=True, exist_ok=True)

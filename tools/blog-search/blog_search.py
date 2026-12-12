@@ -44,9 +44,17 @@ Usage:
                                    blog_search_discovered, and report
                                    which are not yet in the index
                                    (posts published outside renditions);
-                                   discovery only - promotion into the
-                                   index is a later piece, so search
-                                   still serves rendition-backed rows
+                                   and prune crawl-sourced index rows
+                                   whose post disappeared from the
+                                   surface (spec s2: the index mirrors
+                                   the public fleet)
+  blog_search.py --promote-discovered
+                                   promote discovered public posts
+                                   (titled, not yet indexed) into the
+                                   index as source='crawl' rows, so
+                                   posts published outside renditions
+                                   are findable; idempotent, never
+                                   overwrites a rendition-backed row
   blog_search.py search QUERY [--blog REF] [--limit N] [--no-record]
   blog_search.py --selftest
 """
@@ -91,6 +99,26 @@ alter table campaignsdesk.blog_search_queries
   add column if not exists idea_id integer;
 alter table campaignsdesk.blog_search_queries
   add column if not exists filed_at timestamptz;
+alter table campaignsdesk.blog_search_index
+  add column if not exists source text not null default 'rendition';
+do $$
+begin
+  if exists (select 1 from pg_constraint
+             where conrelid = 'campaignsdesk.blog_search_index'::regclass
+               and conname = 'blog_search_index_pkey'
+               and pg_get_constraintdef(oid)
+                   = 'PRIMARY KEY (rendition_id)') then
+    alter table campaignsdesk.blog_search_index
+      drop constraint blog_search_index_pkey;
+    alter table campaignsdesk.blog_search_index
+      add primary key (url);
+  end if;
+end $$;
+alter table campaignsdesk.blog_search_index
+  alter column rendition_id drop not null;
+create unique index if not exists blog_search_index_rendition_uidx
+  on campaignsdesk.blog_search_index (rendition_id)
+  where rendition_id is not null;
 create table if not exists campaignsdesk.blog_search_discovered (
   url text primary key,
   publication_ref text not null,
@@ -104,26 +132,28 @@ create table if not exists campaignsdesk.blog_search_discovered (
 SYNC = """
 insert into campaignsdesk.blog_search_index
   (rendition_id, publication_ref, publication_name, title, url,
-   excerpt, audience, published_at, indexed_at)
+   excerpt, audience, published_at, indexed_at, source)
 select r.id, p.ref, p.name, ci.title, pl.url, ci.thesis, r.audience,
-       pl.published_at, now()
+       pl.published_at, now(), 'rendition'
 from campaignsdesk.renditions r
 join campaignsdesk.publications p on p.id = r.publication_id
 join campaignsdesk.content_items ci on ci.id = r.item_id
 join campaignsdesk.publish_log pl on pl.rendition_id = r.id
 where r.state = 'published' and ci.title is not null and pl.url is not null
-on conflict (rendition_id) do update set
+on conflict (url) do update set
+  rendition_id = excluded.rendition_id,
   publication_ref = excluded.publication_ref,
   publication_name = excluded.publication_name,
-  title = excluded.title, url = excluded.url,
+  title = excluded.title,
   excerpt = excluded.excerpt, audience = excluded.audience,
-  published_at = excluded.published_at, indexed_at = now();
+  published_at = excluded.published_at, indexed_at = now(),
+  source = 'rendition';
 delete from campaignsdesk.blog_search_index i
-where not exists (
+where i.source = 'rendition' and not exists (
   select 1 from campaignsdesk.renditions r
   join campaignsdesk.publish_log pl on pl.rendition_id = r.id
   where r.id = i.rendition_id and r.state = 'published'
-    and pl.url is not null);
+    and pl.url = i.url);
 select count(*) from campaignsdesk.blog_search_index;
 """
 
@@ -246,7 +276,11 @@ def status():
     age = scalar("select coalesce(round(extract(epoch from "
                  "(now() - max(indexed_at))) / 60)::text, 'never') "
                  "from campaignsdesk.blog_search_index;")
-    print(f"indexed={total} per_blog={','.join(per) or 'none'} "
+    by_source = run("select source||'='||count(*) "
+                    "from campaignsdesk.blog_search_index "
+                    "group by source order by 1;")
+    print(f"indexed={total} by_source={','.join(by_source) or 'none'} "
+          f"per_blog={','.join(per) or 'none'} "
           f"queries_total/zero={queries} zero_unfiled={unfiled} "
           f"last_sync_age_min={age}")
 
@@ -422,6 +456,67 @@ def discover_publication(ref, platform, base_url, fetch=_fetch):
     return list(seen.values())
 
 
+PROMOTE = """
+insert into campaignsdesk.blog_search_index
+  (rendition_id, publication_ref, publication_name, title, url,
+   excerpt, audience, published_at, indexed_at, source)
+select null, d.publication_ref, p.name, btrim(d.title), d.url,
+       null, null, null, now(), 'crawl'
+from campaignsdesk.blog_search_discovered d
+join campaignsdesk.publications p on p.ref = d.publication_ref
+where d.title is not null and btrim(d.title) <> ''
+on conflict (url) do update set
+  publication_ref = excluded.publication_ref,
+  publication_name = excluded.publication_name,
+  title = excluded.title, indexed_at = now()
+where campaignsdesk.blog_search_index.source = 'crawl';
+"""
+
+
+def promote_discovered():
+    """Discovered public posts -> index as source='crawl' rows.
+
+    Only titled discoveries promote (an untitled URL stays in the
+    gap report, never a blank search result). A URL already backed
+    by a rendition is left untouched - the rendition row is the
+    richer record. Idempotent: a second run promotes 0 new.
+    """
+    run(DDL)
+    before = int(scalar(
+        "select count(*) from campaignsdesk.blog_search_index "
+        "where source = 'crawl';"))
+    run(PROMOTE)
+    after = int(scalar(
+        "select count(*) from campaignsdesk.blog_search_index "
+        "where source = 'crawl';"))
+    remaining = int(scalar(
+        "select count(*) from campaignsdesk.blog_search_discovered d "
+        "where not exists (select 1 from "
+        "  campaignsdesk.blog_search_index i where i.url = d.url);"))
+    print(f"BLOG_SEARCH_PROMOTE_OK promoted_new={after - before} "
+          f"crawl_indexed={after} unindexed_remaining={remaining}")
+    return after - before, after, remaining
+
+
+def prune_disappeared(ref, since, only_url=None):
+    """Drop crawl rows for one publication not seen since `since`.
+
+    Spec s2: a post that disappears from its blog leaves the index
+    at the next crawl. Only ever called after a SUCCESSFUL walk of
+    that publication, so a dead surface prunes nothing.
+    """
+    rows = run(
+        "delete from campaignsdesk.blog_search_index i "
+        "where i.source = 'crawl' and i.publication_ref = :'r' "
+        "and (:'only' = '' or i.url = :'only') "
+        "and not exists (select 1 from "
+        "  campaignsdesk.blog_search_discovered d "
+        "  where d.url = i.url and d.last_seen_at >= :'since'::timestamptz) "
+        "returning i.url;",
+        {"r": ref, "since": since, "only": only_url or ""})
+    return len(rows)
+
+
 def crawl_discover(fetch=_fetch):
     run(DDL)
     pubs = run(
@@ -429,7 +524,8 @@ def crawl_discover(fetch=_fetch):
         "where status='active' and url is not null "
         "and platform in ('wix_blog','substack') order by ref;")
     totals = {"publications": 0, "discovered": 0, "unindexed": 0,
-              "errors": 0}
+              "errors": 0, "pruned": 0}
+    crawl_started = scalar("select now()::text;")
     for row in pubs:
         ref, platform, url = row.split("|", 2)
         totals["publications"] += 1
@@ -450,6 +546,7 @@ def crawl_discover(fetch=_fetch):
                 "source=excluded.source, last_seen_at=now();",
                 {"u": f["url"], "r": ref, "t": f["title"] or "",
                  "s": f["source"]})
+        totals["pruned"] += prune_disappeared(ref, crawl_started)
         gap = run(
             "select d.url from campaignsdesk.blog_search_discovered d "
             "where d.publication_ref=:'r' and not exists ("
@@ -462,7 +559,8 @@ def crawl_discover(fetch=_fetch):
             print(f"  unindexed {u}")
     print(f"BLOG_SEARCH_CRAWL_OK publications={totals['publications']} "
           f"discovered={totals['discovered']} "
-          f"unindexed={totals['unindexed']} errors={totals['errors']}")
+          f"unindexed={totals['unindexed']} pruned={totals['pruned']} "
+          f"errors={totals['errors']}")
     return totals
 
 
@@ -498,7 +596,11 @@ def selftest():
         "join campaignsdesk.publish_log pl on pl.rendition_id = r.id "
         "where r.state='published' and ci.title is not null "
         "and pl.url is not null;"))
-    assert n == published, f"indexed {n} != published {published}"
+    crawl_rows = int(scalar(
+        "select count(*) from campaignsdesk.blog_search_index "
+        "where source = 'crawl';"))
+    assert n == published + crawl_rows, (
+        f"indexed {n} != published {published} + crawl {crawl_rows}")
     leaks = int(scalar(
         "select count(*) from campaignsdesk.blog_search_index i "
         "join campaignsdesk.renditions r on r.id = i.rendition_id "
@@ -532,8 +634,33 @@ def selftest():
         {"q": probe})
     run("delete from campaignsdesk.article_ideas where id = :'i'::int;",
         {"i": idea})
-    # idempotent re-sync
-    assert sync() == n, "re-sync changed the count"
+    # promotion probe (piece 6): a titled discovery enters the index
+    # as a crawl row, is findable, survives sync, promotes 0 on rerun,
+    # and leaves via prune once it stops being seen; then clean up
+    probe_url = "https://example.invalid/p/zzq-promote-probe"
+    run("insert into campaignsdesk.blog_search_discovered "
+        "(url, publication_ref, title, source) values "
+        "(:'u', 'substack', 'Zzqpromote Probe Post', 'selftest') "
+        "on conflict (url) do update set title = excluded.title, "
+        "last_seen_at = now();", {"u": probe_url})
+    new1, _, _ = promote_discovered()
+    assert new1 >= 1, f"probe promotion new={new1}"
+    assert search("zzqpromote", record=False), "promoted post not found"
+    new2, _, _ = promote_discovered()
+    assert new2 == 0, "promotion not idempotent"
+    assert sync() == n + new1, "sync dropped a crawl row"
+    run("update campaignsdesk.blog_search_discovered "
+        "set last_seen_at = now() - interval '1 day' where url = :'u';",
+        {"u": probe_url})
+    assert prune_disappeared(
+        "substack", scalar("select now()::text;"),
+        only_url=probe_url) == 1
+    assert not search("zzqpromote", record=False), "pruned post still found"
+    run("delete from campaignsdesk.blog_search_discovered "
+        "where url = :'u';", {"u": probe_url})
+    # idempotent re-sync (probe pruned; any other newly promoted
+    # live discoveries from the probe step legitimately stay)
+    assert sync() == n + new1 - 1, "re-sync changed the count"
     # freshness: just-synced index is fresh; an impossible age cap
     # must report stale (the cadence-broke detector)
     assert fresh_check(), "just-synced index not fresh"
@@ -595,7 +722,8 @@ def selftest():
     assert wix[0]["title"] == "first post", wix
     print(f"BLOG_SEARCH_OK indexed={n} published={published} leaks=0 "
           f"title_word={word} hits={len(hits)} zero_result_recorded=1 "
-          f"intake_filed=1 intake_idempotent=1 measure_join=1 crawl_parse=1")
+          f"intake_filed=1 intake_idempotent=1 measure_join=1 "
+          f"crawl_parse=1 promote_ok=1 prune_ok=1")
 
 
 def main():
@@ -607,6 +735,7 @@ def main():
     ap.add_argument("--fresh-check", action="store_true")
     ap.add_argument("--measure", action="store_true")
     ap.add_argument("--crawl-discover", action="store_true")
+    ap.add_argument("--promote-discovered", action="store_true")
     ap.add_argument("--days", type=int, default=30)
     ap.add_argument("--max-age-min", type=int, default=720)
     ap.add_argument("--selftest", action="store_true")
@@ -631,6 +760,8 @@ def main():
         measure(a.days)
     elif a.crawl_discover:
         crawl_discover()
+    elif a.promote_discovered:
+        promote_discovered()
     elif a.fresh_check:
         return 0 if fresh_check(a.max_age_min) else 1
     elif a.cmd == "search":

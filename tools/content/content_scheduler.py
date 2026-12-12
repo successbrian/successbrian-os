@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""content_scheduler.py - B56 pieces 7-8 (content-system s4 scheduling).
+"""content_scheduler.py - B56 pieces 7-9 (content-system s4 scheduling).
 
 Spec CONTENT_SYSTEM_SPEC.md section 4: per-publication weekly slots
 generalize the one legacy Medium slot, with the same refusal rules
@@ -18,7 +18,13 @@ and --apply writes a plan into it in one transaction, idempotently
 --apply is a desk action, not a cycle default: a written slot is a
 schedule Brian can be held to, so cycles prove the writer with a
 rolled-back probe and leave the live apply to the desk/Brian.
-Landing slots on the one calendar through Atlas is the next piece.
+Piece 9 lands written slots on the one calendar: --calendar-sync
+(desk action, like --apply) inserts one life_calendar todo per
+planned slot (Monday 09:00 America/Chicago of the slot week),
+idempotently via a marker in notes; a row Brian cancelled is never
+resurrected. --calendar-check proves every planned slot has exactly
+one landed row and names orphan markers. Carry-forward stays the
+calendar engine's job: a missed slot row carries, never vanishes.
 
 Honesty rules, same as the ranker:
   - eligible ideas are ranked ideas whose serves_ref matches the
@@ -37,6 +43,8 @@ Usage: content_scheduler.py [--plan] [--weeks N] [--json]
        content_scheduler.py --check [--weeks N]
        content_scheduler.py --apply [--weeks N]   (desk action)
        content_scheduler.py --slots | --slots-check
+       content_scheduler.py --calendar-sync   (desk action)
+       content_scheduler.py --calendar-check
        content_scheduler.py --selftest
 """
 import json
@@ -151,8 +159,8 @@ def plan_from(publications, ranked, slots, start, weeks=4):
             "notes": notes,
             "carry_forward": "a missed slot reschedules; it never "
                              "vanishes and is never counted as handled",
-            "writes": "none unless --apply (desk action); calendar "
-                      "landing via Atlas is the next piece"}
+            "writes": "none unless --apply/--calendar-sync "
+                      "(desk actions)"}
 
 
 def live_plan(weeks=4):
@@ -248,6 +256,112 @@ def slots_check():
     return slots, problems
 
 
+def week_monday(label):
+    """ISO week label 'YYYY-Www' -> that week's Monday (date)."""
+    if not WEEK_RE.match(label):
+        raise ValueError(f"bad week {label!r}")
+    return date.fromisocalendar(int(label[:4]), int(label[6:]), 1)
+
+
+def slot_marker(slot):
+    return (f"content-slot:{slot['publication_ref']}:{slot['week']}:"
+            f"{int(slot['slot_no'])}:idea:{int(slot['idea_id'])}")
+
+
+def calendar_row(slot):
+    """Pure: the life_calendar row a planned slot lands as."""
+    topic = (slot.get("topic") or "").strip()[:110]
+    title = (f"Content slot {slot['publication_ref']} {slot['week']} "
+             f"#{int(slot['slot_no'])}: idea {int(slot['idea_id'])}"
+             + (f" - {topic}" if topic else ""))
+    return {"marker": slot_marker(slot), "title": title,
+            "event_date": f"{week_monday(slot['week']).isoformat()} "
+                          "09:00 America/Chicago"}
+
+
+def _esc(text):
+    return text.replace("'", "''")
+
+
+def calendar_sync_sql(slots):
+    """Pure: idempotent inserts, one per planned slot. A marker in
+    notes is the identity: re-running inserts nothing, and a row
+    Brian cancelled still carries the marker, so it is never
+    resurrected. Cancelled slots land nothing."""
+    stmts = []
+    for slot in slots:
+        if slot.get("status", "planned") == "cancelled":
+            continue
+        if not REF_RE.match(slot["publication_ref"]):
+            raise ValueError(f"unsafe ref {slot['publication_ref']!r}")
+        row = calendar_row(slot)
+        stmts.append(
+            "insert into successbrian_os.life_calendar "
+            "(title, event_date, event_type, status, notes, "
+            "is_hard_date) select "
+            f"'{_esc(row['title'])}', "
+            f"'{row['event_date']}'::timestamptz, 'todo', "
+            f"'scheduled', '{row['marker']} "
+            "(content_scheduler --calendar-sync; carry-forward "
+            "applies)', false where not exists (select 1 from "
+            "successbrian_os.life_calendar where notes like "
+            f"'{row['marker']} %') returning id, title")
+    return stmts
+
+
+def fetch_slots_with_topics():
+    rows = run(
+        "select coalesce(json_agg(json_build_object("
+        "'week', s.week, 'idea_id', s.idea_id, "
+        "'publication_ref', s.publication_ref, "
+        "'slot_no', s.slot_no, 'status', s.status, "
+        "'topic', coalesce(i.raw_idea,'')) "
+        "order by s.week, s.publication_ref, s.slot_no), '[]') "
+        "from campaignsdesk.article_slots s "
+        "left join campaignsdesk.article_ideas i on i.id = s.idea_id")
+    return json.loads(rows[0]) if rows else []
+
+
+def fetch_calendar_markers():
+    rows = run(
+        "select coalesce(json_agg(json_build_object("
+        "'id', id, 'status', status, "
+        "'marker', split_part(notes, ' ', 1))), '[]') "
+        "from successbrian_os.life_calendar "
+        "where notes like 'content-slot:%'")
+    return json.loads(rows[0]) if rows else []
+
+
+def calendar_check():
+    slots = [s for s in fetch_slots_with_topics()
+             if s.get("status", "planned") != "cancelled"]
+    landed = fetch_calendar_markers()
+    problems = []
+    by_marker = {}
+    for row in landed:
+        by_marker.setdefault(row["marker"], []).append(row)
+    wanted = {slot_marker(s) for s in slots}
+    for marker in sorted(wanted):
+        n = len(by_marker.get(marker, []))
+        if n == 0:
+            problems.append(f"{marker}: planned slot not on calendar")
+        elif n > 1:
+            problems.append(f"{marker}: {n} calendar rows, want 1")
+    for marker in sorted(set(by_marker) - wanted):
+        problems.append(
+            f"{marker}: calendar row with no live planned slot "
+            "(orphan - named, not deleted)")
+    return slots, landed, problems
+
+
+def calendar_sync():
+    slots = fetch_slots_with_topics()
+    inserted = []
+    for stmt in calendar_sync_sql(slots):
+        inserted.extend(run(stmt))
+    return slots, inserted
+
+
 def selftest():
     pubs = [{"ref": "medium", "platform": "medium",
              "serves": "audience-sbos", "cadence_per_week": 1},
@@ -293,6 +407,29 @@ def selftest():
     assert residue == ["0"], residue
     slots, problems = slots_check()
     assert problems == [], problems
+    # calendar landing probe: sync SQL lands one row, re-run lands
+    # nothing, a cancelled slot lands nothing - all rolled back
+    assert week_monday("2026-W51") == date(2026, 12, 14)
+    probe_slot = {"publication_ref": "medium", "week": "2099-W01",
+                  "slot_no": 1, "idea_id": -213901,
+                  "status": "planned", "topic": "probe 'quoted' topic"}
+    stmts = calendar_sync_sql([probe_slot,
+                               {**probe_slot, "slot_no": 2,
+                                "status": "cancelled"}])
+    assert len(stmts) == 1, stmts
+    out = subprocess.run(
+        DB + ["-v", "ON_ERROR_STOP=1"], capture_output=True, text=True,
+        input="begin;\n" + stmts[0] + ";\n" + stmts[0] +
+              ";\nrollback;\n")
+    assert out.returncode == 0, out.stderr
+    landed = [l for l in out.stdout.splitlines()
+              if "Content slot medium 2099-W01" in l]
+    assert len(landed) == 1, landed
+    residue = run("select count(*) from successbrian_os.life_calendar "
+                  "where notes like 'content-slot:medium:2099-W01%'")
+    assert residue == ["0"], residue
+    _cslots, _clanded, cproblems = calendar_check()
+    assert cproblems == [], cproblems
     # live shape: cadenced publications exist and plan is consistent
     live = live_plan(weeks=4)
     check_plan(live)
@@ -301,7 +438,8 @@ def selftest():
           f"{','.join(live['publications'])} "
           f"live_proposals={len(live['proposals'])} "
           f"live_shortfalls={len(live['shortfalls'])} "
-          f"slots={len(slots)} apply_probe=1")
+          f"slots={len(slots)} apply_probe=1 calendar_probe=1 "
+          f"calendar_landed={len(_clanded)}")
     return 0
 
 
@@ -324,6 +462,25 @@ def main(argv):
             return 1
         print(f"CONTENT_SLOTS_OK slots={len(slots)} problems=0")
         return 0
+    if "--calendar-check" in argv:
+        cslots, landed, problems = calendar_check()
+        for prob in problems:
+            print(f"  PROBLEM {prob}")
+        if problems:
+            return 1
+        print(f"CONTENT_CALENDAR_OK slots={len(cslots)} "
+              f"landed={len(landed)} problems=0")
+        return 0
+    if "--calendar-sync" in argv:
+        cslots, inserted = calendar_sync()
+        for row in inserted:
+            print(f"  landed {row}")
+        _s, _l, problems = calendar_check()
+        for prob in problems:
+            print(f"  PROBLEM {prob}")
+        print(f"CONTENT_CALENDAR_SYNCED inserted={len(inserted)} "
+              f"slots={len(cslots)} problems={len(problems)}")
+        return 1 if problems else 0
     if "--apply" in argv:
         plan = live_plan(weeks=weeks)
         check_plan(plan)

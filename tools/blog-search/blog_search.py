@@ -276,13 +276,22 @@ def status():
     age = scalar("select coalesce(round(extract(epoch from "
                  "(now() - max(indexed_at))) / 60)::text, 'never') "
                  "from campaignsdesk.blog_search_index;")
+    crawl_age = scalar("select coalesce(round(extract(epoch from "
+                       "(now() - max(last_seen_at))) / 60)::text, 'never') "
+                       "from campaignsdesk.blog_search_discovered;")
+    unindexed = scalar(
+        "select count(*) from campaignsdesk.blog_search_discovered d "
+        "where d.title is not null and d.title <> '' and not exists "
+        "(select 1 from campaignsdesk.blog_search_index i "
+        " where i.url = d.url);")
     by_source = run("select source||'='||count(*) "
                     "from campaignsdesk.blog_search_index "
                     "group by source order by 1;")
     print(f"indexed={total} by_source={','.join(by_source) or 'none'} "
           f"per_blog={','.join(per) or 'none'} "
           f"queries_total/zero={queries} zero_unfiled={unfiled} "
-          f"last_sync_age_min={age}")
+          f"last_sync_age_min={age} last_crawl_age_min={crawl_age} "
+          f"discovered_unindexed={unindexed}")
 
 
 def fresh_check(max_age_min=720):
@@ -302,6 +311,34 @@ def fresh_check(max_age_min=720):
     print(f"{'BLOG_SEARCH_FRESH_OK' if ok else 'BLOG_SEARCH_STALE'} "
           f"indexed={total} last_sync_age_min={age} "
           f"max_age_min={max_age_min}")
+    return ok
+
+
+def crawl_fresh_check(max_age_min=720):
+    """True iff a crawl ran within max_age_min and no titled
+    discovered post is still unindexed (promotion lagging).
+
+    Every crawl rewrites last_seen_at on every discovered row it
+    walks, so max(last_seen_at) is the last crawl time. The cadence
+    (B57 piece 7) runs sync -> crawl-discover -> promote-discovered
+    -> intake on the same 6-hourly alpha cron, so a stale crawl or a
+    titled-but-unindexed post means that chain broke.
+    """
+    run(DDL)
+    row = scalar(
+        "select count(*) || '|' || coalesce(round(extract(epoch from "
+        "(now() - max(last_seen_at))) / 60)::text, 'never') || '|' || "
+        "count(*) filter (where title is not null and title <> '' "
+        "and not exists (select 1 from "
+        "campaignsdesk.blog_search_index i where i.url = "
+        "blog_search_discovered.url)) "
+        "from campaignsdesk.blog_search_discovered;")
+    total, age, unindexed = row.split("|")
+    ok = (int(total) > 0 and age != "never"
+          and int(age) <= max_age_min and int(unindexed) == 0)
+    print(f"{'BLOG_SEARCH_CRAWL_FRESH_OK' if ok else 'BLOG_SEARCH_CRAWL_STALE'} "
+          f"discovered={total} last_crawl_age_min={age} "
+          f"discovered_unindexed={unindexed} max_age_min={max_age_min}")
     return ok
 
 
@@ -665,6 +702,10 @@ def selftest():
     # must report stale (the cadence-broke detector)
     assert fresh_check(), "just-synced index not fresh"
     assert not fresh_check(max_age_min=-1), "stale probe passed"
+    # crawl freshness: the probe crawl above just ran, so it is
+    # fresh; an impossible age cap must report stale
+    assert crawl_fresh_check(), "just-crawled discoveries not fresh"
+    assert not crawl_fresh_check(max_age_min=-1), "crawl stale probe passed"
     # measurement join: two probe searches move the totals by exactly
     # 2 searches / 1 zero, then clean up (spec s5)
     before = measure(days=30, quiet=True)
@@ -723,7 +764,7 @@ def selftest():
     print(f"BLOG_SEARCH_OK indexed={n} published={published} leaks=0 "
           f"title_word={word} hits={len(hits)} zero_result_recorded=1 "
           f"intake_filed=1 intake_idempotent=1 measure_join=1 "
-          f"crawl_parse=1 promote_ok=1 prune_ok=1")
+          f"crawl_parse=1 promote_ok=1 prune_ok=1 crawl_fresh=1")
 
 
 def main():
@@ -736,6 +777,7 @@ def main():
     ap.add_argument("--measure", action="store_true")
     ap.add_argument("--crawl-discover", action="store_true")
     ap.add_argument("--promote-discovered", action="store_true")
+    ap.add_argument("--crawl-fresh-check", action="store_true")
     ap.add_argument("--days", type=int, default=30)
     ap.add_argument("--max-age-min", type=int, default=720)
     ap.add_argument("--selftest", action="store_true")
@@ -764,6 +806,8 @@ def main():
         promote_discovered()
     elif a.fresh_check:
         return 0 if fresh_check(a.max_age_min) else 1
+    elif a.crawl_fresh_check:
+        return 0 if crawl_fresh_check(a.max_age_min) else 1
     elif a.cmd == "search":
         search(a.query, a.blog, a.limit, record=not a.no_record)
     else:

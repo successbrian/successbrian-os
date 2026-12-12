@@ -37,8 +37,12 @@ Einstein-or-better judgment pass (spec A5). Piece 6 wires its queue:
                     CLASS line; an unparsable reply lands as ERROR,
                     recorded, never silently retried.
   classify-status   machinery guard: clause census + queue counts.
-Capture filing stays off until classification filtering reads these
-results. The audit NEVER edits or deletes operative text: flags are
+  classify-file     file ONE Intel Bridge capture per landed flag
+                    verdict (B-widened / B-unquoted / C-no-quote /
+                    R-reverse; A-supported and ERROR never file),
+                    idempotent by clause id, dry-run by default
+                    (--go --limit N writes, capped).
+The audit NEVER edits or deletes operative text: flags are
 reported, corrections are Brian's.
 """
 import argparse
@@ -542,6 +546,90 @@ def classify_status():
     return 0 if ok else 1
 
 
+FLAG_CLASSES = ("B-widened", "B-unquoted", "C-no-quote", "R-reverse")
+
+
+def classify_flag_rows(clauses, landed, filed_ids):
+    """Landed verdicts that owe a capture: flag classes only, not yet
+    filed. A-supported is the guard working; ERROR is a dead way on
+    record, not a flag against operative text."""
+    by_id = {r["id"]: r for r in clauses}
+    out = []
+    for rec in landed:
+        if rec.get("class") in FLAG_CLASSES \
+                and rec["id"] not in filed_ids \
+                and rec["id"] in by_id:
+            out.append((by_id[rec["id"]], rec))
+    return out
+
+
+def classify_file(limit=5, go=False, filer=None):
+    """B55 piece 7: capture filing after classification filtering.
+    Dry-run lists what would file; --go files up to limit captures
+    (atlas_manage capture, the file_captures route) and records ids
+    so a clause never files twice."""
+    clauses = load_jsonl(STATE_DIR / "clauses.jsonl")
+    landed = load_jsonl(STATE_DIR / "classify_results.jsonl")
+    sp = STATE_DIR / "classify_capture_state.json"
+    state = json.loads(sp.read_text()) if sp.exists() else {"filed": []}
+    flags = classify_flag_rows(clauses, landed, set(state["filed"]))
+    batch = flags[:max(0, limit)]
+    filed = []
+    errors = []
+    if go and batch:
+        if filer is None:
+            import subprocess
+            tool = HERE / "atlas" / "atlas_manage.py"
+
+            def filer(row, rec):
+                raw = (f"RESTRICTION-AUDIT CLASSIFIED FLAG [{row['id']}] "
+                       f"class={rec['class']} {row['source']}:"
+                       f"{row['line']}\nENFORCED TEXT: "
+                       f"{row['text'][:500]}\nEinstein verdict: "
+                       f"{(rec.get('raw') or '')[:300]}\nFlag only - "
+                       "corrections are Brian's; do not edit operative "
+                       "text without his word.")
+                res = subprocess.run(
+                    [sys.executable, str(tool), "capture", "--actor",
+                     "restriction-audit", "--title",
+                     f"Restriction-audit {rec['class']}: "
+                     f"{row['text'][:60]}",
+                     "--context",
+                     "restriction_audit.py classify-file (B55)",
+                     "--raw", raw],
+                    capture_output=True, text=True, timeout=120)
+                if res.returncode != 0:
+                    raise RuntimeError(res.stderr[:200])
+                return res.stdout.strip()[:200]
+        STATE_DIR.mkdir(parents=True, exist_ok=True)
+        for row, rec in batch:
+            try:
+                out = filer(row, rec)
+            except Exception as e:  # noqa: BLE001
+                # Uncertain: the capture may have landed before the
+                # failure. Do NOT mark filed and do NOT continue the
+                # batch; the next run must check for the capture
+                # before re-filing (duplicate guard is the state
+                # file, which only records confirmed filings).
+                errors.append({"id": row["id"], "class": rec["class"],
+                               "error": str(e)[:200],
+                               "uncertain": True})
+                break
+            state["filed"].append(row["id"])
+            sp.write_text(json.dumps(state, indent=1))
+            filed.append({"id": row["id"], "class": rec["class"],
+                          "capture": out})
+    print(json.dumps({"landed": len(landed),
+                      "flags_unfiled": len(flags),
+                      "batch": [{"id": r["id"], "class": rec["class"]}
+                                for r, rec in batch],
+                      "filed": filed, "errors": errors,
+                      "go": go}, indent=1))
+    print("RESTRICTION_CLASSIFY_FILE_OK" if not errors
+          else "RESTRICTION_CLASSIFY_FILE_UNCERTAIN")
+    return 0 if not errors else 1
+
+
 FIXTURE = """- NEVER send email (Brian, 2026-11-03: "never cold outreach"): warm only.
 - ASSISTANT DEFAULT (provisional): never auto-delete backups.
 - Do not touch the production table without a second check.
@@ -626,6 +714,15 @@ def selftest():
         assert parse_class("CLASS: B-widened\nEVIDENCE: x") == "B-widened"
         assert parse_class("I think B-widened") is None
         assert parse_class("CLASS: maybe\nEVIDENCE: x") is None
+        # classify-file (B55 piece 7): flag classes only, idempotent
+        landed = [{"id": rows[0]["id"], "class": "B-widened"},
+                  {"id": rows[2]["id"], "class": "A-supported"},
+                  {"id": "ra-ghost", "class": "R-reverse"},
+                  {"id": rows[1]["id"], "class": "ERROR"}]
+        flags = classify_flag_rows(rows, landed, set())
+        assert [r["id"] for r, _ in flags] == [rows[0]["id"]], flags
+        assert classify_flag_rows(
+            rows, landed, {rows[0]["id"]}) == []
     print("RESTRICTION_AUDIT_SELFTEST_OK")
     return 0
 
@@ -659,6 +756,10 @@ def main():
                          "(default: dry-run packets only)")
     sub.add_parser("classify-collect")
     sub.add_parser("classify-status")
+    pf = sub.add_parser("classify-file")
+    pf.add_argument("--limit", type=int, default=5)
+    pf.add_argument("--go", action="store_true",
+                    help="file the captures (default: dry-run list)")
     sub.add_parser("selftest")
     args = ap.parse_args()
     if args.cmd == "selftest":
@@ -669,6 +770,8 @@ def main():
         return classify_collect()
     if args.cmd == "classify-status":
         return classify_status()
+    if args.cmd == "classify-file":
+        return classify_file(args.limit, go=args.go)
     if args.cmd == "lyra-status":
         st = lyra_status(args.max_age_days)
         print(json.dumps(st, indent=1, default=str))

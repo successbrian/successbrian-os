@@ -14,6 +14,10 @@ this tool is the check that keeps both rules true:
   rejected topic may be re-filed). Prints CONTENT_DEDUPE_OK when the
   audit itself ran; gaps are reported as counts, never hidden and
   never auto-fixed (merging duplicates is a desk decision).
+- --gaps: list the live ideas behind the audit counts (missing
+  serves_ref and/or origin) with id/stage/origin/topic head, so a
+  desk pass can place them; placement is a judgment, never auto-done
+  here (B56 piece 3, cycle 2130).
 - --check TOPIC --serves REF: pre-filing guard. Exit 0 + CLEAR when
   no live idea matches the normalized topic on that surface; exit 3
   + DUPLICATE with the matching id(s) when one does, so a filer
@@ -24,7 +28,7 @@ Normalization: lowercase, every run of non-alphanumerics -> one
 space, trimmed. Same rule in Python and in the audit SQL grouping
 (done in Python over fetched rows, so there is one implementation).
 
-Usage: content_dedupe.py [--audit] [--json]
+Usage: content_dedupe.py [--audit] [--json] [--gaps]
        content_dedupe.py --check "topic" --serves REF
        content_dedupe.py --selftest
 """
@@ -96,6 +100,23 @@ def check(topic, serves, ideas=None):
     return sorted(hits)
 
 
+def gaps(ideas=None):
+    """Live ideas missing serves_ref and/or origin, oldest first."""
+    ideas = fetch_ideas() if ideas is None else ideas
+    out = []
+    for i in sorted(ideas, key=lambda x: x["id"]):
+        if i["stage"] == "rejected":
+            continue
+        missing = [f for f in ("serves_ref", "origin")
+                   if not i[f].strip()]
+        if missing:
+            out.append({"id": i["id"], "stage": i["stage"],
+                        "origin": i["origin"].strip() or "(missing)",
+                        "missing": missing,
+                        "topic": " ".join(i["raw_idea"].split())[:100]})
+    return out
+
+
 def selftest():
     probes = [
         ("Hello,  World!", "hello world"),
@@ -127,6 +148,10 @@ def selftest():
     assert check("SAME topic", "blog-a", fixture) == [1, 2]
     assert check("same topic", "blog-b", fixture) == [3]
     assert check("brand new", "blog-a", fixture) == []
+    g = gaps(fixture)
+    assert [x["id"] for x in g] == [2, 5], g
+    assert g[0]["missing"] == ["origin"], g
+    assert g[1]["missing"] == ["serves_ref"], g
     live = audit()
     assert live["ideas_total"] >= live["ideas_live"] > 0, live
     assert sum(live["origins"].values()) == live["ideas_total"], live
@@ -141,6 +166,15 @@ def selftest():
 def main(argv):
     if "--selftest" in argv:
         return selftest()
+    if "--gaps" in argv:
+        g = gaps()
+        for x in g:
+            print(f"GAP id={x['id']} stage={x['stage']} "
+                  f"origin={x['origin']} "
+                  f"missing={','.join(x['missing'])} "
+                  f"topic={x['topic']!r}")
+        print(f"CONTENT_DEDUPE_GAPS_OK gaps={len(g)}")
+        return 0
     if "--check" in argv:
         topic = argv[argv.index("--check") + 1]
         serves = (argv[argv.index("--serves") + 1]

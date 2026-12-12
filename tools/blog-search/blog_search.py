@@ -85,6 +85,19 @@ Usage:
                                    exit 1 if the exported face is
                                    missing or no longer carries every
                                    live index URL (drift is loud)
+  blog_search.py --export-search-blocks [--blocks-dir PATH]
+                                   write one embeddable search block
+                                   per blog in the index (spec s2
+                                   surface blocks): fleet-wide data,
+                                   default filter = that blog, an
+                                   all-blogs toggle. Prepared
+                                   artifacts only - putting a block
+                                   on a live surface is a separate,
+                                   gated step (spec s6), never here
+  blog_search.py --search-blocks-check [--blocks-dir PATH]
+                                   exit 1 if any blog's block is
+                                   missing/stale or an extra block
+                                   file lingers (drift is loud)
   blog_search.py --selftest
 """
 import argparse
@@ -835,6 +848,152 @@ def check_search_face(path=None):
     return ok
 
 
+DEFAULT_BLOCKS_DIR = (Path.home() / "sbos-exchange" / "dashnex" /
+                      "blocks")
+
+
+def _blocks_dir(path=None):
+    return Path(path or os.environ.get("BLOG_SEARCH_BLOCKS_DIR")
+                or DEFAULT_BLOCKS_DIR)
+
+
+def _block_slug(blog_ref):
+    return re.sub(r"[^a-z0-9]+", "-", blog_ref.lower()).strip("-") \
+        or "blog"
+
+
+def _block_filename(blog_ref):
+    return f"blog_search_block_{_block_slug(blog_ref)}.html"
+
+
+def render_search_block(rows, blog_ref):
+    """One embeddable surface block for a blog (spec s2).
+
+    The block carries the whole published-only fleet index (the ONE
+    index, spec s1) but defaults its filter to this blog; the reader
+    can widen to all blogs with the toggle. Element ids are namespaced
+    by blog slug so a block can sit on a page without colliding with
+    the host. All row text is inserted via textContent, never
+    innerHTML. Prepared artifact only - surfacing it on a live blog
+    is a gated surface change (spec s6), never done here.
+    """
+    slug = _block_slug(blog_ref)
+    data = json.dumps(rows).replace("</", "<\\/")
+    return """<!-- sbos blog search block: __BLOG__ (prepared, not published) -->
+<div class="sbos-blog-search" data-default-blog="__BLOG_ATTR__"
+     data-row-count="__COUNT__">
+<label>Search <input id="sbos-search-__SLUG__-q" type="search"
+  autocomplete="off"></label>
+<label><input id="sbos-search-__SLUG__-all" type="checkbox">
+  Search all blogs</label>
+<p id="sbos-search-__SLUG__-count"></p>
+<ul id="sbos-search-__SLUG__-results"></ul>
+</div>
+<script>
+(function () {
+  var POSTS = __DATA__;
+  var DEFAULT_BLOG = __BLOG_JSON__;
+  var qEl = document.getElementById('sbos-search-__SLUG__-q');
+  var allEl = document.getElementById('sbos-search-__SLUG__-all');
+  var listEl = document.getElementById('sbos-search-__SLUG__-results');
+  var countEl = document.getElementById('sbos-search-__SLUG__-count');
+  function render() {
+    var q = qEl.value.trim().toLowerCase();
+    var hits = POSTS.filter(function (p) {
+      return (allEl.checked || p.blog_ref === DEFAULT_BLOG) &&
+        (!q || (p.title + ' ' + (p.excerpt || '') + ' ' +
+          (p.topics || '')).toLowerCase().includes(q));
+    });
+    listEl.replaceChildren.apply(listEl, hits.map(function (p) {
+      var li = document.createElement('li');
+      var a = document.createElement('a');
+      a.href = p.url; a.textContent = p.title;
+      var meta = document.createElement('span');
+      meta.textContent = ' \u2014 ' + p.blog_ref +
+        (p.published_at ? ' \u00b7 ' +
+          String(p.published_at).slice(0, 10) : '');
+      li.append(a, meta);
+      if (p.excerpt) { var ex = document.createElement('div');
+        ex.textContent = p.excerpt; li.appendChild(ex); }
+      return li;
+    }));
+    countEl.textContent = hits.length + ' of ' + POSTS.length +
+      ' posts' + (hits.length === 0 ?
+        ' \u2014 nothing found for that search yet.' : '');
+  }
+  qEl.addEventListener('input', render);
+  allEl.addEventListener('change', render);
+  render();
+})();
+</script>
+""".replace("__COUNT__", str(len(rows))) \
+   .replace("__BLOG_ATTR__", html_mod.escape(blog_ref, quote=True)) \
+   .replace("__BLOG_JSON__", json.dumps(blog_ref)) \
+   .replace("__BLOG__", html_mod.escape(blog_ref)) \
+   .replace("__SLUG__", slug) \
+   .replace("__DATA__", data)
+
+
+def export_search_blocks(path=None):
+    """Atomically write one search block per blog in the live index.
+
+    Stale block files (a blog that left the index) are pruned from
+    the export dir, so the dir always mirrors the fleet exactly.
+    """
+    rows = _index_rows()
+    blogs = sorted({r["blog_ref"] for r in rows})
+    dest = _blocks_dir(path)
+    dest.mkdir(parents=True, exist_ok=True)
+    expected = {_block_filename(b) for b in blogs}
+    for blog in blogs:
+        target = dest / _block_filename(blog)
+        fd, tmp = tempfile.mkstemp(dir=str(dest), suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                fh.write(render_search_block(rows, blog))
+            os.replace(tmp, target)
+        except BaseException:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
+            raise
+    pruned = 0
+    for f in dest.glob("blog_search_block_*.html"):
+        if f.name not in expected:
+            f.unlink()
+            pruned += 1
+    print(f"BLOG_SEARCH_BLOCKS_EXPORT_OK blogs={len(blogs)} "
+          f"rows={len(rows)} pruned={pruned} dir={dest}")
+    return len(blogs)
+
+
+def check_search_blocks(path=None):
+    """True iff every live blog has a fresh block and none extra."""
+    dest = _blocks_dir(path)
+    rows = _index_rows()
+    blogs = sorted({r["blog_ref"] for r in rows})
+    expected = {_block_filename(b): b for b in blogs}
+    present = ({f.name for f in dest.glob("blog_search_block_*.html")}
+               if dest.exists() else set())
+    missing_files = sorted(set(expected) - present)
+    extra_files = sorted(present - set(expected))
+    stale = []
+    for name, blog in sorted(expected.items()):
+        if name in missing_files:
+            continue
+        text = (dest / name).read_text(encoding="utf-8")
+        if (any(r["url"] not in text for r in rows)
+                or f'data-default-blog="{html_mod.escape(blog, quote=True)}"'
+                   not in text
+                or f'data-row-count="{len(rows)}"' not in text):
+            stale.append(name)
+    ok = not (missing_files or extra_files or stale)
+    print(f"{'BLOG_SEARCH_BLOCKS_OK' if ok else 'BLOG_SEARCH_BLOCKS_DRIFT'} "
+          f"blogs={len(blogs)} rows={len(rows)} "
+          f"missing={len(missing_files)} extra={len(extra_files)} "
+          f"stale={len(stale)} dir={dest}")
+    return ok
+
+
 def search(query, blog=None, limit=20, record=True):
     run(DDL)
     rows = run(
@@ -1023,11 +1182,40 @@ def selftest():
                 text.replace(rows[0]["url"], "https://example.invalid/x"),
                 encoding="utf-8")
             assert not check_search_face(face), "face tamper not caught"
+    # Surface blocks (piece 10): one block per live blog, each
+    # carrying the fleet index with its own default filter; the
+    # drift check is green, a removed URL and a stray extra block
+    # file are both caught; temp dir only
+    with tempfile.TemporaryDirectory() as td:
+        rows = _index_rows()
+        blogs = sorted({r["blog_ref"] for r in rows})
+        assert export_search_blocks(td) == len(blogs)
+        assert check_search_blocks(td), "fresh blocks drifted"
+        for blog in blogs:
+            text = (Path(td) / _block_filename(blog)).read_text(
+                encoding="utf-8")
+            assert f'data-default-blog="{blog}"' in text, blog
+            assert all(r["url"] in text for r in rows), blog
+        if rows and blogs:
+            victim = Path(td) / _block_filename(blogs[0])
+            victim.write_text(
+                victim.read_text(encoding="utf-8").replace(
+                    rows[0]["url"], "https://example.invalid/x"),
+                encoding="utf-8")
+            assert not check_search_blocks(td), \
+                "block tamper not caught"
+            assert export_search_blocks(td) == len(blogs)
+            (Path(td) / "blog_search_block_zzq-stray.html").write_text(
+                "stray", encoding="utf-8")
+            assert not check_search_blocks(td), \
+                "stray block not caught"
+            assert export_search_blocks(td) == len(blogs)
+            assert check_search_blocks(td), "prune did not heal"
     print(f"BLOG_SEARCH_OK indexed={n} published={published} leaks=0 "
           f"title_word={word} hits={len(hits)} zero_result_recorded=1 "
           f"intake_filed=1 intake_idempotent=1 measure_join=1 "
           f"crawl_parse=1 promote_ok=1 prune_ok=1 crawl_fresh=1 "
-          "dashnex_store=1 search_face=1")
+          "dashnex_store=1 search_face=1 search_blocks=1")
 
 
 def main():
@@ -1045,8 +1233,11 @@ def main():
     ap.add_argument("--dashnex-reconcile", action="store_true")
     ap.add_argument("--export-search-face", action="store_true")
     ap.add_argument("--search-face-check", action="store_true")
+    ap.add_argument("--export-search-blocks", action="store_true")
+    ap.add_argument("--search-blocks-check", action="store_true")
     ap.add_argument("--store")
     ap.add_argument("--face")
+    ap.add_argument("--blocks-dir")
     ap.add_argument("--days", type=int, default=30)
     ap.add_argument("--max-age-min", type=int, default=720)
     ap.add_argument("--selftest", action="store_true")
@@ -1085,6 +1276,10 @@ def main():
         export_search_face(a.face)
     elif a.search_face_check:
         return 0 if check_search_face(a.face) else 1
+    elif a.export_search_blocks:
+        export_search_blocks(a.blocks_dir)
+    elif a.search_blocks_check:
+        return 0 if check_search_blocks(a.blocks_dir) else 1
     elif a.cmd == "search":
         search(a.query, a.blog, a.limit, record=not a.no_record)
     else:

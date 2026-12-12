@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""content_scheduler.py - B56 piece 7 (content-system s4 scheduling, v1 plan).
+"""content_scheduler.py - B56 pieces 7-8 (content-system s4 scheduling).
 
 Spec CONTENT_SYSTEM_SPEC.md section 4: per-publication weekly slots
 generalize the one legacy Medium slot, with the same refusal rules
@@ -7,15 +7,18 @@ generalize the one legacy Medium slot, with the same refusal rules
 and the carry-forward law (a missed slot reschedules; it never vanishes
 and is never counted as handled).
 
-v1 is a READ-ONLY planner. It consumes the s3 ranker
-(content_ranker.rank, DEFAULT basis) and the publications registry
-(active rows with cadence_per_week > 0 - today that is Medium 1/wk,
-serves audience-sbos) and proposes slot fills for the next N ISO
-weeks. It writes NOTHING: article_slots still has the legacy
-(week, idea_id) shape with no publication_ref, so actually slotting -
-and landing slots on the one calendar through Atlas - is the next
-piece, not assumed here. A plan is a proposal for the desk, never a
-schedule Brian is held to.
+The planner consumes the s3 ranker (content_ranker.rank, DEFAULT
+basis) and the publications registry (active rows with
+cadence_per_week > 0 - today that is Medium 1/wk, serves
+audience-sbos) and proposes slot fills for the next N ISO weeks.
+Piece 8 adds the writer: article_slots is generalized to
+(publication_ref, week, slot_no) by article_slots_generalize.sql,
+and --apply writes a plan into it in one transaction, idempotently
+(conflicts insert nothing and are named, never overwritten).
+--apply is a desk action, not a cycle default: a written slot is a
+schedule Brian can be held to, so cycles prove the writer with a
+rolled-back probe and leave the live apply to the desk/Brian.
+Landing slots on the one calendar through Atlas is the next piece.
 
 Honesty rules, same as the ranker:
   - eligible ideas are ranked ideas whose serves_ref matches the
@@ -32,9 +35,12 @@ Honesty rules, same as the ranker:
 
 Usage: content_scheduler.py [--plan] [--weeks N] [--json]
        content_scheduler.py --check [--weeks N]
+       content_scheduler.py --apply [--weeks N]   (desk action)
+       content_scheduler.py --slots | --slots-check
        content_scheduler.py --selftest
 """
 import json
+import re
 import subprocess
 import sys
 from datetime import date, timedelta
@@ -64,7 +70,9 @@ def fetch_publications():
 def fetch_slots():
     rows = run(
         "select coalesce(json_agg(json_build_object("
-        "'week', week, 'idea_id', idea_id)), '[]') "
+        "'week', week, 'idea_id', idea_id, "
+        "'publication_ref', publication_ref, 'slot_no', slot_no, "
+        "'status', status)), '[]') "
         "from campaignsdesk.article_slots")
     return json.loads(rows[0]) if rows else []
 
@@ -81,8 +89,17 @@ def next_monday(today=None):
 
 def plan_from(publications, ranked, slots, start, weeks=4):
     """Pure planner: proposals + named shortfalls/refusals, no I/O."""
-    slotted_ids = {s["idea_id"] for s in slots}
-    filled_weeks = {s["week"] for s in slots}
+    slotted_ids = {s["idea_id"] for s in slots
+                   if s.get("status", "planned") != "cancelled"}
+    # filled = per (publication, week) count of live slots; a slot
+    # with no publication_ref is a legacy row and fills every
+    # publication's week (pre-generalization shape, defensive).
+    filled = {}
+    for s in slots:
+        if s.get("status", "planned") == "cancelled":
+            continue
+        key = (s.get("publication_ref"), s["week"])
+        filled[key] = filled.get(key, 0) + 1
     planned_ids = set()
     proposals, shortfalls, notes = [], [], []
     for pub in publications:
@@ -100,13 +117,16 @@ def plan_from(publications, ranked, slots, start, weeks=4):
         cursor = 0
         for w in range(weeks):
             label = week_label(start + timedelta(weeks=w))
-            if label in filled_weeks:
+            already = (filled.get((pub["ref"], label), 0)
+                       + filled.get((None, label), 0))
+            if already >= capacity:
                 notes.append(
-                    f"{pub['ref']} {label}: legacy article_slots row "
-                    "already fills this week - refused, not proposed over")
+                    f"{pub['ref']} {label}: article_slots already "
+                    f"fills this week ({already}/{capacity}) - "
+                    "refused, not proposed over")
                 continue
             picks = []
-            while len(picks) < capacity and cursor < len(eligible):
+            while len(picks) < capacity - already and cursor < len(eligible):
                 cand = eligible[cursor]
                 cursor += 1
                 if cand["id"] in planned_ids:
@@ -118,10 +138,10 @@ def plan_from(publications, ranked, slots, start, weeks=4):
             for p in picks:
                 proposals.append({"publication_ref": pub["ref"],
                                   "week": label, **p})
-            if len(picks) < capacity:
+            if len(picks) + already < capacity:
                 shortfalls.append({
                     "publication_ref": pub["ref"], "week": label,
-                    "needed": capacity, "proposed": len(picks),
+                    "needed": capacity, "proposed": len(picks) + already,
                     "reason": "eligible ranked ideas exhausted for "
                               f"audience {sorted(audience)}; wrong-"
                               "audience ideas are refused, not substituted"})
@@ -131,8 +151,8 @@ def plan_from(publications, ranked, slots, start, weeks=4):
             "notes": notes,
             "carry_forward": "a missed slot reschedules; it never "
                              "vanishes and is never counted as handled",
-            "writes": "none - proposal only; slotting + calendar "
-                      "landing is the next piece"}
+            "writes": "none unless --apply (desk action); calendar "
+                      "landing via Atlas is the next piece"}
 
 
 def live_plan(weeks=4):
@@ -149,6 +169,83 @@ def check_plan(plan):
         key = (p["publication_ref"], p["week"])
         per_week[key] = per_week.get(key, 0) + 1
     return per_week
+
+
+REF_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+WEEK_RE = re.compile(r"^\d{4}-W\d{2}$")
+
+
+def apply_sql(proposals, existing=()):
+    """Pure: one idempotent insert statement for a plan's proposals.
+
+    slot_no continues past existing live slots in the same
+    (publication, week). ON CONFLICT DO NOTHING covers both the
+    slot PK and unique(idea_id): a conflict inserts nothing and is
+    named by the read-back, never overwritten."""
+    taken = {}
+    for s in existing:
+        if s.get("status", "planned") == "cancelled":
+            continue
+        key = (s.get("publication_ref"), s["week"])
+        taken[key] = max(taken.get(key, 0), int(s.get("slot_no", 1)))
+    values = []
+    for prop in proposals:
+        ref, week = prop["publication_ref"], prop["week"]
+        if not REF_RE.match(ref) or not WEEK_RE.match(week):
+            raise ValueError(f"unsafe slot key {ref!r} {week!r}")
+        key = (ref, week)
+        taken[key] = taken.get(key, 0) + 1
+        values.append(
+            f"('{ref}', '{week}', {taken[key]}, "
+            f"{int(prop['idea_id'])}, 'planned', "
+            f"'content_scheduler', {float(prop['score']):.2f})")
+    if not values:
+        return None
+    return ("insert into campaignsdesk.article_slots "
+            "(publication_ref, week, slot_no, idea_id, status, "
+            "source, planned_score) values " + ", ".join(values) +
+            " on conflict do nothing "
+            "returning publication_ref, week, slot_no, idea_id")
+
+
+def apply_plan(plan):
+    """Write proposals in one transaction; read back every proposal
+    and name any that a conflict refused. Returns (inserted, refused)."""
+    sql = apply_sql(plan["proposals"], fetch_slots())
+    if sql is None:
+        return [], []
+    inserted = run(sql)
+    slots = {(s["publication_ref"], s["week"], s["idea_id"])
+             for s in fetch_slots()}
+    refused = [p for p in plan["proposals"]
+               if (p["publication_ref"], p["week"], p["idea_id"])
+               not in slots]
+    return inserted, refused
+
+
+def slots_check():
+    slots = fetch_slots()
+    pubs = {p["ref"]: p for p in fetch_publications()}
+    problems = []
+    per_week = {}
+    for s in slots:
+        if s.get("status", "planned") == "cancelled":
+            continue
+        if not WEEK_RE.match(s["week"]):
+            problems.append(f"bad week {s['week']!r}")
+        key = (s["publication_ref"], s["week"])
+        per_week[key] = per_week.get(key, 0) + 1
+    for (ref, week), n in sorted(per_week.items()):
+        pub = pubs.get(ref)
+        if pub is None:
+            problems.append(
+                f"{ref} {week}: {n} slot(s) but no active cadenced "
+                "publication - named, not hidden")
+        elif n > int(float(pub["cadence_per_week"])):
+            problems.append(
+                f"{ref} {week}: {n} slots over cadence "
+                f"{pub['cadence_per_week']}/wk")
+    return slots, problems
 
 
 def selftest():
@@ -179,6 +276,23 @@ def selftest():
     assert len(plan2["shortfalls"]) == 2
     check_plan(plan)
     check_plan(plan2)
+    # writer probe: insert + double-slot refusal inside a transaction
+    # that rolls back - zero residue, live slots untouched
+    probe = [{"publication_ref": "medium", "week": "2099-W01",
+              "idea_id": -213801, "score": 1.0},
+             {"publication_ref": "medium", "week": "2099-W02",
+              "idea_id": -213801, "score": 1.0}]
+    out = subprocess.run(
+        DB + ["-v", "ON_ERROR_STOP=1"], capture_output=True, text=True,
+        input="begin;\n" + apply_sql(probe) + ";\nrollback;\n")
+    assert out.returncode == 0, out.stderr
+    landed = [l for l in out.stdout.splitlines() if "2099" in l]
+    assert len(landed) == 1 and "2099-W01" in landed[0], landed
+    residue = run("select count(*) from campaignsdesk.article_slots "
+                  "where idea_id = -213801")
+    assert residue == ["0"], residue
+    slots, problems = slots_check()
+    assert problems == [], problems
     # live shape: cadenced publications exist and plan is consistent
     live = live_plan(weeks=4)
     check_plan(live)
@@ -186,7 +300,8 @@ def selftest():
     print(f"CONTENT_SCHEDULER_OK selftest=1 live_publications="
           f"{','.join(live['publications'])} "
           f"live_proposals={len(live['proposals'])} "
-          f"live_shortfalls={len(live['shortfalls'])}")
+          f"live_shortfalls={len(live['shortfalls'])} "
+          f"slots={len(slots)} apply_probe=1")
     return 0
 
 
@@ -196,6 +311,31 @@ def main(argv):
         weeks = int(argv[argv.index("--weeks") + 1])
     if "--selftest" in argv:
         return selftest()
+    if "--slots" in argv or "--slots-check" in argv:
+        slots, problems = slots_check()
+        for s in sorted(slots, key=lambda s: (s["week"],
+                                              s["publication_ref"],
+                                              s["slot_no"])):
+            print(f"  {s['week']} {s['publication_ref']} "
+                  f"#{s['slot_no']} idea {s['idea_id']} {s['status']}")
+        for prob in problems:
+            print(f"  PROBLEM {prob}")
+        if problems:
+            return 1
+        print(f"CONTENT_SLOTS_OK slots={len(slots)} problems=0")
+        return 0
+    if "--apply" in argv:
+        plan = live_plan(weeks=weeks)
+        check_plan(plan)
+        inserted, refused = apply_plan(plan)
+        for row in inserted:
+            print(f"  slotted {row}")
+        for p in refused:
+            print(f"  REFUSED (conflict, not overwritten) "
+                  f"{p['week']} {p['publication_ref']} idea {p['idea_id']}")
+        print(f"CONTENT_SLOTS_APPLIED inserted={len(inserted)} "
+              f"refused={len(refused)} shortfall={len(plan['shortfalls'])}")
+        return 1 if refused else 0
     plan = live_plan(weeks=weeks)
     if "--check" in argv:
         check_plan(plan)

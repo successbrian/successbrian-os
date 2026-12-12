@@ -26,9 +26,20 @@ This piece is the cheap deterministic layer only:
             file, --capture-limit caps a run; default files none).
 
 Final A/B/C/R classification (B-widened / B-unquoted / R-reverse) is the
-Einstein-or-better judgment pass (spec A5) — a later piece; this tool
-never claims it. The audit NEVER edits or deletes operative text:
-flags are reported, corrections are Brian's.
+Einstein-or-better judgment pass (spec A5). Piece 6 wires its queue:
+  classify-queue    build one judgment packet per A-quoted / C candidate
+                    clause not yet dispatched or classified (dry-run
+                    listing by default; --dispatch --limit N sends that
+                    many to Einstein via the REAP bus, priority 3,
+                    idempotent by clause id).
+  classify-collect  land dispatched verdicts from the outbox into
+                    state/classify_results.jsonl, parsing the exact
+                    CLASS line; an unparsable reply lands as ERROR,
+                    recorded, never silently retried.
+  classify-status   machinery guard: clause census + queue counts.
+Capture filing stays off until classification filtering reads these
+results. The audit NEVER edits or deletes operative text: flags are
+reported, corrections are Brian's.
 """
 import argparse
 import hashlib
@@ -335,6 +346,202 @@ def run_sweep(paths, log_paths, do_captures, capture_limit,
     return 0 if ok else 1
 
 
+
+CLASSIFY_CLASSES = ("A-supported", "B-widened", "B-unquoted",
+                    "C-no-quote", "R-reverse")
+CLASSIFY_RE = re.compile(
+    r"^CLASS:\s*(" + "|".join(CLASSIFY_CLASSES) + r")\s*$", re.M)
+
+
+def parse_class(text):
+    """Strict CLASS-line parse; anything else is None (an ERROR landing,
+    never a guessed class)."""
+    m = CLASSIFY_RE.search(text or "")
+    return m.group(1) if m else None
+
+
+def classify_candidates(rows, done_ids, dispatched_ids):
+    """Clauses owing Einstein judgment: A-quoted (does the quote carry
+    the restriction at this scope, or was it widened?) and C candidates
+    (no Brian quote on the line). B-labeled already carries its label.
+    Idempotent: dispatched or classified ids never re-queue."""
+    return [r for r in rows
+            if r["pre_class"] in ("A-quoted", "C-no-quote-candidate")
+            and r["id"] not in done_ids
+            and r["id"] not in dispatched_ids]
+
+
+def build_classify_prompt(row):
+    quotes = "\n".join(f'  - "{q}"' for q in row.get("quotes") or []) \
+        or "  (none quoted on the line)"
+    return (
+        "You are Einstein judging one restriction clause from Brian's "
+        "operative instructions (Restriction Guard, spec A5). Decide "
+        "whether Brian's own quoted words, read plainly, carry this "
+        "restriction at the scope the line enforces.\n\n"
+        f"ENFORCED TEXT ({row['source']}:{row['line']}):\n"
+        f"{row['text'][:600]}\n\n"
+        f"QUOTED WORDS ON THE LINE:\n{quotes}\n\n"
+        "Classes:\n"
+        "- A-supported: a Brian quote on the line carries the "
+        "restriction at this scope.\n"
+        "- B-widened: a Brian quote exists but the line enforces more "
+        "than the quote says (wider scope, stronger verb, added "
+        "condition).\n"
+        "- B-unquoted: no Brian quote carries it; it reads as an "
+        "assistant default, but nothing on the line contradicts a "
+        "Brian ruling.\n"
+        "- C-no-quote: no Brian quote and no assistant-default label; "
+        "provenance defect candidate.\n"
+        "- R-reverse: the line contradicts or re-opens a settled "
+        "Brian ruling quoted on the line.\n\n"
+        "Answer in exactly two lines, nothing else:\n"
+        "CLASS: <one class from the list above>\n"
+        "EVIDENCE: <one sentence naming the words that decide it>")
+
+
+def load_jsonl(path):
+    path = Path(path)
+    if not path.is_file():
+        return []
+    return [json.loads(l) for l in path.read_text().splitlines()
+            if l.strip()]
+
+
+def classify_queue(limit=5, dispatch=False, dispatcher=None):
+    """B55 piece 6: queue Einstein judgment packets for unclassified
+    clauses. Dry-run by default (packets file + counts only);
+    --dispatch sends up to limit via REAP and records bus ids so a
+    clause is never dispatched twice."""
+    rows = load_jsonl(STATE_DIR / "clauses.jsonl")
+    done = {r["id"] for r in load_jsonl(
+        STATE_DIR / "classify_results.jsonl")}
+    dispatched = {r["id"] for r in load_jsonl(
+        STATE_DIR / "classify_dispatched.jsonl")}
+    cands = classify_candidates(rows, done, dispatched)
+    batch = cands[:max(0, limit)]
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    packets = [{"id": r["id"], "pre_class": r["pre_class"],
+                "probe_id": f"restriction-classify-{r['id']}",
+                "prompt": build_classify_prompt(r)} for r in batch]
+    (STATE_DIR / "classify_packets.jsonl").write_text(
+        "".join(json.dumps(pk) + "\n" for pk in packets))
+    sent = 0
+    if dispatch and batch:
+        if dispatcher is None:
+            sys.path.insert(0, str(HERE))
+            import sbos_common as sc
+
+            def dispatcher(pk):
+                packet = sc.build_reap_packet(
+                    pk["prompt"], source="restriction-audit",
+                    probe_id=pk["probe_id"], section="classify",
+                    item_ref=pk["id"], max_tokens=300)
+                return sc.dispatch_reap_packet(
+                    packet, source="restriction-audit", priority=3)
+        with (STATE_DIR / "classify_dispatched.jsonl").open("a") as f:
+            for pk in packets:
+                eid = dispatcher(pk)
+                f.write(json.dumps(
+                    {"id": pk["id"], "bus_event": eid,
+                     "probe_id": pk["probe_id"],
+                     "at": datetime.now(timezone.utc).isoformat()})
+                    + "\n")
+                f.flush()
+                sent += 1
+    print(json.dumps({"clauses": len(rows), "classified": len(done),
+                      "dispatched_total": len(dispatched) + sent,
+                      "candidates": len(cands), "batch": len(batch),
+                      "sent": sent,
+                      "remaining_after_batch": len(cands) - sent},
+                     indent=1))
+    ok = len(rows) > 0
+    print("RESTRICTION_CLASSIFY_QUEUE_OK" if ok
+          else "RESTRICTION_CLASSIFY_QUEUE_EMPTY")
+    return 0 if ok else 1
+
+
+def classify_collect():
+    """Land dispatched Einstein verdicts from the outbox (the
+    ruling_audit collect shape). Unparsable or failed events land as
+    ERROR records so the dead way is on record."""
+    dispatched = {r["id"]: r["bus_event"] for r in load_jsonl(
+        STATE_DIR / "classify_dispatched.jsonl")}
+    done = {r["id"] for r in load_jsonl(
+        STATE_DIR / "classify_results.jsonl")}
+    todo = {cid: eid for cid, eid in dispatched.items()
+            if cid not in done}
+    new = running = 0
+    if todo:
+        sys.path.insert(0, str(HERE))
+        import sbos_common as sc
+        eids = list(todo.values())
+        ev = {r[0]: {"status": r[1], "last_error": r[2]}
+              for r in sc.pg_rows(
+                  "SELECT id, status, last_error FROM bus.events "
+                  "WHERE id = ANY(%s)", (eids,))}
+        results = {}
+        for r in sc.pg_rows(
+                "SELECT body FROM successbrian_os.outbox "
+                "WHERE message_type='inference_result' "
+                "AND (body::jsonb->>'event_id')::bigint = ANY(%s)",
+                (eids,)):
+            b = json.loads(r[0])
+            results[int(b["event_id"])] = b
+        with (STATE_DIR / "classify_results.jsonl").open("a") as f:
+            for cid, eid in todo.items():
+                e = ev.get(eid)
+                if e is None:
+                    continue
+                if e["status"] in ("pending", "processing"):
+                    running += 1
+                    continue
+                if e["status"] == "done" and eid in results:
+                    res = results[eid].get("result") or {}
+                    text = (res.get("text") or "").strip()
+                    rec = {"id": cid,
+                           "class": parse_class(text) or "ERROR",
+                           "model": res.get("engine") or "reap",
+                           "raw": text[:400], "secs": res.get("wall_s")}
+                else:
+                    rec = {"id": cid, "class": "ERROR", "model": "reap",
+                           "raw": (e.get("last_error") or
+                                   f"event ended {e['status']} with "
+                                   "no result")[:400], "secs": None}
+                f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+                f.flush()
+                new += 1
+    landed = load_jsonl(STATE_DIR / "classify_results.jsonl")
+    by = {}
+    for r in landed:
+        by[r["class"]] = by.get(r["class"], 0) + 1
+    print(json.dumps({"dispatched": len(dispatched),
+                      "landed": len(landed), "new": new,
+                      "running": running, "by_class": by}, indent=1))
+    print("RESTRICTION_CLASSIFY_COLLECT_OK")
+    return 0
+
+
+def classify_status():
+    rows = load_jsonl(STATE_DIR / "clauses.jsonl")
+    dispatched = load_jsonl(STATE_DIR / "classify_dispatched.jsonl")
+    landed = load_jsonl(STATE_DIR / "classify_results.jsonl")
+    cands = classify_candidates(
+        rows, {r["id"] for r in landed},
+        {r["id"] for r in dispatched})
+    by = {}
+    for r in landed:
+        by[r["class"]] = by.get(r["class"], 0) + 1
+    print(json.dumps({"clauses": len(rows),
+                      "dispatched": len(dispatched),
+                      "landed": len(landed), "by_class": by,
+                      "candidates_remaining": len(cands)}, indent=1))
+    ok = len(rows) > 0
+    print("RESTRICTION_CLASSIFY_OK" if ok
+          else "RESTRICTION_CLASSIFY_EMPTY")
+    return 0 if ok else 1
+
+
 FIXTURE = """- NEVER send email (Brian, 2026-11-03: "never cold outreach"): warm only.
 - ASSISTANT DEFAULT (provisional): never auto-delete backups.
 - Do not touch the production table without a second check.
@@ -407,6 +614,18 @@ def selftest():
             datetime.now(timezone.utc).timestamp() - 30 * 86400,
             timezone.utc)}]
         assert lyra_status(rows=stale)["status"] == "LYRA_STALE"
+        # classify queue (B55 piece 6): selection, prompt, parse
+        cands = classify_candidates(rows, set(), set())
+        assert [c["pre_class"] for c in cands] == [
+            "A-quoted", "C-no-quote-candidate"], cands
+        assert classify_candidates(
+            rows, {rows[0]["id"]}, {rows[2]["id"]}) == []
+        prompt = build_classify_prompt(rows[0])
+        assert "CLASS: <one class" in prompt and "cold" in prompt
+        assert "A-supported" in prompt and "R-reverse" in prompt
+        assert parse_class("CLASS: B-widened\nEVIDENCE: x") == "B-widened"
+        assert parse_class("I think B-widened") is None
+        assert parse_class("CLASS: maybe\nEVIDENCE: x") is None
     print("RESTRICTION_AUDIT_SELFTEST_OK")
     return 0
 
@@ -433,10 +652,23 @@ def main():
     pc = sub.add_parser("corpus-status")
     pc.add_argument("--corpus-dir", required=True)
     pc.add_argument("--max-age-days", type=float, default=8)
+    pq = sub.add_parser("classify-queue")
+    pq.add_argument("--limit", type=int, default=5)
+    pq.add_argument("--dispatch", action="store_true",
+                    help="send the batch to Einstein via REAP "
+                         "(default: dry-run packets only)")
+    sub.add_parser("classify-collect")
+    sub.add_parser("classify-status")
     sub.add_parser("selftest")
     args = ap.parse_args()
     if args.cmd == "selftest":
         return selftest()
+    if args.cmd == "classify-queue":
+        return classify_queue(args.limit, dispatch=args.dispatch)
+    if args.cmd == "classify-collect":
+        return classify_collect()
+    if args.cmd == "classify-status":
+        return classify_status()
     if args.cmd == "lyra-status":
         st = lyra_status(args.max_age_days)
         print(json.dumps(st, indent=1, default=str))

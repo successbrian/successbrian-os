@@ -23,7 +23,7 @@ def get_connection():
         host=os.getenv("PG_HOST", "127.0.0.1"),
         port=int(os.getenv("PG_PORT", "5432")),
         user=os.getenv("PG_USER", "gamma_fleet"),
-        password=os.getenv("PG_PASS", "gamma_access_2026"),
+        password=os.getenv("PG_PASS"),
         dbname=os.getenv("PG_DB", "leads_db"),
         cursor_factory=RealDictCursor
     )

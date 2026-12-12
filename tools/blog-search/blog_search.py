@@ -56,15 +56,36 @@ Usage:
                                    are findable; idempotent, never
                                    overwrites a rendition-backed row
   blog_search.py search QUERY [--blog REF] [--limit N] [--no-record]
+  blog_search.py --export-dashnex-store [--store PATH]
+                                   write the DashNex published-only
+                                   store (spec addendum 2026-11-29)
+                                   as a SQLite file from the index:
+                                   title, blog_ref, url, excerpt,
+                                   topics, published_at. Published-
+                                   only by construction - the source
+                                   is the index, which never holds
+                                   drafts/planned posts. Alpha-side
+                                   export only; loading it into the
+                                   DashNex app is a separate step.
+  blog_search.py --dashnex-reconcile [--store PATH]
+                                   compare the exported store against
+                                   the live index (missing / extra /
+                                   changed rows); exit 1 on drift, so
+                                   a stale or tampered store is loud
   blog_search.py --selftest
 """
 import argparse
 import html as html_mod
+import json
+import os
 import re
+import sqlite3
 import subprocess
 import sys
+import tempfile
 import urllib.request
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 DB = ["psql", "-d", "ecosystem_central", "-Atq", "-v", "ON_ERROR_STOP=1"]
 
@@ -602,6 +623,96 @@ def crawl_discover(fetch=_fetch):
 
 
 
+DEFAULT_STORE = (Path.home() / "sbos-exchange" / "dashnex" /
+                 "blog_search_store.sqlite")
+
+
+def _store_path(path=None):
+    return Path(path or os.environ.get("BLOG_SEARCH_DASHNEX_STORE")
+                or DEFAULT_STORE)
+
+
+def _index_rows():
+    """Live index as store-shaped dicts (published-only by construction)."""
+    run(DDL)
+    raw = scalar(
+        "select coalesce(json_agg(json_build_object("
+        "'title', title, 'blog_ref', publication_ref, 'url', url,"
+        "'excerpt', excerpt, 'topics', audience,"
+        "'published_at', published_at) order by url), '[]'::json)::text "
+        "from campaignsdesk.blog_search_index;")
+    return json.loads(raw or "[]")
+
+
+def export_dashnex_store(path=None):
+    """Write the DashNex published-only SQLite store from the index.
+
+    Atomic (tmp file + os.replace): a reader never sees a half store.
+    topics carries the rendition audience tag - the one topic signal
+    the registry holds; nothing is invented to fill it.
+    """
+    rows = _index_rows()
+    dest = _store_path(path)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=str(dest.parent), suffix=".tmp")
+    os.close(fd)
+    try:
+        con = sqlite3.connect(tmp)
+        try:
+            con.executescript(
+                "create table published_posts ("
+                " title text not null, blog_ref text not null,"
+                " url text primary key, excerpt text, topics text,"
+                " published_at text);"
+                "create table store_meta (key text primary key,"
+                " value text);")
+            con.executemany(
+                "insert into published_posts values (?,?,?,?,?,?)",
+                [(r["title"], r["blog_ref"], r["url"], r.get("excerpt"),
+                  r.get("topics"), r.get("published_at")) for r in rows])
+            con.executemany(
+                "insert into store_meta values (?,?)",
+                [("source", "campaignsdesk.blog_search_index"),
+                 ("row_count", str(len(rows))),
+                 ("exported_at", scalar("select now()::text;"))])
+            con.commit()
+        finally:
+            con.close()
+        os.replace(tmp, dest)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
+    print(f"BLOG_SEARCH_DASHNEX_EXPORT_OK rows={len(rows)} store={dest}")
+    return len(rows)
+
+
+def reconcile_dashnex_store(path=None):
+    """True iff the exported store exactly mirrors the live index."""
+    dest = _store_path(path)
+    if not dest.exists():
+        print(f"BLOG_SEARCH_DASHNEX_DRIFT store_missing={dest}")
+        return False
+    live = {r["url"]: r for r in _index_rows()}
+    con = sqlite3.connect(f"file:{dest}?mode=ro", uri=True)
+    try:
+        stored = {u: (t, b) for t, b, u in con.execute(
+            "select title, blog_ref, url from published_posts")}
+    finally:
+        con.close()
+    missing = sorted(set(live) - set(stored))
+    extra = sorted(set(stored) - set(live))
+    changed = sorted(u for u in set(live) & set(stored)
+                     if stored[u] != (live[u]["title"],
+                                      live[u]["blog_ref"]))
+    ok = not (missing or extra or changed)
+    print(f"{'BLOG_SEARCH_DASHNEX_RECONCILE_OK' if ok else 'BLOG_SEARCH_DASHNEX_DRIFT'} "
+          f"live={len(live)} stored={len(stored)} "
+          f"missing={len(missing)} extra={len(extra)} "
+          f"changed={len(changed)} store={dest}")
+    return ok
+
+
 def search(query, blog=None, limit=20, record=True):
     run(DDL)
     rows = run(
@@ -761,10 +872,27 @@ def selftest():
     assert [d["url"] for d in wix] == [
         "https://w.example/post/first-post"], wix
     assert wix[0]["title"] == "first post", wix
+    # DashNex store (piece 8): export mirrors the index exactly,
+    # reconcile is green, and a tampered store (one row deleted, one
+    # fake draft row inserted) is caught as drift; temp file only
+    with tempfile.TemporaryDirectory() as td:
+        store = str(Path(td) / "store.sqlite")
+        assert export_dashnex_store(store) == len(_index_rows())
+        assert reconcile_dashnex_store(store), "fresh store drifted"
+        con = sqlite3.connect(store)
+        con.execute("delete from published_posts where url = "
+                    "(select url from published_posts limit 1)")
+        con.execute("insert into published_posts values "
+                    "('Zzq Draft', 'substack', "
+                    "'https://example.invalid/draft', null, null, null)")
+        con.commit()
+        con.close()
+        assert not reconcile_dashnex_store(store), "tamper not caught"
     print(f"BLOG_SEARCH_OK indexed={n} published={published} leaks=0 "
           f"title_word={word} hits={len(hits)} zero_result_recorded=1 "
           f"intake_filed=1 intake_idempotent=1 measure_join=1 "
-          f"crawl_parse=1 promote_ok=1 prune_ok=1 crawl_fresh=1")
+          f"crawl_parse=1 promote_ok=1 prune_ok=1 crawl_fresh=1 "
+          "dashnex_store=1")
 
 
 def main():
@@ -778,6 +906,9 @@ def main():
     ap.add_argument("--crawl-discover", action="store_true")
     ap.add_argument("--promote-discovered", action="store_true")
     ap.add_argument("--crawl-fresh-check", action="store_true")
+    ap.add_argument("--export-dashnex-store", action="store_true")
+    ap.add_argument("--dashnex-reconcile", action="store_true")
+    ap.add_argument("--store")
     ap.add_argument("--days", type=int, default=30)
     ap.add_argument("--max-age-min", type=int, default=720)
     ap.add_argument("--selftest", action="store_true")
@@ -808,6 +939,10 @@ def main():
         return 0 if fresh_check(a.max_age_min) else 1
     elif a.crawl_fresh_check:
         return 0 if crawl_fresh_check(a.max_age_min) else 1
+    elif a.export_dashnex_store:
+        export_dashnex_store(a.store)
+    elif a.dashnex_reconcile:
+        return 0 if reconcile_dashnex_store(a.store) else 1
     elif a.cmd == "search":
         search(a.query, a.blog, a.limit, record=not a.no_record)
     else:

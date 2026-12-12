@@ -72,6 +72,19 @@ Usage:
                                    the live index (missing / extra /
                                    changed rows); exit 1 on drift, so
                                    a stale or tampered store is loud
+  blog_search.py --export-search-face [--face PATH]
+                                   write the central search face
+                                   (spec s2/s3) as one self-contained
+                                   HTML file from the published-only
+                                   index: fleet search, blog filter,
+                                   shareable ?q=&blog= URLs. Prepared
+                                   artifact only - publishing it to a
+                                   public home is a separate, gated
+                                   step (spec s6/s7), never done here
+  blog_search.py --search-face-check [--face PATH]
+                                   exit 1 if the exported face is
+                                   missing or no longer carries every
+                                   live index URL (drift is loud)
   blog_search.py --selftest
 """
 import argparse
@@ -713,6 +726,115 @@ def reconcile_dashnex_store(path=None):
     return ok
 
 
+
+DEFAULT_FACE = (Path.home() / "sbos-exchange" / "dashnex" /
+                "blog_search_face.html")
+
+
+def _face_path(path=None):
+    return Path(path or os.environ.get("BLOG_SEARCH_FACE")
+                or DEFAULT_FACE)
+
+
+def render_search_face(rows):
+    """One self-contained central search page (spec s2/s3).
+
+    Data is the published-only index rows embedded as JSON; the page
+    searches client-side, filters by blog, and keeps ?q=&blog= in the
+    URL so a filtered view is a stable shareable link. All row text is
+    inserted via textContent, never innerHTML. This renders a prepared
+    artifact - where it is published is a separate gated decision.
+    """
+    data = json.dumps(rows).replace("</", "<\\/")
+    return """<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Search all blogs</title></head>
+<body data-row-count="__COUNT__">
+<h1>Search all blogs</h1>
+<label>Search <input id="q" type="search" autocomplete="off"></label>
+<label>Blog <select id="blog"><option value="">All blogs</option></select></label>
+<p id="count"></p><ul id="results"></ul>
+<script>
+const POSTS = __DATA__;
+const qEl = document.getElementById('q');
+const blogEl = document.getElementById('blog');
+const listEl = document.getElementById('results');
+const countEl = document.getElementById('count');
+[...new Set(POSTS.map(p => p.blog_ref))].sort().forEach(b => {
+  const o = document.createElement('option'); o.value = b; o.textContent = b;
+  blogEl.appendChild(o);
+});
+function render() {
+  const q = qEl.value.trim().toLowerCase();
+  const blog = blogEl.value;
+  const hits = POSTS.filter(p => (!blog || p.blog_ref === blog) &&
+    (!q || (p.title + ' ' + (p.excerpt || '') + ' ' + (p.topics || ''))
+      .toLowerCase().includes(q)));
+  listEl.replaceChildren(...hits.map(p => {
+    const li = document.createElement('li');
+    const a = document.createElement('a');
+    a.href = p.url; a.textContent = p.title;
+    const meta = document.createElement('span');
+    meta.textContent = ' \u2014 ' + p.blog_ref +
+      (p.published_at ? ' \u00b7 ' + String(p.published_at).slice(0, 10) : '');
+    li.append(a, meta);
+    if (p.excerpt) { const ex = document.createElement('div');
+      ex.textContent = p.excerpt; li.appendChild(ex); }
+    return li;
+  }));
+  countEl.textContent = hits.length + ' of ' + POSTS.length + ' posts' +
+    (hits.length === 0 ? ' \u2014 nothing found for that search yet.' : '');
+  const params = new URLSearchParams();
+  if (qEl.value) params.set('q', qEl.value);
+  if (blog) params.set('blog', blog);
+  history.replaceState(null, '', params.toString() ? '?' + params : location.pathname);
+}
+const init = new URLSearchParams(location.search);
+qEl.value = init.get('q') || '';
+blogEl.value = init.get('blog') || '';
+qEl.addEventListener('input', render);
+blogEl.addEventListener('change', render);
+render();
+</script></body></html>
+""".replace("__COUNT__", str(len(rows))).replace("__DATA__", data)
+
+
+def export_search_face(path=None):
+    """Atomically write the search face from the live index."""
+    rows = _index_rows()
+    dest = _face_path(path)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=str(dest.parent), suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(render_search_face(rows))
+        os.replace(tmp, dest)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
+    print(f"BLOG_SEARCH_FACE_EXPORT_OK rows={len(rows)} face={dest}")
+    return len(rows)
+
+
+def check_search_face(path=None):
+    """True iff the exported face carries every live index URL."""
+    dest = _face_path(path)
+    if not dest.exists():
+        print(f"BLOG_SEARCH_FACE_DRIFT face_missing={dest}")
+        return False
+    text = dest.read_text(encoding="utf-8")
+    live = _index_rows()
+    missing = [r["url"] for r in live if r["url"] not in text]
+    marker = f'data-row-count="{len(live)}"' in text
+    ok = not missing and marker
+    print(f"{'BLOG_SEARCH_FACE_OK' if ok else 'BLOG_SEARCH_FACE_DRIFT'} "
+          f"live={len(live)} missing={len(missing)} "
+          f"count_marker={int(marker)} face={dest}")
+    return ok
+
+
 def search(query, blog=None, limit=20, record=True):
     run(DDL)
     rows = run(
@@ -888,11 +1010,24 @@ def selftest():
         con.commit()
         con.close()
         assert not reconcile_dashnex_store(store), "tamper not caught"
+    # Search face (piece 9): export carries every live URL, the drift
+    # check is green, and removing one URL is caught; temp file only
+    with tempfile.TemporaryDirectory() as td:
+        face = str(Path(td) / "face.html")
+        assert export_search_face(face) == len(_index_rows())
+        assert check_search_face(face), "fresh face drifted"
+        rows = _index_rows()
+        if rows:
+            text = Path(face).read_text(encoding="utf-8")
+            Path(face).write_text(
+                text.replace(rows[0]["url"], "https://example.invalid/x"),
+                encoding="utf-8")
+            assert not check_search_face(face), "face tamper not caught"
     print(f"BLOG_SEARCH_OK indexed={n} published={published} leaks=0 "
           f"title_word={word} hits={len(hits)} zero_result_recorded=1 "
           f"intake_filed=1 intake_idempotent=1 measure_join=1 "
           f"crawl_parse=1 promote_ok=1 prune_ok=1 crawl_fresh=1 "
-          "dashnex_store=1")
+          "dashnex_store=1 search_face=1")
 
 
 def main():
@@ -908,7 +1043,10 @@ def main():
     ap.add_argument("--crawl-fresh-check", action="store_true")
     ap.add_argument("--export-dashnex-store", action="store_true")
     ap.add_argument("--dashnex-reconcile", action="store_true")
+    ap.add_argument("--export-search-face", action="store_true")
+    ap.add_argument("--search-face-check", action="store_true")
     ap.add_argument("--store")
+    ap.add_argument("--face")
     ap.add_argument("--days", type=int, default=30)
     ap.add_argument("--max-age-min", type=int, default=720)
     ap.add_argument("--selftest", action="store_true")
@@ -943,6 +1081,10 @@ def main():
         export_dashnex_store(a.store)
     elif a.dashnex_reconcile:
         return 0 if reconcile_dashnex_store(a.store) else 1
+    elif a.export_search_face:
+        export_search_face(a.face)
+    elif a.search_face_check:
+        return 0 if check_search_face(a.face) else 1
     elif a.cmd == "search":
         search(a.query, a.blog, a.limit, record=not a.no_record)
     else:

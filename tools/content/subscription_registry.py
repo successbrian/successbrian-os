@@ -19,6 +19,17 @@ assumed here. Until an import lands, the census honestly reads zero.
   normalized email (lowercase, trimmed) - the join key every surface
   list carries. Surface must exist in audience_channels.
 - --check EMAIL: every surface row for that person (routing read).
+- --import-csv FILE --surface SLUG [--dry-run] [--source SRC]:
+  import one surface's exported subscriber/contact CSV (the export
+  route every surface offers; no surface API is assumed). Email
+  column auto-detected (email / e-mail / email address / subscriber
+  email / contact email) or named with --email-column; optional
+  status column auto-detected and mapped (active/confirmed ->
+  subscribed, inactive/unsubscribed -> unsubscribed, anything else
+  -> unknown); no status column means the export is a subscriber
+  list, so rows land subscribed. Duplicate emails in one file:
+  last row wins. Invalid emails are counted and skipped, never
+  stored. --dry-run parses and counts without writing.
 - --selftest: normalization probes + live invariants; writes one
   probe row (source=selftest) and deletes it again.
 
@@ -26,9 +37,13 @@ Usage: subscription_registry.py [--census] [--json]
        subscription_registry.py --record EMAIL --surface SLUG
            [--status STATUS] [--source SRC]
        subscription_registry.py --check EMAIL
+       subscription_registry.py --import-csv FILE --surface SLUG
+           [--dry-run] [--source SRC] [--email-column NAME]
        subscription_registry.py --selftest
 """
+import csv
 import json
+import os
 import re
 import subprocess
 import sys
@@ -117,6 +132,108 @@ def check(email):
             "rows": json.loads(rows[0]) if rows else []}
 
 
+EMAIL_COLUMNS = ("email", "e-mail", "email address", "subscriber email",
+                 "contact email", "email_address")
+STATUS_COLUMNS = ("status", "subscription status", "subscribed",
+                  "state")
+STATUS_MAP = {
+    "subscribed": "subscribed", "active": "subscribed",
+    "confirmed": "subscribed", "yes": "subscribed",
+    "true": "subscribed", "1": "subscribed",
+    "unsubscribed": "unsubscribed", "inactive": "unsubscribed",
+    "unsubscribe": "unsubscribed", "no": "unsubscribed",
+    "false": "unsubscribed", "0": "unsubscribed",
+}
+
+
+def parse_import_csv(path, email_column=None):
+    """Parse an export CSV -> ({person: status}, invalid_count).
+
+    Last row wins on duplicate emails. Raises ValueError when no
+    email column can be found - a wrong-file import must fail loud,
+    never import zero rows silently.
+    """
+    with open(path, newline="", encoding="utf-8-sig") as f:
+        reader = csv.DictReader(f)
+        if not reader.fieldnames:
+            raise ValueError("csv has no header row: %s" % path)
+        fields = { (fn or "").strip().lower(): fn
+                   for fn in reader.fieldnames }
+        email_field = None
+        if email_column:
+            email_field = fields.get(email_column.strip().lower())
+            if not email_field:
+                raise ValueError("email column %r not in %s"
+                                 % (email_column, reader.fieldnames))
+        else:
+            for cand in EMAIL_COLUMNS:
+                if cand in fields:
+                    email_field = fields[cand]
+                    break
+        if not email_field:
+            raise ValueError("no email column found in %s (headers: %s)"
+                             % (path, reader.fieldnames))
+        status_field = None
+        for cand in STATUS_COLUMNS:
+            if cand in fields:
+                status_field = fields[cand]
+                break
+        people = {}
+        invalid = 0
+        for row in reader:
+            person = normalize_person(row.get(email_field) or "")
+            if not person:
+                continue
+            if not EMAIL_RE.match(person):
+                invalid += 1
+                continue
+            if status_field:
+                raw = (row.get(status_field) or "").strip().lower()
+                status = STATUS_MAP.get(raw, "unknown")
+            else:
+                status = "subscribed"
+            people[person] = status
+    return people, invalid
+
+
+def import_csv(path, surface, source=None, dry_run=False,
+               email_column=None):
+    known = run("select 1 from successbrian_os.audience_channels "
+                "where slug = :'p0'", (surface,))
+    if not known:
+        raise ValueError("unknown surface %r (not in audience_channels)"
+                         % surface)
+    people, invalid = parse_import_csv(path, email_column)
+    counts = {st: sum(1 for v in people.values() if v == st)
+              for st in STATUSES}
+    result = {"surface": surface, "file": os.path.basename(path),
+              "people": len(people), "invalid_skipped": invalid,
+              "counts": counts, "dry_run": dry_run,
+              "written": 0}
+    if dry_run or not people:
+        return result
+    src = source or ("csv-import:" + os.path.basename(path))
+    # One statement, values escaped as SQL literals (single quotes
+    # doubled; emails already passed EMAIL_RE, surface/source are
+    # operator-supplied and escaped the same way).
+    def lit(v):
+        return "'" + v.replace("'", "''") + "'"
+    values = ", ".join("(%s, %s, %s, %s)"
+                       % (lit(person), lit(surface), lit(status),
+                          lit(src))
+                       for person, status in sorted(people.items()))
+    rows = run(
+        "insert into successbrian_os.subscription_registry"
+        " (person_key, surface, status, source) values " + values +
+        " on conflict (person_key, surface) do update set"
+        " status = excluded.status, source = excluded.source,"
+        " last_seen_at = now() returning id")
+    # psql appends an "INSERT 0 n" command tag line after RETURNING.
+    result["written"] = len([r for r in rows if r.isdigit()])
+    result["source"] = src
+    return result
+
+
 def selftest():
     assert normalize_person("  Foo@Example.COM ") == "foo@example.com"
     assert EMAIL_RE.match("a@b.co")
@@ -143,7 +260,37 @@ def selftest():
         run("delete from successbrian_os.subscription_registry "
             "where person_key = :'p0' and source = 'selftest'", (probe,))
     assert check(probe)["rows"] == []
-    print("SUBSCRIPTION_REGISTRY_OK surfaces=%d people=%d records=%d"
+    # CSV import probes: dedupe last-wins, invalid skipped, status map.
+    import tempfile
+    fd, tmp = tempfile.mkstemp(suffix=".csv")
+    try:
+        with os.fdopen(fd, "w", newline="") as f:
+            f.write("Email Address,Status\n")
+            f.write("Probe-One@Example.invalid,active\n")
+            f.write("probe-two@example.invalid,unsubscribed\n")
+            f.write("probe-one@example.invalid,inactive\n")
+            f.write("not-an-email,active\n")
+            f.write("probe-three@example.invalid,mystery\n")
+        dry = import_csv(tmp, "systeme-io", dry_run=True)
+        assert dry["people"] == 3 and dry["invalid_skipped"] == 1, dry
+        assert dry["counts"] == {"subscribed": 0, "unsubscribed": 2,
+                                 "unknown": 1}, dry
+        assert dry["written"] == 0, dry
+        live = import_csv(tmp, "systeme-io", source="selftest-import")
+        assert live["written"] == 3, live
+        got = check("probe-one@example.invalid")
+        assert got["rows"][0]["status"] == "unsubscribed", got
+        try:
+            import_csv(tmp, "no-such-surface")
+            raise AssertionError("unknown surface accepted on import")
+        except ValueError:
+            pass
+    finally:
+        run("delete from successbrian_os.subscription_registry "
+            "where source = 'selftest-import'")
+        os.unlink(tmp)
+    assert check("probe-one@example.invalid")["rows"] == []
+    print("SUBSCRIPTION_REGISTRY_OK import=1 surfaces=%d people=%d records=%d"
           % (len(slugs), c["people"], c["records"]))
 
 
@@ -161,6 +308,15 @@ def main(argv):
             print(record(email, opt("--surface"),
                          opt("--status", "subscribed"),
                          opt("--source", "manual")))
+        elif "--import-csv" in args:
+            def opt(name, default=None):
+                return args[args.index(name) + 1] if name in args \
+                    else default
+            print(json.dumps(import_csv(
+                args[args.index("--import-csv") + 1],
+                opt("--surface"), opt("--source"),
+                dry_run="--dry-run" in args,
+                email_column=opt("--email-column")), indent=1))
         elif "--check" in args:
             print(json.dumps(check(args[args.index("--check") + 1]),
                              indent=1))

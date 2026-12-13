@@ -3,7 +3,7 @@
 Weekly list (Brian 2026-11-28 11:19). Final classes are the Einstein-or-better judgment pass; flagged classes are listed in full below. Keep/strike is Brian's — this file edits nothing.
 
 Clauses: 171  by pre-class: A-quoted=82, C-no-quote-candidate=89
-Final classes (154 of 171 classified, 17 unclassified): A-supported=48, B-unquoted=9, B-widened=18, C-no-quote=79
+Final classes (159 of 171 classified, 12 unclassified): A-supported=50, B-unquoted=10, B-widened=18, C-no-quote=81
 Deferral markers: no fix attempt=0, not a cycle fix=0, flagged for Brian=0, needs Brian to decide=0, parked for Brian=0
 
 ## B-widened (all 18)
@@ -80,7 +80,7 @@ Deferral markers: no fix attempt=0, not a cycle fix=0, flagged for Brian=0, need
   enforced text: 2. THE DEEP LOOK — ATLAS AND THE WHOLE MACHINE (Brian, 2026-11-09 23:37 CST: "dig deep deep deep into how well atlas is driving goals and the entire system is working together to help me achieve my goals"; extended 23:38 CST: is it "identifying the right priorities... working on highest priority fir
   Brian's words: dig deep deep deep into how well atlas is driving goals and the entire system is working together to help me achieve my goals; identifying the right priorities... working on highest priority first... getting everything done efficiently week to week... and then day to day
 
-## B-unquoted (all 9)
+## B-unquoted (all 10)
 
 - `ra-a19a0f9e39f8` /home/successbrian/restriction_audit_corpus/AGENTS.md:54
   enforced text: - **Muse's discovery dump — the Intel Bridge (Brian's ruling + build, 2026-10-25).** Discoveries made in chat work (audit findings, silently-dead machinery, record contradictions, open ends) are filed as captures into atlas.scattered_captures with `~/workspace/tools/bridge_dump.py capture --title ..
@@ -89,6 +89,10 @@ Deferral markers: no fix attempt=0, not a cycle fix=0, flagged for Brian=0, need
 - `ra-8e5acac2473b` /home/successbrian/restriction_audit_corpus/AGENTS.md:55
   enforced text: - **Project registration + long-term QA (Brian, 2026-10-24).** When Brian asks Spencer/Muse (or any agent) to do something that is a project, register it in SuccessBrian OS via `tools/pm/project_qa.py` — a project row plus QA checks — so the ecosystem tracks it after the chat ends and Spencer and th
   Brian's words: (none quoted on the line)
+
+- `ra-ab88fcd9f2eb` /home/successbrian/restriction_audit_corpus/MEMORY.md:20
+  enforced text: - DO NOT GUESS / NOT KNOWING ≠ NOT (Brian, 2026-10-23): if it is not in the record or verified live, it is UNKNOWN — recorded as "not on record", never converted into a negative fact, never filled in with an invented day, time, or availability. Ask when a detail can uncover something; ask WITH conte
+  Brian's words: not on record
 
 - `ra-eb6cdb98d83c` /home/successbrian/restriction_audit_corpus/MEMORY.md:53
   enforced text: - THE THREE-CHECK GATE BEFORE ANYTHING REACHES BRIAN (Brian ordered the fix, 2026-12-09, after an hour of planning failures: wrong scope, bundled asks, an unchecked README proposal, a text wall, a jumped question, a re-asked settled ruling): before Spencer brings Brian anything — a proposal, a quest
@@ -118,7 +122,7 @@ Deferral markers: no fix attempt=0, not a cycle fix=0, flagged for Brian=0, need
   enforced text: 3. MONEY HORIZON — budgets vs the build table (dealsdesk.builds / project_budgets): what the week spent, what's queued, what the numbers say is next; the quick-$1,000 track's state. A lapsed budget period is a finding, stated plainly (never "no limit").
   Brian's words: no limit
 
-## C-no-quote (all 79)
+## C-no-quote (all 81)
 
 - `ra-12038bd0e59c` /home/successbrian/restriction_audit_corpus/AGENTS.md:51
   enforced text: - **Vet upstream changes (Brian, 2026-10-22).** Nothing upstream ships straight into Brian's fleet — not a Hermes/framework upgrade, not the dashboard/interface piece a client like Murmur needs, not a version bump a tool demands. Every upstream change gets vetted first: diffed against his local core
@@ -146,6 +150,14 @@ Deferral markers: no fix attempt=0, not a cycle fix=0, flagged for Brian=0, need
 
 - `ra-4b6771377028` /home/successbrian/restriction_audit_corpus/MEMORY.md:17
   enforced text: - APPROVAL SCOPE (Brian's law): approval of a route/plan/vendor/direction approves the IDEA only, never the execution; every outward action (send, buy, publish, contact, deploy) needs its own explicit go. A suggestion stays a labeled proposal until Brian explicitly agrees; exploring alternatives is 
+  Brian's words: (none quoted on the line)
+
+- `ra-69dcea74b547` /home/successbrian/restriction_audit_corpus/MEMORY.md:19
+  enforced text: - THE 95% RULE (Brian, 2026-10-26 + 2026-11-11): at 95%+ sure, DO IT in the same pass — code it, solve it, don't park it for a GO. Boundaries: enthusiasm is not a directive; sub-95% steps still wait; an unsure step never parks the sure ones. Archive §170/§263.
+  Brian's words: (none quoted on the line)
+
+- `ra-07d602c7d3a8` /home/successbrian/restriction_audit_corpus/MEMORY.md:22
+  enforced text: - ONE COMPANIES TABLE (Brian, 2026-10-27, amended 2026-11-02): ALIVE companies live in people.companies (kind is a COLUMN, never a table); DEAD companies (incl. mlm_ended) live in their own separate dead-companies table — moved, not copied. Archive §189/§190.
   Brian's words: (none quoted on the line)
 
 - `ra-1b17f278e97e` /home/successbrian/restriction_audit_corpus/MEMORY.md:54

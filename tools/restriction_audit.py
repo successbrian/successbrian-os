@@ -132,20 +132,75 @@ def census(rows, deferrals):
             "generated": date.today().isoformat()}
 
 
-def ratification_md(rows, cen, limit=40):
+FINAL_FLAG_CLASSES = ("B-widened", "B-unquoted", "C-no-quote",
+                      "R-reverse")
+
+
+def final_classes():
+    """{clause_id: final class} from landed Einstein verdicts (B55
+    piece 55). ERROR verdicts are not final classes and never count."""
+    out = {}
+    f = STATE_DIR / "classify_results.jsonl"
+    if f.is_file():
+        for line in f.read_text().splitlines():
+            if not line.strip():
+                continue
+            rec = json.loads(line)
+            if rec.get("class") and rec["class"] != "ERROR":
+                out[rec["id"]] = rec["class"]
+    return out
+
+
+def ratification_md(rows, cen, limit=40, final=None):
     cands = [r for r in rows if r["pre_class"] == "C-no-quote-candidate"]
+    final = final or {}
+    matched = {r["id"]: final[r["id"]] for r in rows if r["id"] in final}
+    by_final = {}
+    for cls in matched.values():
+        by_final[cls] = by_final.get(cls, 0) + 1
+    unclassified = len(rows) - len(matched)
+    if matched:
+        intro = ("Weekly list (Brian 2026-11-28 11:19). Final classes "
+                 "are the Einstein-or-better judgment pass; flagged "
+                 "classes are listed in full below. Keep/strike is "
+                 "Brian's — this file edits nothing.")
+    else:
+        intro = ("Weekly list (Brian 2026-11-28 11:19). Deterministic "
+                 "pre-classes only; final A/B/C/R judgment is the "
+                 "Einstein-or-better pass. Keep/strike is Brian's — "
+                 "this file edits nothing.")
     lines = [
         f"# Restriction ratification list — {cen['generated']}",
         "",
-        "Weekly list (Brian 2026-11-28 11:19). Deterministic pre-classes "
-        "only; final A/B/C/R judgment is the Einstein-or-better pass. "
-        "Keep/strike is Brian's — this file edits nothing.",
+        intro,
         "",
         f"Clauses: {cen['total_clauses']}  by pre-class: "
         + ", ".join(f"{k}={v}" for k, v in sorted(cen['by_pre_class'].items())),
+    ]
+    if matched:
+        lines.append(
+            f"Final classes ({len(matched)} of {len(rows)} classified, "
+            f"{unclassified} unclassified): "
+            + ", ".join(f"{k}={v}" for k, v in sorted(by_final.items())))
+    lines += [
         "Deferral markers: "
         + ", ".join(f"{k}={v}" for k, v in cen['deferral_markers'].items()),
         "",
+    ]
+    if matched:
+        for cls in FINAL_FLAG_CLASSES:
+            flagged = [r for r in rows if matched.get(r["id"]) == cls]
+            if not flagged:
+                continue
+            lines += [f"## {cls} (all {len(flagged)})", ""]
+            for r in flagged:
+                words = ("; ".join(r["quotes"]) if r["quotes"]
+                         else "(none quoted on the line)")
+                lines += [f"- `{r['id']}` {r['source']}:{r['line']}",
+                          f"  enforced text: {r['text'][:300]}",
+                          f"  Brian's words: {words[:300]}", ""]
+        return "\n".join(lines) + "\n"
+    lines += [
         f"## C-no-quote candidates (showing {min(limit, len(cands))} "
         f"of {len(cands)})",
         "",
@@ -282,10 +337,16 @@ def lyra_report(cen):
              f"(A-quoted={by.get('A-quoted', 0)}, "
              f"B-labeled={by.get('B-labeled', 0)}, "
              f"C-no-quote-candidate={by.get('C-no-quote-candidate', 0)})")
-    body = ("ratification list: tools/restriction_audit/ratification/"
-            "LATEST.md; final A/B/C/R classification still owed "
-            "(Einstein-or-better pass); capture filing stays off "
-            "until classification filtering lands")
+    fin = cen.get("final_classes") or {}
+    if fin:
+        body = ("ratification list: tools/restriction_audit/ratification/"
+                "LATEST.md; final classes " +
+                ", ".join(f"{k}={v}" for k, v in sorted(fin.items())) +
+                f"; unclassified={cen.get('unclassified', 0)}")
+    else:
+        body = ("ratification list: tools/restriction_audit/ratification/"
+                "LATEST.md; final A/B/C/R classification still owed "
+                "(Einstein-or-better pass)")
     return title, body
 
 
@@ -332,7 +393,15 @@ def run_sweep(paths, log_paths, do_captures, capture_limit,
     (STATE_DIR / "census.json").write_text(json.dumps(cen, indent=1))
     (STATE_DIR / "clauses.jsonl").write_text(
         "\n".join(json.dumps(r) for r in rows) + ("\n" if rows else ""))
-    md = ratification_md(rows, cen)
+    final = final_classes()
+    cen["final_classes"] = {}
+    for r in rows:
+        if r["id"] in final:
+            cls = final[r["id"]]
+            cen["final_classes"][cls] = cen["final_classes"].get(cls, 0) + 1
+    cen["unclassified"] = len(rows) - sum(cen["final_classes"].values())
+    md = ratification_md(rows, cen, final=final)
+    (STATE_DIR / "census.json").write_text(json.dumps(cen, indent=1))
     dated = RATIFY_DIR / f"ratification-{cen['generated']}.md"
     dated.write_text(md)
     (RATIFY_DIR / "LATEST.md").write_text(md)
@@ -723,6 +792,16 @@ def selftest():
         assert [r["id"] for r, _ in flags] == [rows[0]["id"]], flags
         assert classify_flag_rows(
             rows, landed, {rows[0]["id"]}) == []
+        # ratification with final classes (B55 piece 55): flagged
+        # classes listed in full, counts + unclassified honest
+        fmd = ratification_md(rows, cen, final={
+            rows[0]["id"]: "B-widened", rows[2]["id"]: "C-no-quote"})
+        assert "Final classes (2 of 3 classified, 1 unclassified)" in fmd
+        assert "B-widened=1" in fmd and "C-no-quote=1" in fmd
+        assert "## B-widened (all 1)" in fmd
+        assert "## C-no-quote (all 1)" in fmd
+        assert "cold" in fmd  # Brian's quoted words shown for B-widened
+        assert "C-no-quote candidates" not in fmd
     print("RESTRICTION_AUDIT_SELFTEST_OK")
     return 0
 

@@ -3,7 +3,7 @@
 Weekly list (Brian 2026-11-28 11:19). Final classes are the Einstein-or-better judgment pass; flagged classes are listed in full below. Keep/strike is Brian's — this file edits nothing.
 
 Clauses: 171  by pre-class: A-quoted=82, C-no-quote-candidate=89
-Final classes (154 of 171 classified, 17 unclassified): A-supported=48, B-unquoted=9, B-widened=19, C-no-quote=78
+Final classes (159 of 171 classified, 12 unclassified): A-supported=51, B-unquoted=9, B-widened=19, C-no-quote=80
 Deferral markers: no fix attempt=0, not a cycle fix=0, flagged for Brian=0, needs Brian to decide=0, parked for Brian=0
 
 ## B-widened (all 19)
@@ -122,7 +122,7 @@ Deferral markers: no fix attempt=0, not a cycle fix=0, flagged for Brian=0, need
   enforced text: 3. MONEY HORIZON — budgets vs the build table (dealsdesk.builds / project_budgets): what the week spent, what's queued, what the numbers say is next; the quick-$1,000 track's state. A lapsed budget period is a finding, stated plainly (never "no limit").
   Brian's words: no limit
 
-## C-no-quote (all 78)
+## C-no-quote (all 80)
 
 - `ra-12038bd0e59c` /home/successbrian/restriction_audit_corpus/AGENTS.md:51
   enforced text: - **Vet upstream changes (Brian, 2026-10-22).** Nothing upstream ships straight into Brian's fleet — not a Hermes/framework upgrade, not the dashboard/interface piece a client like Murmur needs, not a version bump a tool demands. Every upstream change gets vetted first: diffed against his local core
@@ -154,6 +154,14 @@ Deferral markers: no fix attempt=0, not a cycle fix=0, flagged for Brian=0, need
 
 - `ra-deb1f216d150` /home/successbrian/restriction_audit_corpus/MEMORY.md:18
   enforced text: - THE 95% RULE (Brian, 2026-10-26 + 2026-11-11): at 95%+ sure, DO IT in the same pass — code it, solve it, don't park it for a GO. Boundaries: enthusiasm is not a directive; sub-95% steps still wait; an unsure step never parks the sure ones. Archive §170/§263.
+  Brian's words: (none quoted on the line)
+
+- `ra-f66c44b9cd1a` /home/successbrian/restriction_audit_corpus/MEMORY.md:21
+  enforced text: - ONE COMPANIES TABLE (Brian, 2026-10-27, amended 2026-11-02): ALIVE companies live in people.companies (kind is a COLUMN, never a table); DEAD companies (incl. mlm_ended) live in their own separate dead-companies table — moved, not copied. Archive §189/§190.
+  Brian's words: (none quoted on the line)
+
+- `ra-c376527b0a34` /home/successbrian/restriction_audit_corpus/MEMORY.md:26
+  enforced text: - RULES vs DESIGNS (Brian, 2026-11-20): RULES bind until Brian changes them; DESIGNS are snapshots under then-current knowledge — re-derived when knowledge changes, never obeyed as fences, never called rulings. Extracted/historical records carry an ERA STAMP (2026-12-06): superseded-era doctrine is 
   Brian's words: (none quoted on the line)
 
 - `ra-77e9c5fb6f4f` /home/successbrian/restriction_audit_corpus/cron.d/daily/ai-bubble-weekly-check__daily@09:42:32_user_current.md:19

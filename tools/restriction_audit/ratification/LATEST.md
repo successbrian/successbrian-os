@@ -3,10 +3,10 @@
 Weekly list (Brian 2026-11-28 11:19). Final classes are the Einstein-or-better judgment pass; flagged classes are listed in full below. Keep/strike is Brian's — this file edits nothing.
 
 Clauses: 171  by pre-class: A-quoted=82, C-no-quote-candidate=89
-Final classes (144 of 171 classified, 27 unclassified): A-supported=45, B-unquoted=8, B-widened=16, C-no-quote=75
+Final classes (149 of 171 classified, 22 unclassified): A-supported=47, B-unquoted=8, B-widened=18, C-no-quote=76
 Deferral markers: no fix attempt=0, not a cycle fix=0, flagged for Brian=0, needs Brian to decide=0, parked for Brian=0
 
-## B-widened (all 16)
+## B-widened (all 18)
 
 - `ra-c2ebaa98f8e8` /home/successbrian/restriction_audit_corpus/AGENTS.md:17
   enforced text: - **"Deep dig" defined (Brian, 2026-11-28: "deep dig means review what exists and what is documented"):** a deep dig is a review of what EXISTS and what is DOCUMENTED — the actual records, files, tables, and docs in Brian's ecosystem — not fresh invention, web assumption, or reconstructed memory. Ev
@@ -47,6 +47,14 @@ Deferral markers: no fix attempt=0, not a cycle fix=0, flagged for Brian=0, need
 - `ra-41395f318308` /home/successbrian/restriction_audit_corpus/AGENTS.md:122
   enforced text: - **ONE TALK LIST, NEVER RENUMBERED (Brian, 2026-12-10 22:07 CST: "SuccessBrian OS needs to clearly tell you what we need to talk about day to day. you had given me a good list, then you got all confused as hell"):** SBOS renders ONE canonical daily talk list by code — alpha `tools/talk_list.py` → `
   Brian's words: SuccessBrian OS needs to clearly tell you what we need to talk about day to day. you had given me a good list, then you got all confused as hell; none
+
+- `ra-dadba8b1e61f` /home/successbrian/restriction_audit_corpus/MEMORY.md:8
+  enforced text: - TERESIA'S MUSE + SHARED BRAIN (Brian, 2026-12-06): TWO layers — (1) every person has their very own private brain, (2) together all members share ONE common brain (knowledge only — shared work/decisions NOT assumed). Entries enter the common brain only by explicit promotion, with author/owner/date
+  Brian's words: I don't want everyone joining MY tailscale; planning out a team brain is official
+
+- `ra-45b30743d752` /home/successbrian/restriction_audit_corpus/MEMORY.md:10
+  enforced text: - MEGHAN — HOW SHE WORKS (Brian, 2026-12-06; updated 2026-12-10): NO TOOLS — she only outputs decisions, tasks requesting things be brought to her table, and projects opened for research; workers/the system fetch, research, execute. MAX 5 ACTIVE PROJECTS, reviewed every heartbeat, one-out-one-in (ur
+  Brian's words: should be python code
 
 - `ra-e7bd8ba3c7be` /home/successbrian/restriction_audit_corpus/cron.d/daily/friend-vetting-daily-10__daily@09:41:00_user_current.md:17
   enforced text: Run one daily round of Brian Lathe's friend mapping & vetting program across THREE platforms: 10 Facebook friends + 10 Instagram following + 10 Threads following. Brian ordered the Facebook program on 2026-10-21 and expanded it to Instagram and Threads the same day: map and vet his people, 10 a day 
@@ -106,7 +114,7 @@ Deferral markers: no fix attempt=0, not a cycle fix=0, flagged for Brian=0, need
   enforced text: 3. MONEY HORIZON — budgets vs the build table (dealsdesk.builds / project_budgets): what the week spent, what's queued, what the numbers say is next; the quick-$1,000 track's state. A lapsed budget period is a finding, stated plainly (never "no limit").
   Brian's words: no limit
 
-## C-no-quote (all 75)
+## C-no-quote (all 76)
 
 - `ra-12038bd0e59c` /home/successbrian/restriction_audit_corpus/AGENTS.md:51
   enforced text: - **Vet upstream changes (Brian, 2026-10-22).** Nothing upstream ships straight into Brian's fleet — not a Hermes/framework upgrade, not the dashboard/interface piece a client like Murmur needs, not a version bump a tool demands. Every upstream change gets vetted first: diffed against his local core
@@ -126,6 +134,10 @@ Deferral markers: no fix attempt=0, not a cycle fix=0, flagged for Brian=0, need
 
 - `ra-a49e39ef18cc` /home/successbrian/restriction_audit_corpus/AGENTS.md:120
   enforced text: - **Ecosystem growth check runs on EVERY chat with Brian (his order, 2026-12-05 09:09 CST):** codified as the custom skill `ecosystem_growth` (~/workspace/custom-skills/ecosystem_growth/SKILL.md) — seven checks per chat: capture+encode in the same pass; placement at the Maybe Rule bar; WIRING (PM re
+  Brian's words: (none quoted on the line)
+
+- `ra-f44f66569c48` /home/successbrian/restriction_audit_corpus/MEMORY.md:11
+  enforced text: - MEGHAN'S 7 PACKET KINDS (approved 2026-12-06): (1) strategy/priority calls; (2) cross-desk conflicts and Altair escalations (Board advises, she decides); (3) stalled big things; (4) Wednesday punch-list candidates; (5) hidden obligations; (6) follow-through on her own decisions (exceptions only re
   Brian's words: (none quoted on the line)
 
 - `ra-77e9c5fb6f4f` /home/successbrian/restriction_audit_corpus/cron.d/daily/ai-bubble-weekly-check__daily@09:42:32_user_current.md:19

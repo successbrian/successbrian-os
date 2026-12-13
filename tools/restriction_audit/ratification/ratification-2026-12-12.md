@@ -3,10 +3,10 @@
 Weekly list (Brian 2026-11-28 11:19). Final classes are the Einstein-or-better judgment pass; flagged classes are listed in full below. Keep/strike is Brian's — this file edits nothing.
 
 Clauses: 171  by pre-class: A-quoted=82, C-no-quote-candidate=89
-Final classes (164 of 171 classified, 7 unclassified): A-supported=52, B-unquoted=9, B-widened=19, C-no-quote=84
+Final classes (169 of 171 classified, 2 unclassified): A-supported=53, B-unquoted=10, B-widened=20, C-no-quote=86
 Deferral markers: no fix attempt=0, not a cycle fix=0, flagged for Brian=0, needs Brian to decide=0, parked for Brian=0
 
-## B-widened (all 19)
+## B-widened (all 20)
 
 - `ra-c2ebaa98f8e8` /home/successbrian/restriction_audit_corpus/AGENTS.md:17
   enforced text: - **"Deep dig" defined (Brian, 2026-11-28: "deep dig means review what exists and what is documented"):** a deep dig is a review of what EXISTS and what is DOCUMENTED — the actual records, files, tables, and docs in Brian's ecosystem — not fresh invention, web assumption, or reconstructed memory. Ev
@@ -60,6 +60,10 @@ Deferral markers: no fix attempt=0, not a cycle fix=0, flagged for Brian=0, need
   enforced text: - GRAPH, NOT A TREE (Brian, 2026-10-23): people/relationships/networks are a graph — nodes with multiple typed edges, no single hierarchy; a sponsor line is one path, never the whole structure. "Oliabo is important but doesn't define life." ASSETS ARE NOT PROGRAMS (Brian, 2026-10-27): every blog/sit
   Brian's words: Oliabo is important but doesn't define life.
 
+- `ra-9d27b7be5a50` /home/successbrian/restriction_audit_corpus/MEMORY.md:42
+  enforced text: - SBOS TOP-LEVEL PILLARS (walked through with Brian, 2026-12-08 evening): NINE top levels — (1) GOALS in Atlas (the goal manager/graph); (2) INCOME STREAMS in the income_streams register (businesses + monthly values + snapshots); (3) PEOPLE — the Rolodex, which Brian defined this night as the people
+  Brian's words: probably top level
+
 - `ra-e7bd8ba3c7be` /home/successbrian/restriction_audit_corpus/cron.d/daily/friend-vetting-daily-10__daily@09:41:00_user_current.md:17
   enforced text: Run one daily round of Brian Lathe's friend mapping & vetting program across THREE platforms: 10 Facebook friends + 10 Instagram following + 10 Threads following. Brian ordered the Facebook program on 2026-10-21 and expanded it to Instagram and Threads the same day: map and vet his people, 10 a day 
   Brian's words: i dont need to unfollow people on instagram. to my knowledge, there isn't a limit of people who we can follow or be followed by
@@ -84,7 +88,7 @@ Deferral markers: no fix attempt=0, not a cycle fix=0, flagged for Brian=0, need
   enforced text: 2. THE DEEP LOOK — ATLAS AND THE WHOLE MACHINE (Brian, 2026-11-09 23:37 CST: "dig deep deep deep into how well atlas is driving goals and the entire system is working together to help me achieve my goals"; extended 23:38 CST: is it "identifying the right priorities... working on highest priority fir
   Brian's words: dig deep deep deep into how well atlas is driving goals and the entire system is working together to help me achieve my goals; identifying the right priorities... working on highest priority first... getting everything done efficiently week to week... and then day to day
 
-## B-unquoted (all 9)
+## B-unquoted (all 10)
 
 - `ra-a19a0f9e39f8` /home/successbrian/restriction_audit_corpus/AGENTS.md:54
   enforced text: - **Muse's discovery dump — the Intel Bridge (Brian's ruling + build, 2026-10-25).** Discoveries made in chat work (audit findings, silently-dead machinery, record contradictions, open ends) are filed as captures into atlas.scattered_captures with `~/workspace/tools/bridge_dump.py capture --title ..
@@ -97,6 +101,10 @@ Deferral markers: no fix attempt=0, not a cycle fix=0, flagged for Brian=0, need
 - `ra-1c4ff90752ef` /home/successbrian/restriction_audit_corpus/MEMORY.md:19
   enforced text: - DO NOT GUESS / NOT KNOWING ≠ NOT (Brian, 2026-10-23): if it is not in the record or verified live, it is UNKNOWN — recorded as "not on record", never converted into a negative fact, never filled in with an invented day, time, or availability. Ask when a detail can uncover something; ask WITH conte
   Brian's words: not on record
+
+- `ra-f8aba15532f0` /home/successbrian/restriction_audit_corpus/MEMORY.md:52
+  enforced text: - THE THREE-CHECK GATE BEFORE ANYTHING REACHES BRIAN (Brian ordered the fix, 2026-12-09, after an hour of planning failures: wrong scope, bundled asks, an unchecked README proposal, a text wall, a jumped question, a re-asked settled ruling): before Spencer brings Brian anything — a proposal, a quest
+  Brian's words: (none quoted on the line)
 
 - `ra-c21360ad42c2` /home/successbrian/restriction_audit_corpus/cron.d/daily/ai-bubble-weekly-check__daily@09:42:32_user_current.md:17
   enforced text: Daily check of Brian's AI Bubble Graph (successbrian_os.ai_bubble_* tables in ecosystem_central on k11-alpha, reached via ssh -F ~/workspace/k11-upgrade/ssh_config k11 "psql -d ecosystem_central ..."). Brian approved the original weekly job 2026-11-01; on 2026-11-22 he widened it to the FULL intake 
@@ -122,7 +130,7 @@ Deferral markers: no fix attempt=0, not a cycle fix=0, flagged for Brian=0, need
   enforced text: 3. MONEY HORIZON — budgets vs the build table (dealsdesk.builds / project_budgets): what the week spent, what's queued, what the numbers say is next; the quick-$1,000 track's state. A lapsed budget period is a finding, stated plainly (never "no limit").
   Brian's words: no limit
 
-## C-no-quote (all 84)
+## C-no-quote (all 86)
 
 - `ra-12038bd0e59c` /home/successbrian/restriction_audit_corpus/AGENTS.md:51
   enforced text: - **Vet upstream changes (Brian, 2026-10-22).** Nothing upstream ships straight into Brian's fleet — not a Hermes/framework upgrade, not the dashboard/interface piece a client like Murmur needs, not a version bump a tool demands. Every upstream change gets vetted first: diffed against his local core
@@ -178,6 +186,14 @@ Deferral markers: no fix attempt=0, not a cycle fix=0, flagged for Brian=0, need
 
 - `ra-60ed14d0cf88` /home/successbrian/restriction_audit_corpus/MEMORY.md:36
   enforced text: - NOTHING WAITS ON BRIAN (Brian, 2026-12-08 evening): the ecosystem solves problems itself and never sits waiting on Brian; Altair is the one who notices when something is parked waiting on Brian and flags it. (Open at the time: whether Altair's flag yet moves the ecosystem — early finding was it do
+  Brian's words: (none quoted on the line)
+
+- `ra-fff498d28984` /home/successbrian/restriction_audit_corpus/MEMORY.md:39
+  enforced text: - DEEP DIG, DEFINED (Brian, 2026-11-28): a deep dig reviews what EXISTS and what is DOCUMENTED — every claim traces to an existing artifact; what isn't documented is reported as not documented. Sequence: dig → review discrepancies → external look (incl. WHAT OTHERS ARE SAYING, source quality graded)
+  Brian's words: is this relevant to gaming or AI?
+
+- `ra-b108503103aa` /home/successbrian/restriction_audit_corpus/MEMORY.md:53
+  enforced text: - NEVER RE-ASK A SETTLED RULING WITHOUT NEW EVIDENCE FIRST (Brian, 2026-12-09): settled stays settled and is never put back to Brian as a fresh question. If Spencer believes a settled thing should change, he FIRST lays out the really good reasons / new evidence that changed his mind, in plain words 
   Brian's words: (none quoted on the line)
 
 - `ra-77e9c5fb6f4f` /home/successbrian/restriction_audit_corpus/cron.d/daily/ai-bubble-weekly-check__daily@09:42:32_user_current.md:19

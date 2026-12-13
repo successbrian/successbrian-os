@@ -3,10 +3,10 @@
 Weekly list (Brian 2026-11-28 11:19). Final classes are the Einstein-or-better judgment pass; flagged classes are listed in full below. Keep/strike is Brian's — this file edits nothing.
 
 Clauses: 171  by pre-class: A-quoted=82, C-no-quote-candidate=89
-Final classes (159 of 171 classified, 12 unclassified): A-supported=50, B-unquoted=10, B-widened=18, C-no-quote=81
+Final classes (144 of 171 classified, 27 unclassified): A-supported=45, B-unquoted=8, B-widened=16, C-no-quote=75
 Deferral markers: no fix attempt=0, not a cycle fix=0, flagged for Brian=0, needs Brian to decide=0, parked for Brian=0
 
-## B-widened (all 18)
+## B-widened (all 16)
 
 - `ra-c2ebaa98f8e8` /home/successbrian/restriction_audit_corpus/AGENTS.md:17
   enforced text: - **"Deep dig" defined (Brian, 2026-11-28: "deep dig means review what exists and what is documented"):** a deep dig is a review of what EXISTS and what is DOCUMENTED — the actual records, files, tables, and docs in Brian's ecosystem — not fresh invention, web assumption, or reconstructed memory. Ev
@@ -48,14 +48,6 @@ Deferral markers: no fix attempt=0, not a cycle fix=0, flagged for Brian=0, need
   enforced text: - **ONE TALK LIST, NEVER RENUMBERED (Brian, 2026-12-10 22:07 CST: "SuccessBrian OS needs to clearly tell you what we need to talk about day to day. you had given me a good list, then you got all confused as hell"):** SBOS renders ONE canonical daily talk list by code — alpha `tools/talk_list.py` → `
   Brian's words: SuccessBrian OS needs to clearly tell you what we need to talk about day to day. you had given me a good list, then you got all confused as hell; none
 
-- `ra-91eccc0450de` /home/successbrian/restriction_audit_corpus/MEMORY.md:9
-  enforced text: - TERESIA'S MUSE + SHARED BRAIN (Brian, 2026-12-06): TWO layers — (1) every person has their very own private brain, (2) together all members share ONE common brain (knowledge only — shared work/decisions NOT assumed). Entries enter the common brain only by explicit promotion, with author/owner/date
-  Brian's words: I don't want everyone joining MY tailscale; planning out a team brain is official
-
-- `ra-9ea1fea60983` /home/successbrian/restriction_audit_corpus/MEMORY.md:11
-  enforced text: - MEGHAN — HOW SHE WORKS (Brian, 2026-12-06; updated 2026-12-10): NO TOOLS — she only outputs decisions, tasks requesting things be brought to her table, and projects opened for research; workers/the system fetch, research, execute. MAX 5 ACTIVE PROJECTS, reviewed every heartbeat, one-out-one-in (ur
-  Brian's words: should be python code
-
 - `ra-e7bd8ba3c7be` /home/successbrian/restriction_audit_corpus/cron.d/daily/friend-vetting-daily-10__daily@09:41:00_user_current.md:17
   enforced text: Run one daily round of Brian Lathe's friend mapping & vetting program across THREE platforms: 10 Facebook friends + 10 Instagram following + 10 Threads following. Brian ordered the Facebook program on 2026-10-21 and expanded it to Instagram and Threads the same day: map and vet his people, 10 a day 
   Brian's words: i dont need to unfollow people on instagram. to my knowledge, there isn't a limit of people who we can follow or be followed by
@@ -80,7 +72,7 @@ Deferral markers: no fix attempt=0, not a cycle fix=0, flagged for Brian=0, need
   enforced text: 2. THE DEEP LOOK — ATLAS AND THE WHOLE MACHINE (Brian, 2026-11-09 23:37 CST: "dig deep deep deep into how well atlas is driving goals and the entire system is working together to help me achieve my goals"; extended 23:38 CST: is it "identifying the right priorities... working on highest priority fir
   Brian's words: dig deep deep deep into how well atlas is driving goals and the entire system is working together to help me achieve my goals; identifying the right priorities... working on highest priority first... getting everything done efficiently week to week... and then day to day
 
-## B-unquoted (all 10)
+## B-unquoted (all 8)
 
 - `ra-a19a0f9e39f8` /home/successbrian/restriction_audit_corpus/AGENTS.md:54
   enforced text: - **Muse's discovery dump — the Intel Bridge (Brian's ruling + build, 2026-10-25).** Discoveries made in chat work (audit findings, silently-dead machinery, record contradictions, open ends) are filed as captures into atlas.scattered_captures with `~/workspace/tools/bridge_dump.py capture --title ..
@@ -88,14 +80,6 @@ Deferral markers: no fix attempt=0, not a cycle fix=0, flagged for Brian=0, need
 
 - `ra-8e5acac2473b` /home/successbrian/restriction_audit_corpus/AGENTS.md:55
   enforced text: - **Project registration + long-term QA (Brian, 2026-10-24).** When Brian asks Spencer/Muse (or any agent) to do something that is a project, register it in SuccessBrian OS via `tools/pm/project_qa.py` — a project row plus QA checks — so the ecosystem tracks it after the chat ends and Spencer and th
-  Brian's words: (none quoted on the line)
-
-- `ra-ab88fcd9f2eb` /home/successbrian/restriction_audit_corpus/MEMORY.md:20
-  enforced text: - DO NOT GUESS / NOT KNOWING ≠ NOT (Brian, 2026-10-23): if it is not in the record or verified live, it is UNKNOWN — recorded as "not on record", never converted into a negative fact, never filled in with an invented day, time, or availability. Ask when a detail can uncover something; ask WITH conte
-  Brian's words: not on record
-
-- `ra-eb6cdb98d83c` /home/successbrian/restriction_audit_corpus/MEMORY.md:53
-  enforced text: - THE THREE-CHECK GATE BEFORE ANYTHING REACHES BRIAN (Brian ordered the fix, 2026-12-09, after an hour of planning failures: wrong scope, bundled asks, an unchecked README proposal, a text wall, a jumped question, a re-asked settled ruling): before Spencer brings Brian anything — a proposal, a quest
   Brian's words: (none quoted on the line)
 
 - `ra-c21360ad42c2` /home/successbrian/restriction_audit_corpus/cron.d/daily/ai-bubble-weekly-check__daily@09:42:32_user_current.md:17
@@ -122,7 +106,7 @@ Deferral markers: no fix attempt=0, not a cycle fix=0, flagged for Brian=0, need
   enforced text: 3. MONEY HORIZON — budgets vs the build table (dealsdesk.builds / project_budgets): what the week spent, what's queued, what the numbers say is next; the quick-$1,000 track's state. A lapsed budget period is a finding, stated plainly (never "no limit").
   Brian's words: no limit
 
-## C-no-quote (all 81)
+## C-no-quote (all 75)
 
 - `ra-12038bd0e59c` /home/successbrian/restriction_audit_corpus/AGENTS.md:51
   enforced text: - **Vet upstream changes (Brian, 2026-10-22).** Nothing upstream ships straight into Brian's fleet — not a Hermes/framework upgrade, not the dashboard/interface piece a client like Murmur needs, not a version bump a tool demands. Every upstream change gets vetted first: diffed against his local core
@@ -142,30 +126,6 @@ Deferral markers: no fix attempt=0, not a cycle fix=0, flagged for Brian=0, need
 
 - `ra-a49e39ef18cc` /home/successbrian/restriction_audit_corpus/AGENTS.md:120
   enforced text: - **Ecosystem growth check runs on EVERY chat with Brian (his order, 2026-12-05 09:09 CST):** codified as the custom skill `ecosystem_growth` (~/workspace/custom-skills/ecosystem_growth/SKILL.md) — seven checks per chat: capture+encode in the same pass; placement at the Maybe Rule bar; WIRING (PM re
-  Brian's words: (none quoted on the line)
-
-- `ra-f4ba8045a0db` /home/successbrian/restriction_audit_corpus/MEMORY.md:12
-  enforced text: - MEGHAN'S 7 PACKET KINDS (approved 2026-12-06): (1) strategy/priority calls; (2) cross-desk conflicts and Altair escalations (Board advises, she decides); (3) stalled big things; (4) Wednesday punch-list candidates; (5) hidden obligations; (6) follow-through on her own decisions (exceptions only re
-  Brian's words: (none quoted on the line)
-
-- `ra-4b6771377028` /home/successbrian/restriction_audit_corpus/MEMORY.md:17
-  enforced text: - APPROVAL SCOPE (Brian's law): approval of a route/plan/vendor/direction approves the IDEA only, never the execution; every outward action (send, buy, publish, contact, deploy) needs its own explicit go. A suggestion stays a labeled proposal until Brian explicitly agrees; exploring alternatives is 
-  Brian's words: (none quoted on the line)
-
-- `ra-69dcea74b547` /home/successbrian/restriction_audit_corpus/MEMORY.md:19
-  enforced text: - THE 95% RULE (Brian, 2026-10-26 + 2026-11-11): at 95%+ sure, DO IT in the same pass — code it, solve it, don't park it for a GO. Boundaries: enthusiasm is not a directive; sub-95% steps still wait; an unsure step never parks the sure ones. Archive §170/§263.
-  Brian's words: (none quoted on the line)
-
-- `ra-07d602c7d3a8` /home/successbrian/restriction_audit_corpus/MEMORY.md:22
-  enforced text: - ONE COMPANIES TABLE (Brian, 2026-10-27, amended 2026-11-02): ALIVE companies live in people.companies (kind is a COLUMN, never a table); DEAD companies (incl. mlm_ended) live in their own separate dead-companies table — moved, not copied. Archive §189/§190.
-  Brian's words: (none quoted on the line)
-
-- `ra-1b17f278e97e` /home/successbrian/restriction_audit_corpus/MEMORY.md:54
-  enforced text: - NEVER RE-ASK A SETTLED RULING WITHOUT NEW EVIDENCE FIRST (Brian, 2026-12-09): settled stays settled and is never put back to Brian as a fresh question. If Spencer believes a settled thing should change, he FIRST lays out the really good reasons / new evidence that changed his mind, in plain words 
-  Brian's words: (none quoted on the line)
-
-- `ra-fda369354860` /home/successbrian/restriction_audit_corpus/MEMORY.md:55
-  enforced text: - Escalation to Brian is NEVER a first move — the system works the issue several times, trying many things, first. Brian sorts only the unsortable, case by case. Issues come through CHAT (Altair/Spencer), never as a silent file or dashboard.
   Brian's words: (none quoted on the line)
 
 - `ra-77e9c5fb6f4f` /home/successbrian/restriction_audit_corpus/cron.d/daily/ai-bubble-weekly-check__daily@09:42:32_user_current.md:19

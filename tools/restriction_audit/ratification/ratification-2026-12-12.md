@@ -3,7 +3,7 @@
 Weekly list (Brian 2026-11-28 11:19). Final classes are the Einstein-or-better judgment pass; flagged classes are listed in full below. Keep/strike is Brian's — this file edits nothing.
 
 Clauses: 171  by pre-class: A-quoted=82, C-no-quote-candidate=89
-Final classes (152 of 171 classified, 19 unclassified): A-supported=47, B-unquoted=9, B-widened=18, C-no-quote=78
+Final classes (154 of 171 classified, 17 unclassified): A-supported=48, B-unquoted=9, B-widened=18, C-no-quote=79
 Deferral markers: no fix attempt=0, not a cycle fix=0, flagged for Brian=0, needs Brian to decide=0, parked for Brian=0
 
 ## B-widened (all 18)
@@ -118,7 +118,7 @@ Deferral markers: no fix attempt=0, not a cycle fix=0, flagged for Brian=0, need
   enforced text: 3. MONEY HORIZON — budgets vs the build table (dealsdesk.builds / project_budgets): what the week spent, what's queued, what the numbers say is next; the quick-$1,000 track's state. A lapsed budget period is a finding, stated plainly (never "no limit").
   Brian's words: no limit
 
-## C-no-quote (all 78)
+## C-no-quote (all 79)
 
 - `ra-12038bd0e59c` /home/successbrian/restriction_audit_corpus/AGENTS.md:51
   enforced text: - **Vet upstream changes (Brian, 2026-10-22).** Nothing upstream ships straight into Brian's fleet — not a Hermes/framework upgrade, not the dashboard/interface piece a client like Murmur needs, not a version bump a tool demands. Every upstream change gets vetted first: diffed against his local core
@@ -142,6 +142,10 @@ Deferral markers: no fix attempt=0, not a cycle fix=0, flagged for Brian=0, need
 
 - `ra-f4ba8045a0db` /home/successbrian/restriction_audit_corpus/MEMORY.md:12
   enforced text: - MEGHAN'S 7 PACKET KINDS (approved 2026-12-06): (1) strategy/priority calls; (2) cross-desk conflicts and Altair escalations (Board advises, she decides); (3) stalled big things; (4) Wednesday punch-list candidates; (5) hidden obligations; (6) follow-through on her own decisions (exceptions only re
+  Brian's words: (none quoted on the line)
+
+- `ra-4b6771377028` /home/successbrian/restriction_audit_corpus/MEMORY.md:17
+  enforced text: - APPROVAL SCOPE (Brian's law): approval of a route/plan/vendor/direction approves the IDEA only, never the execution; every outward action (send, buy, publish, contact, deploy) needs its own explicit go. A suggestion stays a labeled proposal until Brian explicitly agrees; exploring alternatives is 
   Brian's words: (none quoted on the line)
 
 - `ra-1b17f278e97e` /home/successbrian/restriction_audit_corpus/MEMORY.md:54

@@ -3,7 +3,7 @@
 Weekly list (Brian 2026-11-28 11:19). Final classes are the Einstein-or-better judgment pass; flagged classes are listed in full below. Keep/strike is Brian's — this file edits nothing.
 
 Clauses: 171  by pre-class: A-quoted=82, C-no-quote-candidate=89
-Final classes (159 of 171 classified, 12 unclassified): A-supported=51, B-unquoted=9, B-widened=19, C-no-quote=80
+Final classes (164 of 171 classified, 7 unclassified): A-supported=52, B-unquoted=9, B-widened=19, C-no-quote=84
 Deferral markers: no fix attempt=0, not a cycle fix=0, flagged for Brian=0, needs Brian to decide=0, parked for Brian=0
 
 ## B-widened (all 19)
@@ -122,7 +122,7 @@ Deferral markers: no fix attempt=0, not a cycle fix=0, flagged for Brian=0, need
   enforced text: 3. MONEY HORIZON — budgets vs the build table (dealsdesk.builds / project_budgets): what the week spent, what's queued, what the numbers say is next; the quick-$1,000 track's state. A lapsed budget period is a finding, stated plainly (never "no limit").
   Brian's words: no limit
 
-## C-no-quote (all 80)
+## C-no-quote (all 84)
 
 - `ra-12038bd0e59c` /home/successbrian/restriction_audit_corpus/AGENTS.md:51
   enforced text: - **Vet upstream changes (Brian, 2026-10-22).** Nothing upstream ships straight into Brian's fleet — not a Hermes/framework upgrade, not the dashboard/interface piece a client like Murmur needs, not a version bump a tool demands. Every upstream change gets vetted first: diffed against his local core
@@ -162,6 +162,22 @@ Deferral markers: no fix attempt=0, not a cycle fix=0, flagged for Brian=0, need
 
 - `ra-c376527b0a34` /home/successbrian/restriction_audit_corpus/MEMORY.md:26
   enforced text: - RULES vs DESIGNS (Brian, 2026-11-20): RULES bind until Brian changes them; DESIGNS are snapshots under then-current knowledge — re-derived when knowledge changes, never obeyed as fences, never called rulings. Extracted/historical records carry an ERA STAMP (2026-12-06): superseded-era doctrine is 
+  Brian's words: (none quoted on the line)
+
+- `ra-8d94490e1d8e` /home/successbrian/restriction_audit_corpus/MEMORY.md:31
+  enforced text: - SYSTEME.IO IS NURTURE ONLY (Brian, 2026-11-03, restated 2026-11-18): systeme.io email goes ONLY to already-connected, engaged warm leads — never cold outreach, never on a cold-sending option list. Warm list assumed 0 (Brian-stated, not measured). Archive §187/§188.
+  Brian's words: (none quoted on the line)
+
+- `ra-3db1a19c0943` /home/successbrian/restriction_audit_corpus/MEMORY.md:32
+  enforced text: - ROADCHAT IS PRIVATE (Brian, 2026-10-28 + Nov 2026): RoadChat is the private management interface holding Brian's inbox, people, and calendar — it gets NO blog and is never planned into a public capture face. Archive §330/§332.
+  Brian's words: (none quoted on the line)
+
+- `ra-3e666293d733` /home/successbrian/restriction_audit_corpus/MEMORY.md:33
+  enforced text: - SBOS IS THE SALE (positioning): SuccessBrian OS is the sale; ContactFlowCRM is not (it is a component). Brian's audience: non-technical solo owner-operators with chaotic lives. Sucralose: never promote (Brian's rule). Archive §588/§572. SEPARATION (Brian, 2026-12-11 late): TrafficStreemz is a mult
+  Brian's words: (none quoted on the line)
+
+- `ra-60ed14d0cf88` /home/successbrian/restriction_audit_corpus/MEMORY.md:36
+  enforced text: - NOTHING WAITS ON BRIAN (Brian, 2026-12-08 evening): the ecosystem solves problems itself and never sits waiting on Brian; Altair is the one who notices when something is parked waiting on Brian and flags it. (Open at the time: whether Altair's flag yet moves the ecosystem — early finding was it do
   Brian's words: (none quoted on the line)
 
 - `ra-77e9c5fb6f4f` /home/successbrian/restriction_audit_corpus/cron.d/daily/ai-bubble-weekly-check__daily@09:42:32_user_current.md:19

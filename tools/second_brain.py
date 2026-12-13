@@ -98,6 +98,15 @@ def _build_sql(topic: str, content: str, category: str = "learning",
                confidence: str = "medium", source: str = "sunday-shift",
                verification: str = "", expires_days: int | None = None,
                tags: list[str] | None = None) -> str:
+    if (category or "").strip().lower() == "cron_expired":
+        # B68 piece 3 (2026-12-13, pm 17481): expiry transitions fields
+        # on the original row (expires_at, enforced by readers since
+        # piece 2); it never inserts a tombstone content row. 1,705
+        # historical cron_expired rows (last 2026-11-30) stay as the
+        # audit trail -- disposition needs a ruling, not a bulk delete.
+        raise ValueError(
+            "cron_expired tombstone rows are banned: transition "
+            "expires_at/confidence on the original row instead")
     if confidence not in _CONFIDENCE_SET:
         raise ValueError(f"unknown confidence spelling: {confidence!r}")
     if expires_days is None:

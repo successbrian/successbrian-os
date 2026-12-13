@@ -72,9 +72,22 @@ def esc(s):
     return sbos_common.esc(s)
 
 
+# B68 hazard pair (2026-12-13): wisdom-class filings (rulings/lessons/
+# doctrine -- Brian 2026-12-06, retained permanently) default to a 10-year
+# horizon; the 90-day default is for operational facts only. Confidence is
+# validated against the controlled set so no new spelling can be written.
+import re as _re
+_WISDOM_RE = _re.compile(r"(decision|ruling|doctrine|wisdom|lesson|rule)", _re.I)
+_CONFIDENCE_SET = {"high", "medium", "low", "expired", "deleted"}
+
+
+def _default_expires_days(category: str) -> int:
+    return 3650 if _WISDOM_RE.search(category or "") else 90
+
+
 def record(topic: str, content: str, category: str = "learning",
            confidence: str = "medium", source: str = "sunday-shift",
-           verification: str = "", expires_days: int | None = 90,
+           verification: str = "", expires_days: int | None = None,
            tags: list[str] | None = None) -> None:
     pg_exec(_build_sql(topic, content, category, confidence, source,
                        verification, expires_days, tags))
@@ -83,11 +96,13 @@ def record(topic: str, content: str, category: str = "learning",
 
 def _build_sql(topic: str, content: str, category: str = "learning",
                confidence: str = "medium", source: str = "sunday-shift",
-               verification: str = "", expires_days: int | None = 90,
+               verification: str = "", expires_days: int | None = None,
                tags: list[str] | None = None) -> str:
-    expires = (f"now() + interval '{int(expires_days)} days'"
-               if expires_days
-               else "now() + interval '90 days'")
+    if confidence not in _CONFIDENCE_SET:
+        raise ValueError(f"unknown confidence spelling: {confidence!r}")
+    if expires_days is None:
+        expires_days = _default_expires_days(category)
+    expires = f"now() + interval '{int(expires_days)} days'"
     tags_sql = ("ARRAY[" + ",".join(f"'{esc(t)}'" for t in (tags or [])) + "]"
                 if tags else "NULL")
     return (
@@ -109,7 +124,7 @@ def main() -> int:
                    choices=["low", "medium", "high"])
     p.add_argument("--source", default="sunday-shift")
     p.add_argument("--verification", default="")
-    p.add_argument("--expires-days", type=int, default=90)
+    p.add_argument("--expires-days", type=int, default=None)
     p.add_argument("--tags", default="",
                    help="comma-separated")
     p.add_argument("--dry-run", action="store_true",

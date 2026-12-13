@@ -3,10 +3,10 @@
 Weekly list (Brian 2026-11-28 11:19). Final classes are the Einstein-or-better judgment pass; flagged classes are listed in full below. Keep/strike is Brian's — this file edits nothing.
 
 Clauses: 171  by pre-class: A-quoted=82, C-no-quote-candidate=89
-Final classes (149 of 171 classified, 22 unclassified): A-supported=45, B-unquoted=9, B-widened=17, C-no-quote=78
+Final classes (152 of 171 classified, 19 unclassified): A-supported=47, B-unquoted=9, B-widened=18, C-no-quote=78
 Deferral markers: no fix attempt=0, not a cycle fix=0, flagged for Brian=0, needs Brian to decide=0, parked for Brian=0
 
-## B-widened (all 17)
+## B-widened (all 18)
 
 - `ra-c2ebaa98f8e8` /home/successbrian/restriction_audit_corpus/AGENTS.md:17
   enforced text: - **"Deep dig" defined (Brian, 2026-11-28: "deep dig means review what exists and what is documented"):** a deep dig is a review of what EXISTS and what is DOCUMENTED — the actual records, files, tables, and docs in Brian's ecosystem — not fresh invention, web assumption, or reconstructed memory. Ev
@@ -47,6 +47,10 @@ Deferral markers: no fix attempt=0, not a cycle fix=0, flagged for Brian=0, need
 - `ra-41395f318308` /home/successbrian/restriction_audit_corpus/AGENTS.md:122
   enforced text: - **ONE TALK LIST, NEVER RENUMBERED (Brian, 2026-12-10 22:07 CST: "SuccessBrian OS needs to clearly tell you what we need to talk about day to day. you had given me a good list, then you got all confused as hell"):** SBOS renders ONE canonical daily talk list by code — alpha `tools/talk_list.py` → `
   Brian's words: SuccessBrian OS needs to clearly tell you what we need to talk about day to day. you had given me a good list, then you got all confused as hell; none
+
+- `ra-91eccc0450de` /home/successbrian/restriction_audit_corpus/MEMORY.md:9
+  enforced text: - TERESIA'S MUSE + SHARED BRAIN (Brian, 2026-12-06): TWO layers — (1) every person has their very own private brain, (2) together all members share ONE common brain (knowledge only — shared work/decisions NOT assumed). Entries enter the common brain only by explicit promotion, with author/owner/date
+  Brian's words: I don't want everyone joining MY tailscale; planning out a team brain is official
 
 - `ra-9ea1fea60983` /home/successbrian/restriction_audit_corpus/MEMORY.md:11
   enforced text: - MEGHAN — HOW SHE WORKS (Brian, 2026-12-06; updated 2026-12-10): NO TOOLS — she only outputs decisions, tasks requesting things be brought to her table, and projects opened for research; workers/the system fetch, research, execute. MAX 5 ACTIVE PROJECTS, reviewed every heartbeat, one-out-one-in (ur

@@ -46,15 +46,23 @@ def update_state(tier, now, state):
         # mean time in THIS tier, not time since a milder tier began.
         since = state.get("since") if state.get("tier") == tier else None
         since = since or now
-        return {"tier": tier, "since": since}, int((now - since) // 60)
+        # Episode clock (cycle 2316): at_tier resets on tier change,
+        # but total exposure must not -- a FULL hour then a CRITICAL
+        # hour is a 2h episode, and recovery total_min must say so.
+        episode = state.get("episode_since") or state.get("since") \
+            if state.get("tier") in ("CRITICAL", "FULL") else None
+        episode = episode or now
+        return {"tier": tier, "since": since,
+                "episode_since": episode}, int((now - since) // 60)
     return {}, 0
 def recovery(tier, now, state):
     # Recovery record (cycle 2315): when cleanup finally lands, the
     # OK line alone loses how long the box sat full. Name the
     # transition + total exposure so a review can close B22 from
     # guard output alone. No prior bad tier = no recovery line.
-    if tier == "OK" and state.get("tier") in ("CRITICAL", "FULL") and state.get("since"):
-        return state["tier"], int((now - state["since"]) // 60)
+    start = state.get("episode_since") or state.get("since")
+    if tier == "OK" and state.get("tier") in ("CRITICAL", "FULL") and start:
+        return state["tier"], int((now - start) // 60)
     return None, 0
 def load_state():
     try: return json.loads(STATE.read_text())
@@ -106,16 +114,19 @@ def main():
         assert escalate("FULL", True, 120) == "FULL_SUSTAINED"
         assert escalate("CRITICAL", False, 120) == "CRITICAL_DOWN"
         st, d = update_state("CRITICAL", 1000, {})
-        assert st == {"tier": "CRITICAL", "since": 1000} and d == 0
+        assert st == {"tier": "CRITICAL", "since": 1000, "episode_since": 1000} and d == 0
         st, d = update_state("CRITICAL", 1000 + 3660, st)
         assert st["since"] == 1000 and d == 61
         st2, d = update_state("CRITICAL", 1000 + 7200, {"tier": "FULL", "since": 1000})
-        assert st2 == {"tier": "CRITICAL", "since": 8200} and d == 0
+        assert st2 == {"tier": "CRITICAL", "since": 8200, "episode_since": 1000} and d == 0
         st, d = update_state("OK", 5000, st)
         assert st == {} and d == 0
         assert recovery("OK", 1000 + 7260, {"tier": "CRITICAL", "since": 1000}) == ("CRITICAL", 121)
         assert recovery("OK", 5000, {}) == (None, 0)
         assert recovery("CRITICAL", 5000, {"tier": "CRITICAL", "since": 1000}) == (None, 0)
+        # FULL 1h -> CRITICAL 1h -> OK: total exposure 120m, not 60m
+        assert recovery("OK", 1000 + 7200,
+            {"tier": "CRITICAL", "since": 4600, "episode_since": 1000}) == ("CRITICAL", 120)
         print("VPS_DISK_GUARD_SELFTEST_OK"); return 0
     r = subprocess.run(["ssh","-o","ConnectTimeout=15","-o","BatchMode=yes",
                         "root@100.118.196.66","df -h / | tail -1"],

@@ -4,7 +4,7 @@ Read-only: ssh df from alpha, no writes to the box. Fails loud at
 >=95% so a refilling disk is caught before it takes follow-api
 /sync down again (2026-11-13..15 outage; disk 100% again
 2026-12-14). Cleanup/containment on the box stays Brian-gated."""
-import re, subprocess, sys
+import json, re, subprocess, sys, urllib.request
 THRESHOLD = 95
 MIN_AVAIL_MB = 500
 CRITICAL_AVAIL_MB = 50
@@ -21,6 +21,22 @@ def classify(pct, avail):
     if avail is not None and avail < CRITICAL_AVAIL_MB: return "CRITICAL"
     if pct >= THRESHOLD or (avail is not None and avail < MIN_AVAIL_MB): return "FULL"
     return "OK"
+def format_impact(site_code, api_ok):
+    serving = site_code == 200 and api_ok is True
+    return f"serving={'yes' if serving else 'no'} site={site_code} follow_api_ok={api_ok}"
+def probe_impact():
+    site_code = None; api_ok = None
+    try:
+        with urllib.request.urlopen("https://successbrianvps.com/", timeout=10) as r:
+            site_code = r.status; r.read(200)
+    except Exception:
+        site_code = None
+    try:
+        with urllib.request.urlopen("https://successbrianvps.com/follow-api/health", timeout=10) as r:
+            api_ok = json.loads(r.read().decode("utf-8", "replace")).get("ok") is True
+    except Exception:
+        api_ok = None
+    return format_impact(site_code, api_ok)
 def main():
     if "--selftest" in sys.argv:
         assert parse_pct("/dev/sda1 193G 193G 32M 100% /") == 100
@@ -35,6 +51,9 @@ def main():
         assert classify(100, 20) == "CRITICAL"
         assert classify(96, 400) == "FULL"
         assert classify(52, 93*1024) == "OK"
+        assert format_impact(200, True) == "serving=yes site=200 follow_api_ok=True"
+        assert format_impact(200, None).startswith("serving=no")
+        assert format_impact(None, False).startswith("serving=no")
         print("VPS_DISK_GUARD_SELFTEST_OK"); return 0
     r = subprocess.run(["ssh","-o","ConnectTimeout=15","-o","BatchMode=yes",
                         "root@100.118.196.66","df -h / | tail -1"],
@@ -45,7 +64,7 @@ def main():
         return 1
     tier = classify(pct, avail)
     if tier in ("CRITICAL", "FULL"):
-        print(f"VPS_DISK_{tier} pct={pct} avail_mb={avail} threshold={THRESHOLD} min_avail_mb={MIN_AVAIL_MB} critical_avail_mb={CRITICAL_AVAIL_MB} df={r.stdout.strip()}")
+        print(f"VPS_DISK_{tier} pct={pct} avail_mb={avail} threshold={THRESHOLD} min_avail_mb={MIN_AVAIL_MB} critical_avail_mb={CRITICAL_AVAIL_MB} {probe_impact()} df={r.stdout.strip()}")
         return 1
     print(f"VPS_DISK_OK pct={pct} avail_mb={avail}")
     return 0

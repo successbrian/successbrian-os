@@ -36,7 +36,10 @@ def update_state(tier, now, state):
     # there, which is what a review needs to judge exposure. First
     # observation by this code starts the clock -- never backdated.
     if tier in ("CRITICAL", "FULL"):
-        since = state.get("since") or now
+        # Tier change restarts the clock (cycle 2313): at_tier_min must
+        # mean time in THIS tier, not time since a milder tier began.
+        since = state.get("since") if state.get("tier") == tier else None
+        since = since or now
         return {"tier": tier, "since": since}, int((now - since) // 60)
     return {}, 0
 def load_state():
@@ -88,6 +91,8 @@ def main():
         assert st == {"tier": "CRITICAL", "since": 1000} and d == 0
         st, d = update_state("CRITICAL", 1000 + 3660, st)
         assert st["since"] == 1000 and d == 61
+        st2, d = update_state("CRITICAL", 1000 + 7200, {"tier": "FULL", "since": 1000})
+        assert st2 == {"tier": "CRITICAL", "since": 8200} and d == 0
         st, d = update_state("OK", 5000, st)
         assert st == {} and d == 0
         print("VPS_DISK_GUARD_SELFTEST_OK"); return 0

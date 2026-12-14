@@ -66,6 +66,13 @@ def recovery(tier, now, state):
     if tier == "OK" and state.get("tier") in ("CRITICAL", "FULL") and start:
         return state["tier"], int((now - start) // 60)
     return None, 0
+def episode_min(state, now):
+    # Total exposure (cycle 2323): at_tier_min resets on tier change,
+    # so a FULL hour + CRITICAL hour read as 60m in the live line
+    # while recovery would say 120m. Print both so the live line
+    # and the recovery line agree on total time sat full.
+    start = state.get("episode_since") or state.get("since")
+    return int((now - start) // 60) if start else 0
 def log_fresh(age_min):
     # Freshness (cycle 2321): QA1186 only proves the crontab line
     # exists; a stuck flock / broken wrapper would freeze the log
@@ -134,6 +141,9 @@ def main():
         # FULL 1h -> CRITICAL 1h -> OK: total exposure 120m, not 60m
         assert recovery("OK", 1000 + 7200,
             {"tier": "CRITICAL", "since": 4600, "episode_since": 1000}) == ("CRITICAL", 120)
+        assert episode_min({"episode_since": 1000}, 1000 + 7260) == 121
+        assert episode_min({"since": 1000}, 1000 + 3660) == 61
+        assert episode_min({}, 5000) == 0
         assert log_fresh(0) and log_fresh(45)
         assert not log_fresh(46) and not log_fresh(None)
         print("VPS_DISK_GUARD_SELFTEST_OK"); return 0
@@ -157,7 +167,7 @@ def main():
     save_state(state)
     if tier in ("CRITICAL", "FULL"):
         serving, impact = probe_impact()
-        print(f"VPS_DISK_{escalate(tier, serving, dur_min)} pct={pct} avail_mb={avail} threshold={THRESHOLD} min_avail_mb={MIN_AVAIL_MB} critical_avail_mb={CRITICAL_AVAIL_MB} at_tier_min={dur_min} sustained_min={SUSTAINED_MIN} {impact} df={r.stdout.strip()}")
+        print(f"VPS_DISK_{escalate(tier, serving, dur_min)} pct={pct} avail_mb={avail} threshold={THRESHOLD} min_avail_mb={MIN_AVAIL_MB} critical_avail_mb={CRITICAL_AVAIL_MB} at_tier_min={dur_min} episode_min={episode_min(state, int(time.time()))} sustained_min={SUSTAINED_MIN} {impact} df={r.stdout.strip()}")
         return 1
     if was_tier:
         print(f"VPS_DISK_OK pct={pct} avail_mb={avail} recovered_from={was_tier} total_min={total_min}")

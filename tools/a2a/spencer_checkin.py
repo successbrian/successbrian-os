@@ -13,9 +13,9 @@ CALLED BY: Hermes --no-agent cron jobs spencer-checkin-morning (weekdays
     (agent turns proved unreliable for this; see specs/a2a-checkin.md).
 NOTES:
     - CANONICAL SOURCE: successbrian-os/tools/a2a/spencer_checkin.py
-    - DEPLOYED COPY: /home/successbrian/.hermes/profiles/altair/scripts/spencer_checkin.py
-      (profile-scoped: Hermes cron resolves scripts against HERMES_HOME/scripts/)
-      (edit the repo, redeploy — never edit the deployed copy in place)
+    - DEPLOYED: cron runs THIS repo file directly since 2026-12-14 (B78);
+      the old profile copy under ~/.hermes/profiles/altair/scripts/ is retired.
+      Altair memory/queue/inbox paths below are his own profile data, allowed.
     - Tiered composer (per Brian 2026-09-30): the check-in must work at
       Morpheus, DeepSeek 150B, AND DeepSeek V4 Pro (InstantlyClaw) level.
       Deterministic cheapest-first fallback: local Morpheus (free) ->
@@ -67,7 +67,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from common import pg_password
 
 PG = {"host": "localhost", "dbname": "ecosystem_central",
-      "user": "successbrian"}
+      "user": "altair"}  # B78 2026-12-14: altair has a ~/.pgpass entry; successbrian does not, so pg_password() raised at import and cron stayed on the profile copy
 PG["password"] = pg_password(PG["host"], PG["dbname"], PG["user"])
 STATE_FILE = "/home/successbrian/.hermes/scripts/spencer_checkin_state.json"
 STOPWORDS = {"the", "a", "an", "and", "or", "of", "to", "in", "on", "for",

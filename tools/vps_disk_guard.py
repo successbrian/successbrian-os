@@ -6,26 +6,35 @@ Read-only: ssh df from alpha, no writes to the box. Fails loud at
 2026-12-14). Cleanup/containment on the box stays Brian-gated."""
 import re, subprocess, sys
 THRESHOLD = 95
+MIN_AVAIL_MB = 500
 def parse_pct(df_out):
     m = re.search(r"(\d+)%\s+/\s*$", df_out.strip(), re.M)
     return int(m.group(1)) if m else None
+def parse_avail_mb(df_out):
+    m = re.search(r"\s([\d.]+)([KMGT])\s+\d+%\s+/\s*$", df_out.strip(), re.M)
+    if not m: return None
+    mult = {"K": 1/1024, "M": 1, "G": 1024, "T": 1024*1024}[m.group(2)]
+    return round(float(m.group(1)) * mult)
 def main():
     if "--selftest" in sys.argv:
         assert parse_pct("/dev/sda1 193G 193G 32M 100% /") == 100
         assert parse_pct("/dev/sda1 193G 100G 93G 52% /") == 52
         assert parse_pct("garbage") is None
+        assert parse_avail_mb("/dev/sda1 193G 193G 20M 100% /") == 20
+        assert parse_avail_mb("/dev/sda1 193G 100G 93G 52% /") == 93*1024
+        assert parse_avail_mb("garbage") is None
         print("VPS_DISK_GUARD_SELFTEST_OK"); return 0
     r = subprocess.run(["ssh","-o","ConnectTimeout=15","-o","BatchMode=yes",
                         "root@100.118.196.66","df -h / | tail -1"],
                        capture_output=True, text=True, timeout=40)
-    pct = parse_pct(r.stdout)
+    pct = parse_pct(r.stdout); avail = parse_avail_mb(r.stdout)
     if pct is None:
         print(f"VPS_DISK_UNREADABLE rc={r.returncode} out={r.stdout.strip()[:120]} err={r.stderr.strip()[:120]}")
         return 1
-    if pct >= THRESHOLD:
-        print(f"VPS_DISK_FULL pct={pct} threshold={THRESHOLD} df={r.stdout.strip()}")
+    if pct >= THRESHOLD or (avail is not None and avail < MIN_AVAIL_MB):
+        print(f"VPS_DISK_FULL pct={pct} avail_mb={avail} threshold={THRESHOLD} min_avail_mb={MIN_AVAIL_MB} df={r.stdout.strip()}")
         return 1
-    print(f"VPS_DISK_OK pct={pct}")
+    print(f"VPS_DISK_OK pct={pct} avail_mb={avail}")
     return 0
 if __name__ == "__main__":
     sys.exit(main())

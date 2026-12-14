@@ -11,6 +11,6 @@
 set -u
 cd /home/successbrian/successbrian-os
 ARCH=/home/successbrian/mail-archive/brian.lathe@outlook.com/cur
-python3 tools/employment/scan_mailbox.py --archive-dir "$ARCH"
-python3 tools/employment/grade_skills.py
-python3 tools/employment/extract_entities.py --archive-dir "$ARCH" --limit 100
+python3 -u tools/employment/scan_mailbox.py --archive-dir "$ARCH"
+python3 -u tools/employment/grade_skills.py
+python3 -u tools/employment/extract_entities.py --archive-dir "$ARCH" --limit 100

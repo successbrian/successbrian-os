@@ -72,7 +72,11 @@ TZ = ZoneInfo("America/Chicago")
 ALLM_DB = os.path.expanduser("~/anything-llm/server/storage/anythingllm.db")
 CLERK_STATE = os.path.expanduser("~/successbrian-os/board/state/scatter_clerk.json")
 GITHUB_REPO = "successbrian/successbrian-os"
-GAMMA_HOST = "root@100.118.196.66"  # successbrianvps / srv1485029 (TOOLS.md)
+# NOTE: legacy name. This host is node-zero (successbrianvps VPS,
+# srv1485029), NOT node-gamma (rented EPYC, 100.97.109.65). The gauge
+# key gamma_disk_pct is kept only so snapshot delta/trend history
+# stays comparable; every human-facing label must say node-zero VPS.
+GAMMA_HOST = "root@100.118.196.66"  # node-zero VPS, not gamma
 
 # gauges where a LOWER value is better; everything else numeric in the
 # delta polarity map is higher-better unless listed here or non-numeric.
@@ -672,7 +676,7 @@ def render_briefing(kind, snap_id=None):
         L.append(f"  - QA fail: {f['project']}/{f['check']} "
                  f"(last ran {f['last_run_at']})")
     if g.get("gamma_disk_pct") is not None and g["gamma_disk_pct"] >= 95:
-        L.append(f"  - gamma disk {g['gamma_disk_pct']}% full")
+        L.append(f"  - node-zero VPS disk {g['gamma_disk_pct']}% full (gauge key gamma_disk_pct, legacy name)")
     if g.get("issues_blocked_brian"):
         L.append(f"  - issues blocked on Brian: "
                  f"{g['issues_blocked_brian']} (altair.issues)")

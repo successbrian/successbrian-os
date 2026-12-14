@@ -7,14 +7,20 @@ Read-only: ssh df from alpha, no writes to the box. Fails loud at
 import re, subprocess, sys
 THRESHOLD = 95
 MIN_AVAIL_MB = 500
+CRITICAL_AVAIL_MB = 50
 def parse_pct(df_out):
     m = re.search(r"(\d+)%\s+/\s*$", df_out.strip(), re.M)
     return int(m.group(1)) if m else None
 def parse_avail_mb(df_out):
-    m = re.search(r"\s([\d.]+)([KMGT])\s+\d+%\s+/\s*$", df_out.strip(), re.M)
+    m = re.search(r"\s([\d.]+)([KMGT]?)\s+\d+%\s+/\s*$", df_out.strip(), re.M)
     if not m: return None
-    mult = {"K": 1/1024, "M": 1, "G": 1024, "T": 1024*1024}[m.group(2)]
+    mult = {"": 1/1048576, "K": 1/1024, "M": 1, "G": 1024, "T": 1024*1024}[m.group(2)]
     return round(float(m.group(1)) * mult)
+def classify(pct, avail):
+    if pct is None: return "UNREADABLE"
+    if avail is not None and avail < CRITICAL_AVAIL_MB: return "CRITICAL"
+    if pct >= THRESHOLD or (avail is not None and avail < MIN_AVAIL_MB): return "FULL"
+    return "OK"
 def main():
     if "--selftest" in sys.argv:
         assert parse_pct("/dev/sda1 193G 193G 32M 100% /") == 100
@@ -23,6 +29,12 @@ def main():
         assert parse_avail_mb("/dev/sda1 193G 193G 20M 100% /") == 20
         assert parse_avail_mb("/dev/sda1 193G 100G 93G 52% /") == 93*1024
         assert parse_avail_mb("garbage") is None
+        assert parse_avail_mb("/dev/sda1 193G 193G 92K 100% /") == 0
+        assert parse_avail_mb("/dev/sda1 193G 193G 0 100% /") == 0
+        assert classify(100, 0) == "CRITICAL"
+        assert classify(100, 20) == "CRITICAL"
+        assert classify(96, 400) == "FULL"
+        assert classify(52, 93*1024) == "OK"
         print("VPS_DISK_GUARD_SELFTEST_OK"); return 0
     r = subprocess.run(["ssh","-o","ConnectTimeout=15","-o","BatchMode=yes",
                         "root@100.118.196.66","df -h / | tail -1"],
@@ -31,8 +43,9 @@ def main():
     if pct is None:
         print(f"VPS_DISK_UNREADABLE rc={r.returncode} out={r.stdout.strip()[:120]} err={r.stderr.strip()[:120]}")
         return 1
-    if pct >= THRESHOLD or (avail is not None and avail < MIN_AVAIL_MB):
-        print(f"VPS_DISK_FULL pct={pct} avail_mb={avail} threshold={THRESHOLD} min_avail_mb={MIN_AVAIL_MB} df={r.stdout.strip()}")
+    tier = classify(pct, avail)
+    if tier in ("CRITICAL", "FULL"):
+        print(f"VPS_DISK_{tier} pct={pct} avail_mb={avail} threshold={THRESHOLD} min_avail_mb={MIN_AVAIL_MB} critical_avail_mb={CRITICAL_AVAIL_MB} df={r.stdout.strip()}")
         return 1
     print(f"VPS_DISK_OK pct={pct} avail_mb={avail}")
     return 0

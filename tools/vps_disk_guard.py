@@ -73,6 +73,38 @@ def episode_min(state, now):
     # and the recovery line agree on total time sat full.
     start = state.get("episode_since") or state.get("since")
     return int((now - start) // 60) if start else 0
+def pulse_events(tier, serving, ep_min, pulsed):
+    # Lyra visibility (cycle 2326): the guard wrote only its log +
+    # state file, so a sustained-critical episode never reached
+    # clerk_checkins -- Lyra's common table was blind to it. Pulse
+    # once per episode per event (enter / sustained / down); the
+    # pulsed markers in state make repeats impossible, and a
+    # mid-episode deploy pulses the missing events once.
+    keys = []
+    if tier in ("CRITICAL", "FULL"):
+        if "enter" not in pulsed: keys.append("enter")
+        if ep_min >= SUSTAINED_MIN and "sustained" not in pulsed:
+            keys.append("sustained")
+        if not serving and "down" not in pulsed: keys.append("down")
+    return keys
+def send_pulse(event, tier, pct, avail, ep_min, serving, total_min=0):
+    try:
+        sys.path.insert(0, str(Path(__file__).parent))
+        from sbos_common import pulse
+    except Exception:
+        return False
+    if event == "recovered":
+        msg = (f"node-zero disk recovered from {tier} after "
+               f"{total_min}m: pct={pct} avail_mb={avail} (B22)")
+    else:
+        msg = (f"node-zero disk {tier} [{event}]: pct={pct} "
+               f"avail_mb={avail} episode_min={ep_min} "
+               f"serving={'yes' if serving else 'no'} "
+               f"-- B22, cleanup Brian-gated")
+    return pulse("vps-disk-guard", msg,
+                 {"event": event, "tier": tier, "pct": pct,
+                  "avail_mb": avail, "episode_min": ep_min,
+                  "serving": serving, "total_min": total_min})
 def log_fresh(age_min):
     # Freshness (cycle 2321): QA1186 only proves the crontab line
     # exists; a stuck flock / broken wrapper would freeze the log
@@ -144,6 +176,11 @@ def main():
         assert episode_min({"episode_since": 1000}, 1000 + 7260) == 121
         assert episode_min({"since": 1000}, 1000 + 3660) == 61
         assert episode_min({}, 5000) == 0
+        assert pulse_events("CRITICAL", True, 10, []) == ["enter"]
+        assert pulse_events("CRITICAL", True, 90, ["enter"]) == ["sustained"]
+        assert pulse_events("CRITICAL", False, 90, ["enter", "sustained"]) == ["down"]
+        assert pulse_events("CRITICAL", True, 90, ["enter", "sustained"]) == []
+        assert pulse_events("OK", True, 0, []) == []
         assert log_fresh(0) and log_fresh(45)
         assert not log_fresh(46) and not log_fresh(None)
         print("VPS_DISK_GUARD_SELFTEST_OK"); return 0
@@ -164,11 +201,23 @@ def main():
     prior = load_state()
     was_tier, total_min = recovery(tier, int(time.time()), prior)
     state, dur_min = update_state(tier, int(time.time()), prior)
-    save_state(state)
     if tier in ("CRITICAL", "FULL"):
         serving, impact = probe_impact()
-        print(f"VPS_DISK_{escalate(tier, serving, dur_min)} pct={pct} avail_mb={avail} threshold={THRESHOLD} min_avail_mb={MIN_AVAIL_MB} critical_avail_mb={CRITICAL_AVAIL_MB} at_tier_min={dur_min} episode_min={episode_min(state, int(time.time()))} sustained_min={SUSTAINED_MIN} {impact} df={r.stdout.strip()}")
+        ep_min = episode_min(state, int(time.time()))
+        pulsed = list(prior.get("pulsed") or []) \
+            if prior.get("tier") in ("CRITICAL", "FULL") else []
+        if serving and "down" in pulsed:
+            pulsed.remove("down")  # re-arm if it drops again
+        for ev in pulse_events(tier, serving, ep_min, pulsed):
+            if send_pulse(ev, tier, pct, avail, ep_min, serving):
+                pulsed.append(ev)
+        state["pulsed"] = pulsed
+        save_state(state)
+        print(f"VPS_DISK_{escalate(tier, serving, dur_min)} pct={pct} avail_mb={avail} threshold={THRESHOLD} min_avail_mb={MIN_AVAIL_MB} critical_avail_mb={CRITICAL_AVAIL_MB} at_tier_min={dur_min} episode_min={ep_min} sustained_min={SUSTAINED_MIN} {impact} df={r.stdout.strip()}")
         return 1
+    if was_tier:
+        send_pulse("recovered", was_tier, pct, avail, 0, True, total_min)
+    save_state(state)
     if was_tier:
         print(f"VPS_DISK_OK pct={pct} avail_mb={avail} recovered_from={was_tier} total_min={total_min}")
     else:

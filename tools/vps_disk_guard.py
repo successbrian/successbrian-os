@@ -48,6 +48,14 @@ def update_state(tier, now, state):
         since = since or now
         return {"tier": tier, "since": since}, int((now - since) // 60)
     return {}, 0
+def recovery(tier, now, state):
+    # Recovery record (cycle 2315): when cleanup finally lands, the
+    # OK line alone loses how long the box sat full. Name the
+    # transition + total exposure so a review can close B22 from
+    # guard output alone. No prior bad tier = no recovery line.
+    if tier == "OK" and state.get("tier") in ("CRITICAL", "FULL") and state.get("since"):
+        return state["tier"], int((now - state["since"]) // 60)
+    return None, 0
 def load_state():
     try: return json.loads(STATE.read_text())
     except Exception: return {}
@@ -105,6 +113,9 @@ def main():
         assert st2 == {"tier": "CRITICAL", "since": 8200} and d == 0
         st, d = update_state("OK", 5000, st)
         assert st == {} and d == 0
+        assert recovery("OK", 1000 + 7260, {"tier": "CRITICAL", "since": 1000}) == ("CRITICAL", 121)
+        assert recovery("OK", 5000, {}) == (None, 0)
+        assert recovery("CRITICAL", 5000, {"tier": "CRITICAL", "since": 1000}) == (None, 0)
         print("VPS_DISK_GUARD_SELFTEST_OK"); return 0
     r = subprocess.run(["ssh","-o","ConnectTimeout=15","-o","BatchMode=yes",
                         "root@100.118.196.66","df -h / | tail -1"],
@@ -114,13 +125,18 @@ def main():
         print(f"VPS_DISK_UNREADABLE rc={r.returncode} out={r.stdout.strip()[:120]} err={r.stderr.strip()[:120]}")
         return 1
     tier = classify(pct, avail)
-    state, dur_min = update_state(tier, int(time.time()), load_state())
+    prior = load_state()
+    was_tier, total_min = recovery(tier, int(time.time()), prior)
+    state, dur_min = update_state(tier, int(time.time()), prior)
     save_state(state)
     if tier in ("CRITICAL", "FULL"):
         serving, impact = probe_impact()
         print(f"VPS_DISK_{escalate(tier, serving, dur_min)} pct={pct} avail_mb={avail} threshold={THRESHOLD} min_avail_mb={MIN_AVAIL_MB} critical_avail_mb={CRITICAL_AVAIL_MB} at_tier_min={dur_min} sustained_min={SUSTAINED_MIN} {impact} df={r.stdout.strip()}")
         return 1
-    print(f"VPS_DISK_OK pct={pct} avail_mb={avail}")
+    if was_tier:
+        print(f"VPS_DISK_OK pct={pct} avail_mb={avail} recovered_from={was_tier} total_min={total_min}")
+    else:
+        print(f"VPS_DISK_OK pct={pct} avail_mb={avail}")
     return 0
 if __name__ == "__main__":
     sys.exit(main())

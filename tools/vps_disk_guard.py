@@ -21,6 +21,13 @@ def classify(pct, avail):
     if avail is not None and avail < CRITICAL_AVAIL_MB: return "CRITICAL"
     if pct >= THRESHOLD or (avail is not None and avail < MIN_AVAIL_MB): return "FULL"
     return "OK"
+def escalate(tier, serving):
+    # Disk-full while still serving is urgent; disk-full AND not
+    # serving is the outage itself -- name it differently so the
+    # flip is unmissable in QA output (cycle 2311).
+    if tier in ("CRITICAL", "FULL") and not serving:
+        return tier + "_DOWN"
+    return tier
 def format_impact(site_code, api_ok):
     serving = site_code == 200 and api_ok is True
     return f"serving={'yes' if serving else 'no'} site={site_code} follow_api_ok={api_ok}"
@@ -36,7 +43,7 @@ def probe_impact():
             api_ok = json.loads(r.read().decode("utf-8", "replace")).get("ok") is True
     except Exception:
         api_ok = None
-    return format_impact(site_code, api_ok)
+    return site_code == 200 and api_ok is True, format_impact(site_code, api_ok)
 def main():
     if "--selftest" in sys.argv:
         assert parse_pct("/dev/sda1 193G 193G 32M 100% /") == 100
@@ -54,6 +61,10 @@ def main():
         assert format_impact(200, True) == "serving=yes site=200 follow_api_ok=True"
         assert format_impact(200, None).startswith("serving=no")
         assert format_impact(None, False).startswith("serving=no")
+        assert escalate("CRITICAL", True) == "CRITICAL"
+        assert escalate("CRITICAL", False) == "CRITICAL_DOWN"
+        assert escalate("FULL", False) == "FULL_DOWN"
+        assert escalate("OK", False) == "OK"
         print("VPS_DISK_GUARD_SELFTEST_OK"); return 0
     r = subprocess.run(["ssh","-o","ConnectTimeout=15","-o","BatchMode=yes",
                         "root@100.118.196.66","df -h / | tail -1"],
@@ -64,7 +75,8 @@ def main():
         return 1
     tier = classify(pct, avail)
     if tier in ("CRITICAL", "FULL"):
-        print(f"VPS_DISK_{tier} pct={pct} avail_mb={avail} threshold={THRESHOLD} min_avail_mb={MIN_AVAIL_MB} critical_avail_mb={CRITICAL_AVAIL_MB} {probe_impact()} df={r.stdout.strip()}")
+        serving, impact = probe_impact()
+        print(f"VPS_DISK_{escalate(tier, serving)} pct={pct} avail_mb={avail} threshold={THRESHOLD} min_avail_mb={MIN_AVAIL_MB} critical_avail_mb={CRITICAL_AVAIL_MB} {impact} df={r.stdout.strip()}")
         return 1
     print(f"VPS_DISK_OK pct={pct} avail_mb={avail}")
     return 0

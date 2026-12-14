@@ -4,7 +4,9 @@ Read-only: ssh df from alpha, no writes to the box. Fails loud at
 >=95% so a refilling disk is caught before it takes follow-api
 /sync down again (2026-11-13..15 outage; disk 100% again
 2026-12-14). Cleanup/containment on the box stays Brian-gated."""
-import json, re, subprocess, sys, urllib.request
+import json, re, subprocess, sys, time, urllib.request
+from pathlib import Path
+STATE = Path(__file__).parent / "pm" / "state" / "vps_disk_guard_state.json"
 THRESHOLD = 95
 MIN_AVAIL_MB = 500
 CRITICAL_AVAIL_MB = 50
@@ -28,6 +30,23 @@ def escalate(tier, serving):
     if tier in ("CRITICAL", "FULL") and not serving:
         return tier + "_DOWN"
     return tier
+def update_state(tier, now, state):
+    # Duration-at-tier tracking (cycle 2312): a single CRITICAL line
+    # says "full now"; critical_since_min says how long it has sat
+    # there, which is what a review needs to judge exposure. First
+    # observation by this code starts the clock -- never backdated.
+    if tier in ("CRITICAL", "FULL"):
+        since = state.get("since") or now
+        return {"tier": tier, "since": since}, int((now - since) // 60)
+    return {}, 0
+def load_state():
+    try: return json.loads(STATE.read_text())
+    except Exception: return {}
+def save_state(state):
+    try:
+        STATE.parent.mkdir(parents=True, exist_ok=True)
+        STATE.write_text(json.dumps(state))
+    except Exception: pass
 def format_impact(site_code, api_ok):
     serving = site_code == 200 and api_ok is True
     return f"serving={'yes' if serving else 'no'} site={site_code} follow_api_ok={api_ok}"
@@ -65,6 +84,12 @@ def main():
         assert escalate("CRITICAL", False) == "CRITICAL_DOWN"
         assert escalate("FULL", False) == "FULL_DOWN"
         assert escalate("OK", False) == "OK"
+        st, d = update_state("CRITICAL", 1000, {})
+        assert st == {"tier": "CRITICAL", "since": 1000} and d == 0
+        st, d = update_state("CRITICAL", 1000 + 3660, st)
+        assert st["since"] == 1000 and d == 61
+        st, d = update_state("OK", 5000, st)
+        assert st == {} and d == 0
         print("VPS_DISK_GUARD_SELFTEST_OK"); return 0
     r = subprocess.run(["ssh","-o","ConnectTimeout=15","-o","BatchMode=yes",
                         "root@100.118.196.66","df -h / | tail -1"],
@@ -74,9 +99,11 @@ def main():
         print(f"VPS_DISK_UNREADABLE rc={r.returncode} out={r.stdout.strip()[:120]} err={r.stderr.strip()[:120]}")
         return 1
     tier = classify(pct, avail)
+    state, dur_min = update_state(tier, int(time.time()), load_state())
+    save_state(state)
     if tier in ("CRITICAL", "FULL"):
         serving, impact = probe_impact()
-        print(f"VPS_DISK_{escalate(tier, serving)} pct={pct} avail_mb={avail} threshold={THRESHOLD} min_avail_mb={MIN_AVAIL_MB} critical_avail_mb={CRITICAL_AVAIL_MB} {impact} df={r.stdout.strip()}")
+        print(f"VPS_DISK_{escalate(tier, serving)} pct={pct} avail_mb={avail} threshold={THRESHOLD} min_avail_mb={MIN_AVAIL_MB} critical_avail_mb={CRITICAL_AVAIL_MB} at_tier_min={dur_min} {impact} df={r.stdout.strip()}")
         return 1
     print(f"VPS_DISK_OK pct={pct} avail_mb={avail}")
     return 0

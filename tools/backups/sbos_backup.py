@@ -309,31 +309,64 @@ def restic_backup(repo):
     return p, snap, total
 
 
+def finish_backup_run(label, run_id, sql, params):
+    """Land a finishing UPDATE for a file/check backup run.
+
+    Fresh connection, same reason as finish_pg_run: the connection
+    opened before a multi-hour restic leg is idle-dead by the end
+    (SSL-closed). 2026-12-14: the offsite leg ran 03:46-08:28, the
+    finishing UPDATE crashed on the dead connection, write_status()
+    never ran, and QA131 went red on a stale state file even though
+    the local snapshot (run 151) was ok. A bookkeeping failure warns
+    and returns False; it must never abort the run or skip
+    write_status().
+    """
+    try:
+        cn = conn(); cur = cn.cursor()
+        cur.execute(sql, params)
+        cn.commit(); cn.close()
+        return True
+    except Exception as e:  # noqa: BLE001 - bookkeeping must not abort
+        print(f"[{label}] WARNING: bookkeeping UPDATE failed "
+              f"({type(e).__name__}: {e}); run {run_id} stays "
+              f"unfinished", file=sys.stderr)
+        return False
+
+
+def start_backup_run(kind, label):
+    """INSERT a backup_runs row on a fresh connection; return run_id."""
+    cn = conn(); cur = cn.cursor(); ensure_schema(cur)
+    cur.execute("INSERT INTO successbrian_os.backup_runs (kind, repo) "
+                "VALUES (%s, %s) RETURNING id", (kind, label))
+    run_id = cur.fetchone()[0]; cn.commit(); cn.close()
+    return run_id
+
+
 def cmd_file_backup(args):
     c = cfg()
     export_meta()
-    cn = conn(); cur = cn.cursor(); ensure_schema(cur); cn.commit()
     worst = 0
     for label, repo in (("local", c["restic_repo_local"]),
                         ("offsite", c["restic_repo_offsite"])):
         repo = os.path.expanduser(repo)
-        cur.execute("INSERT INTO successbrian_os.backup_runs (kind, repo) "
-                    "VALUES ('files', %s) RETURNING id", (label,))
-        run_id = cur.fetchone()[0]; cn.commit()
+        # Fresh connection per leg for INSERT and finishing UPDATE:
+        # a connection held across a multi-hour restic leg is
+        # idle-dead at the end (see finish_backup_run).
+        run_id = start_backup_run("files", label)
         p, snap, total = restic_backup(repo)
         status = "ok" if p.returncode == 0 and snap else "fail"
         if status != "ok":
             worst = 1
-        cur.execute("UPDATE successbrian_os.backup_runs SET finished_at=now(),"
-                    " status=%s, snapshot_id=%s, bytes=%s, detail=%s "
-                    "WHERE id=%s",
-                    (status, snap, total, json.dumps(
-                        {"repo_label": label,
-                         "stderr_tail": (p.stderr or "")[-400:]}), run_id))
-        cn.commit()
+        finish_backup_run(
+            "file-backup", run_id,
+            "UPDATE successbrian_os.backup_runs SET finished_at=now(),"
+            " status=%s, snapshot_id=%s, bytes=%s, detail=%s "
+            "WHERE id=%s",
+            (status, snap, total, json.dumps(
+                {"repo_label": label,
+                 "stderr_tail": (p.stderr or "")[-400:]}), run_id))
         print(f"[file-backup] {label} run_id={run_id} status={status} "
               f"snapshot={snap} bytes={total}", flush=True)
-    cn.close()
     write_status()
     return worst
 
@@ -343,30 +376,27 @@ def cmd_check(args):
     # Rotating subset: ISO week picks one tenth of the repo data,
     # so every pack is read roughly every 10 weeks.
     subset = args.subset or f"{(datetime.now().isocalendar()[1] % 10) + 1}/10"
-    cn = conn(); cur = cn.cursor(); ensure_schema(cur); cn.commit()
     worst = 0
     for label, repo in (("local", c["restic_repo_local"]),
                         ("offsite", c["restic_repo_offsite"])):
         repo = os.path.expanduser(repo)
-        cur.execute("INSERT INTO successbrian_os.backup_runs (kind, repo) "
-                    "VALUES ('check', %s) RETURNING id", (label,))
-        run_id = cur.fetchone()[0]; cn.commit()
+        run_id = start_backup_run("check", label)
         p = run(["restic", "-r", repo, "check",
                  f"--read-data-subset={subset}"],
                 env_extra=restic_env(), timeout=60 * 60 * 6)
         status = "ok" if p.returncode == 0 else "fail"
         if status != "ok":
             worst = 1
-        cur.execute("UPDATE successbrian_os.backup_runs SET finished_at=now(),"
-                    " status=%s, detail=%s WHERE id=%s",
-                    (status, json.dumps(
-                        {"subset": subset,
-                         "tail": ((p.stdout or "") + (p.stderr or ""))[-400:]}),
-                     run_id))
-        cn.commit()
+        finish_backup_run(
+            "check", run_id,
+            "UPDATE successbrian_os.backup_runs SET finished_at=now(),"
+            " status=%s, detail=%s WHERE id=%s",
+            (status, json.dumps(
+                {"subset": subset,
+                 "tail": ((p.stdout or "") + (p.stderr or ""))[-400:]}),
+             run_id))
         print(f"[check] {label} run_id={run_id} status={status} "
               f"subset={subset}", flush=True)
-    cn.close()
     write_status()
     return worst
 

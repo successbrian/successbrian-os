@@ -10,6 +10,7 @@ STATE = Path(__file__).parent / "pm" / "state" / "vps_disk_guard_state.json"
 THRESHOLD = 95
 MIN_AVAIL_MB = 500
 CRITICAL_AVAIL_MB = 50
+SUSTAINED_MIN = 60
 def parse_pct(df_out):
     m = re.search(r"(\d+)%\s+/\s*$", df_out.strip(), re.M)
     return int(m.group(1)) if m else None
@@ -23,12 +24,17 @@ def classify(pct, avail):
     if avail is not None and avail < CRITICAL_AVAIL_MB: return "CRITICAL"
     if pct >= THRESHOLD or (avail is not None and avail < MIN_AVAIL_MB): return "FULL"
     return "OK"
-def escalate(tier, serving):
+def escalate(tier, serving, dur_min=0):
     # Disk-full while still serving is urgent; disk-full AND not
     # serving is the outage itself -- name it differently so the
-    # flip is unmissable in QA output (cycle 2311).
+    # flip is unmissable in QA output (cycle 2311). Sustained at
+    # tier >=60m while still serving is its own name (cycle 2314):
+    # exposure time, not just fullness, is what a review judges.
+    # _DOWN outranks _SUSTAINED: outage beats duration.
     if tier in ("CRITICAL", "FULL") and not serving:
         return tier + "_DOWN"
+    if tier in ("CRITICAL", "FULL") and dur_min >= SUSTAINED_MIN:
+        return tier + "_SUSTAINED"
     return tier
 def update_state(tier, now, state):
     # Duration-at-tier tracking (cycle 2312): a single CRITICAL line
@@ -87,6 +93,10 @@ def main():
         assert escalate("CRITICAL", False) == "CRITICAL_DOWN"
         assert escalate("FULL", False) == "FULL_DOWN"
         assert escalate("OK", False) == "OK"
+        assert escalate("CRITICAL", True, 59) == "CRITICAL"
+        assert escalate("CRITICAL", True, 60) == "CRITICAL_SUSTAINED"
+        assert escalate("FULL", True, 120) == "FULL_SUSTAINED"
+        assert escalate("CRITICAL", False, 120) == "CRITICAL_DOWN"
         st, d = update_state("CRITICAL", 1000, {})
         assert st == {"tier": "CRITICAL", "since": 1000} and d == 0
         st, d = update_state("CRITICAL", 1000 + 3660, st)
@@ -108,7 +118,7 @@ def main():
     save_state(state)
     if tier in ("CRITICAL", "FULL"):
         serving, impact = probe_impact()
-        print(f"VPS_DISK_{escalate(tier, serving)} pct={pct} avail_mb={avail} threshold={THRESHOLD} min_avail_mb={MIN_AVAIL_MB} critical_avail_mb={CRITICAL_AVAIL_MB} at_tier_min={dur_min} {impact} df={r.stdout.strip()}")
+        print(f"VPS_DISK_{escalate(tier, serving, dur_min)} pct={pct} avail_mb={avail} threshold={THRESHOLD} min_avail_mb={MIN_AVAIL_MB} critical_avail_mb={CRITICAL_AVAIL_MB} at_tier_min={dur_min} sustained_min={SUSTAINED_MIN} {impact} df={r.stdout.strip()}")
         return 1
     print(f"VPS_DISK_OK pct={pct} avail_mb={avail}")
     return 0

@@ -7,6 +7,8 @@ Read-only: ssh df from alpha, no writes to the box. Fails loud at
 import json, re, subprocess, sys, time, urllib.request
 from pathlib import Path
 STATE = Path(__file__).parent / "pm" / "state" / "vps_disk_guard_state.json"
+LOG = Path.home() / "logs" / "vps-disk-guard.log"
+LOG_MAX_AGE_MIN = 45  # */20 cadence: >2 missed runs = cron dead
 THRESHOLD = 95
 MIN_AVAIL_MB = 500
 CRITICAL_AVAIL_MB = 50
@@ -64,6 +66,11 @@ def recovery(tier, now, state):
     if tier == "OK" and state.get("tier") in ("CRITICAL", "FULL") and start:
         return state["tier"], int((now - start) // 60)
     return None, 0
+def log_fresh(age_min):
+    # Freshness (cycle 2321): QA1186 only proves the crontab line
+    # exists; a stuck flock / broken wrapper would freeze the log
+    # and the duration state silently. Age is the proof it ran.
+    return age_min is not None and age_min <= LOG_MAX_AGE_MIN
 def load_state():
     try: return json.loads(STATE.read_text())
     except Exception: return {}
@@ -127,7 +134,15 @@ def main():
         # FULL 1h -> CRITICAL 1h -> OK: total exposure 120m, not 60m
         assert recovery("OK", 1000 + 7200,
             {"tier": "CRITICAL", "since": 4600, "episode_since": 1000}) == ("CRITICAL", 120)
+        assert log_fresh(0) and log_fresh(45)
+        assert not log_fresh(46) and not log_fresh(None)
         print("VPS_DISK_GUARD_SELFTEST_OK"); return 0
+    if "--log-fresh" in sys.argv:
+        try: age = int((time.time() - LOG.stat().st_mtime) // 60)
+        except Exception: age = None
+        word = "FRESH" if log_fresh(age) else "STALE"
+        print(f"VPS_DISK_LOG_{word} age_min={age} max_age_min={LOG_MAX_AGE_MIN}")
+        return 0 if log_fresh(age) else 1
     r = subprocess.run(["ssh","-o","ConnectTimeout=15","-o","BatchMode=yes",
                         "root@100.118.196.66","df -h / | tail -1"],
                        capture_output=True, text=True, timeout=40)

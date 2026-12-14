@@ -23,6 +23,12 @@ What it does, deterministically:
    heartbeat 'ok'.
 
 Modes: run | dry-run | selftest.
+
+Transport note (cycle #2317, 2026-12-14): origin PUSH url must be
+SSH (git@github.com:successbrian/successbrian-os.git). The HTTPS
+credential died ~2026-12-14 02:41 and 10 hourly pushes failed auth
+(QA 820) while SSH auth as successbrian worked; fetch stays HTTPS.
+Guard: QA 1185 (weekly) asserts the push url stays SSH.
 """
 import os
 import re

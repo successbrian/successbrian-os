@@ -7,5 +7,10 @@
 LOG="$HOME/logs/vps-disk-guard.log"
 out=$(/usr/bin/python3 "$HOME/successbrian-os/tools/vps_disk_guard.py" 2>&1)
 rc=$?
+# Rotate at 1MB, keep one generation: */20 cadence is ~72 lines/day,
+# unbounded growth would repeat the disk-full class of problem on alpha.
+if [ -f "$LOG" ] && [ "$(wc -c < "$LOG")" -gt 1048576 ]; then
+  mv "$LOG" "$LOG.1"
+fi
 printf "%s rc=%s %s\n" "$(date -Is)" "$rc" "$out" >> "$LOG"
 exit 0

@@ -354,10 +354,15 @@ def collect_gauges():
     flags = scoreboard_flags(g)
     try:
         if _table_exists("review_snapshots"):
+            # prev = latest snapshot at least SCOREBOARD_UNMOVED_MIN_AGE_D
+            # old; comparing vs the newest snapshot (hours old) made the
+            # unmoved branch unreachable (row 232 verdict, cycle 2346).
             prev = pg_rows(
                 "SELECT taken_at, gauges FROM "
                 "successbrian_os.review_snapshots "
-                "ORDER BY taken_at DESC LIMIT 1")
+                "WHERE taken_at <= now() - make_interval(days => %s) "
+                "ORDER BY taken_at DESC LIMIT 1",
+                (SCOREBOARD_UNMOVED_MIN_AGE_D,))
             if prev:
                 pgd = prev[0][1] if isinstance(prev[0][1], dict) \
                     else json.loads(prev[0][1])
@@ -608,6 +613,10 @@ def delta_report():
         lines.append(f"  vs 7 days ago #{w[0]} ({w[1]})")
         lines += _delta_lines(cur["gauges"]["values"], wg["values"],
                               indent="    ")
+        _wage_d = (cur["taken_at"] - w[1]).total_seconds() / 86400.0
+        for fl in scoreboard_flags(cur["gauges"]["values"],
+                                   wg["values"], _wage_d):
+            lines.append(f"    {fl}")
     return "\n".join(lines)
 
 
@@ -1001,6 +1010,18 @@ def selftest():
     check("delta polarity", any("improved" in ln and "raw_backlog" in ln
                                 for ln in lines)
           and any("unchanged" in ln for ln in lines))
+    # pure: scoreboard flags — zero flags, unmoved>=7d flags, moved clears
+    _cur = {"afbn_fans": 5, "github_stars": 0, "github_forks": 0,
+            "authorship_reserve": 1}
+    _prev = {"afbn_fans": 0, "github_stars": 0, "github_forks": 0,
+             "authorship_reserve": 1}
+    _fl = scoreboard_flags(_cur, _prev, 7.0)
+    check("scoreboard unmoved flags",
+          any(f.startswith("authorship_reserve: FLAGGED") for f in _fl)
+          and any(f.startswith("github_stars: FLAGGED") for f in _fl)
+          and not any(f.startswith("afbn_fans") for f in _fl)
+          and scoreboard_flags(_cur, _prev, 0.5)
+          == [f for f in _fl if "unmoved" not in f])
     # pure: age_hours handles naive + aware
     check("age_hours", age_hours(datetime(2026, 1, 1)) is not None)
     # live read-only probes

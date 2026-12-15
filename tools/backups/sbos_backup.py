@@ -342,12 +342,27 @@ def start_backup_run(kind, label):
     return run_id
 
 
+def backup_legs(c):
+    """(label, repo) legs to run. Brian ruled 2026-12-15 "stop the
+    backups" (to node-zero): offsite_enabled=false in
+    backup_sets.json disables ONLY the offsite leg; local pg dumps
+    and local restic keep running. Default True preserves old
+    behavior if the flag is absent."""
+    legs = [("local", c["restic_repo_local"])]
+    if c.get("offsite_enabled", True):
+        legs.append(("offsite", c["restic_repo_offsite"]))
+    else:
+        print("[backup] offsite leg DISABLED by config "
+              "(offsite_enabled=false, Brian 2026-12-15); "
+              "local legs only", flush=True)
+    return legs
+
+
 def cmd_file_backup(args):
     c = cfg()
     export_meta()
     worst = 0
-    for label, repo in (("local", c["restic_repo_local"]),
-                        ("offsite", c["restic_repo_offsite"])):
+    for label, repo in backup_legs(c):
         repo = os.path.expanduser(repo)
         # Fresh connection per leg for INSERT and finishing UPDATE:
         # a connection held across a multi-hour restic leg is
@@ -377,8 +392,7 @@ def cmd_check(args):
     # so every pack is read roughly every 10 weeks.
     subset = args.subset or f"{(datetime.now().isocalendar()[1] % 10) + 1}/10"
     worst = 0
-    for label, repo in (("local", c["restic_repo_local"]),
-                        ("offsite", c["restic_repo_offsite"])):
+    for label, repo in backup_legs(c):
         repo = os.path.expanduser(repo)
         run_id = start_backup_run("check", label)
         p = run(["restic", "-r", repo, "check",

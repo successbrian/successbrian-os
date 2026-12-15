@@ -40,6 +40,10 @@ def main():
     cur.execute("SELECT count(*) FROM successbrian_os.intel_comb_items "
                 "WHERE second_brain_id IS NOT NULL")
     print("landed", cur.fetchone()[0])
+    cur.execute("SELECT canonical_name, name_key, allm_workspace, status "
+                "FROM successbrian_os.intel_comb_entities ORDER BY id LIMIT 20")
+    for r in cur.fetchall():
+        print("entity", r)
     conn.close()
 
 

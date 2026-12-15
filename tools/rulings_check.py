@@ -82,6 +82,22 @@ def p_rulings_frequent():
     if not r: return False, "rulings-check heartbeat missing (first run pending)"
     return float(r[0][0]) < 90, f"rulings-check heartbeat age_min={float(r[0][0]):.0f} cadence=30m"
 
+# Approved-law predicates: law_predicate key -> fn. Draft laws never change
+# checking; only law_status='approved' activates the law predicate (Brian
+# 2026-12-14: best words become law only with his approval, per law).
+LAW_PREDICATES = {
+    "landing_shape": p_landing_shape,
+    "second_brain_health": p_second_brain_health_qa,
+    "outbound_off": p_outbound_off,
+    "rulings_frequent": p_rulings_frequent,
+    "measuring_words": p_measuring_words,
+    "one_companies": p_one_companies,
+    "assets_not_programs": p_assets_not_programs,
+    "meghan_poll_off": p_meghan_poll_off,
+    "talk_list": p_talk_list,
+    "ownership_guard": p_ownership_guard,
+}
+
 PREDICATES = {
     "rulings frequently checked": p_rulings_frequent,
     "landing shape facts postgres long anythingllm": p_landing_shape,
@@ -106,11 +122,16 @@ CREATE TABLE IF NOT EXISTS successbrian_os.ruling_violations (
 
 def evaluate():
     rows = q("SELECT c.id,c.ruling,c.subject,c.status,c.qa_check_id,q.check_key,q.last_status,"
-             " extract(epoch FROM now()-q.last_run_at)/3600 FROM successbrian_os.ruling_census c"
+             " extract(epoch FROM now()-q.last_run_at)/3600,c.law_status,c.law_predicate"
+             " FROM successbrian_os.ruling_census c"
              " LEFT JOIN successbrian_os.pm_project_checks q ON q.id=c.qa_check_id ORDER BY c.id")
     results = []  # (ruling_id, subject, verdict pass|violation|judge, evidence)
-    for cid, ruling, subject, status, qa_id, check_key, last_status, age_h in rows:
-        pred = PREDICATES.get(subject)
+    for cid, ruling, subject, status, qa_id, check_key, last_status, age_h, law_status, law_pred in rows:
+        pred = None
+        if law_status == "approved" and law_pred in LAW_PREDICATES:
+            pred = LAW_PREDICATES[law_pred]  # approved law text drives the checker
+        else:
+            pred = PREDICATES.get(subject)  # draft law: checking unchanged
         if pred:
             try: ok, ev = pred()
             except Exception as e: ok, ev = False, f"predicate error: {e}"

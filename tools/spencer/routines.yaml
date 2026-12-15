@@ -91,7 +91,7 @@ routines:
   - id: bus-ride-briefing
     cron_id: bus-ride-briefing
     schedule: Mon/Tue 05:30 America/Chicago
-    purpose: Morning briefing for Brian's bus ride
+    purpose: Morning briefing for Brian's bus ride; carries Brian daily direction brief (proj:brian-daily-direction, G4 ruled by record 2026-12-15)
     produces:
       tables: []
       files: []
@@ -100,7 +100,7 @@ routines:
   - id: wednesday-briefing
     cron_id: wednesday-briefing
     schedule: Wed 08:00 America/Chicago
-    purpose: Wednesday morning briefing for Brian
+    purpose: Wednesday morning briefing for Brian; carries Brian daily direction brief + Meghan punch list window
     produces:
       tables: []
       files: []
@@ -109,7 +109,7 @@ routines:
   - id: thu-fri-briefing
     cron_id: thu-fri-briefing
     schedule: Thu/Fri 06:30 America/Chicago
-    purpose: Thursday/Friday morning briefing for Brian
+    purpose: Thursday/Friday morning briefing for Brian; carries Brian daily direction brief
     produces:
       tables: []
       files: []

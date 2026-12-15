@@ -12,6 +12,7 @@ node-zero's website/enrichment are not starved; backs off on error.
 Usage: extract.py [--limit N] [--source SRC]
 """
 import argparse
+import hashlib
 import json
 import os
 import subprocess
@@ -20,7 +21,8 @@ import time
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from intel_comb_common import connect, init_tables, redact  # noqa: E402
+from intel_comb_common import (connect, init_tables,  # noqa: E402
+                               lookup_or_propose_entity, redact)
 
 MODEL = "qwen3:8b-q4_K_M"
 TUNNEL_PORT = 18134
@@ -32,7 +34,11 @@ ecosystem database. Read the transcript chunk and return ONLY a
 JSON object, no prose, in exactly this shape:
 {"items": [{"kind": "decision|fact|person|project|money|open_loop",
              "text": "one plain sentence, specific, with names/numbers/dates as stated",
-             "confidence": 0.0}]}
+             "confidence": 0.0,
+             "entities": [{"name": "canonical name",
+                           "kind": "person|company|product|project|place|other",
+                           "aliases": ["other names used for it in the text"]}],
+             "quote": "short exact quote from the transcript supporting this item"}]}
 Rules:
 - Extract only things actually stated: decisions or rulings made,
   durable facts, people and their roles/relationships, projects
@@ -45,6 +51,7 @@ Rules:
 - Confidence: 0.9 stated plainly, 0.6 implied, below 0.5 skip it.
 - If nothing qualifies, return {"items": []}.
 - At most 25 items. Merge duplicates.
+- Name every entity the item is about; aliases only as written in the text.
 
 Transcript chunk:
 ---
@@ -105,7 +112,16 @@ def extract_chunk(text):
             conf = float(it.get("confidence", 0.6))
         except Exception:
             conf = 0.6
-        clean.append({"kind": kind, "text": txt, "confidence": max(0.0, min(1.0, conf))})
+        ents = []
+        for e in it.get("entities") or []:
+            if isinstance(e, dict) and str(e.get("name", "")).strip():
+                ents.append({"name": str(e["name"]).strip(),
+                             "kind": str(e.get("kind", "other")),
+                             "aliases": [str(a) for a in (e.get("aliases") or [])]})
+        quote, _ = redact(str(it.get("quote", "")).strip()[:300])
+        clean.append({"kind": kind, "text": txt,
+                      "confidence": max(0.0, min(1.0, conf)),
+                      "entities": ents, "quote": quote})
     return clean, resp.get("eval_count"), resp.get("total_duration")
 
 
@@ -158,12 +174,36 @@ def main():
                     "extracted=%s, updated_at=now() WHERE chunk_id=%s",
                     (MODEL, json.dumps({"items": items}), cid))
                 for it in items:
+                    span_start = text.find(it["quote"]) if it["quote"] else -1
+                    dedupe = hashlib.sha256(
+                        (it["kind"] + "\0" + it["text"].lower()).encode()).hexdigest()
                     cur.execute(
                         "INSERT INTO successbrian_os.intel_comb_items "
-                        "(chunk_id, source, kind, item_text, confidence, provenance) "
-                        "VALUES (%s,%s,%s,%s,%s,%s)",
+                        "(chunk_id, source, kind, item_text, confidence, provenance, "
+                        "entities, span_start, span_end, span_quote, observed_date, "
+                        "dedupe_hash) VALUES (%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s,%s) "
+                        "RETURNING id",
                         (cid, source, it["kind"], it["text"], it["confidence"],
-                         f"{prov}; chunk date {cdate}"))
+                         f"{prov}; chunk date {cdate}", json.dumps(it["entities"]),
+                         span_start if span_start >= 0 else None,
+                         span_start + len(it["quote"]) if span_start >= 0 else None,
+                         it["quote"] or None, cdate, dedupe))
+                    item_id = cur.fetchone()[0]
+                    workspace = None
+                    for e in it["entities"]:
+                        card = lookup_or_propose_entity(
+                            cur, e["name"], e.get("kind"), e.get("aliases"))
+                        if card:
+                            cur.execute(
+                                "INSERT INTO successbrian_os.intel_comb_fact_entities "
+                                "(item_id, entity_id) VALUES (%s,%s) "
+                                "ON CONFLICT DO NOTHING", (item_id, card[0]))
+                            workspace = workspace or card[2]
+                    if workspace:
+                        cur.execute(
+                            "UPDATE successbrian_os.intel_comb_items "
+                            "SET allm_workspace=%s, allm_pointer=%s WHERE id=%s",
+                            (workspace, f"intel-comb-{source}-batch", item_id))
             conn.commit()
             done += 1
             print(f"done {cid} items={len(items)} secs={time.time()-t0:.0f} "

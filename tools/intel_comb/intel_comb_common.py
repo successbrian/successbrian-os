@@ -55,7 +55,82 @@ CREATE TABLE IF NOT EXISTS successbrian_os.intel_comb_items (
 );
 CREATE INDEX IF NOT EXISTS intel_comb_items_judge_idx
     ON successbrian_os.intel_comb_items (judge_status, kind);
+-- Entity cards (Brian approved 2026-12-14 23:56 CST, dig SB 110778,
+-- PM 21830/21831): lookup-first cards, aliases, fact-entity links,
+-- per-entity AnythingLLM workspace routing with pointer on fact row.
+CREATE TABLE IF NOT EXISTS successbrian_os.intel_comb_entities (
+    id            BIGSERIAL PRIMARY KEY,
+    canonical_name TEXT NOT NULL,
+    name_key      TEXT NOT NULL UNIQUE,
+    kind          TEXT,
+    aliases       JSONB NOT NULL DEFAULT '[]',
+    allm_workspace TEXT,
+    allm_doc      TEXT,
+    status        TEXT NOT NULL DEFAULT 'proposal',
+    summary       TEXT,
+    summary_dirty BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS successbrian_os.intel_comb_fact_entities (
+    item_id    BIGINT NOT NULL REFERENCES successbrian_os.intel_comb_items(id),
+    entity_id  BIGINT NOT NULL REFERENCES successbrian_os.intel_comb_entities(id),
+    PRIMARY KEY (item_id, entity_id)
+);
+ALTER TABLE successbrian_os.intel_comb_items
+    ADD COLUMN IF NOT EXISTS entities JSONB,
+    ADD COLUMN IF NOT EXISTS span_start INT,
+    ADD COLUMN IF NOT EXISTS span_end INT,
+    ADD COLUMN IF NOT EXISTS span_quote TEXT,
+    ADD COLUMN IF NOT EXISTS observed_date DATE,
+    ADD COLUMN IF NOT EXISTS dedupe_hash TEXT,
+    ADD COLUMN IF NOT EXISTS allm_workspace TEXT,
+    ADD COLUMN IF NOT EXISTS allm_pointer TEXT;
+CREATE INDEX IF NOT EXISTS intel_comb_items_dedupe_idx
+    ON successbrian_os.intel_comb_items (dedupe_hash);
 """
+
+
+def name_key(name):
+    """Normalized lookup key: lowercase alnum only."""
+    return re.sub(r"[^a-z0-9]", "", str(name).lower())
+
+
+def workspace_slug(name):
+    slug = re.sub(r"[^a-z0-9]+", "-", str(name).lower()).strip("-")
+    return slug or None
+
+
+def lookup_or_propose_entity(cur, name, kind=None, aliases=None):
+    """Lookup-first: exact name_key or alias match returns the card;
+    otherwise create a status='proposal' card (never silently canon)."""
+    key = name_key(name)
+    if not key:
+        return None
+    cur.execute("SELECT id, canonical_name, allm_workspace FROM "
+                "successbrian_os.intel_comb_entities WHERE name_key=%s", (key,))
+    row = cur.fetchone()
+    if row:
+        return row
+    cur.execute("SELECT id, canonical_name, allm_workspace FROM "
+                "successbrian_os.intel_comb_entities WHERE aliases @> %s::jsonb",
+                (json_dumps([name]),))
+    row = cur.fetchone()
+    if row:
+        return row
+    cur.execute(
+        "INSERT INTO successbrian_os.intel_comb_entities "
+        "(canonical_name, name_key, kind, aliases, allm_workspace, status) "
+        "VALUES (%s,%s,%s,%s::jsonb,%s,'proposal') "
+        "ON CONFLICT (name_key) DO UPDATE SET updated_at=now() "
+        "RETURNING id, canonical_name, allm_workspace",
+        (name, key, kind, json_dumps(aliases or []), workspace_slug(name)))
+    return cur.fetchone()
+
+
+def json_dumps(obj):
+    import json as _json
+    return _json.dumps(obj)
 
 # Credential-looking values never enter chunks, extraction output,
 # second_brain, or AnythingLLM. Existence may be noted; values not.

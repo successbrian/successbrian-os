@@ -86,9 +86,16 @@ def main():
                  "--tags", f"intel-comb,{source},{kind}"],
                 capture_output=True, text=True)
             print(iid, out.stdout.strip()[-200:], out.stderr.strip()[-200:])
+            if out.returncode != 0:
+                continue
             landed.append((iid, source, kind, text, prov))
-            cur.execute("UPDATE successbrian_os.intel_comb_items SET second_brain_id=-1 "
-                        "WHERE id=%s", (iid,))  # -1 = landed, id in second_brain output above
+            # second_brain.py prints no id; read it back by topic
+            topic = f"intel-comb {source} {kind}: {text[:80]}"
+            cur.execute("SELECT id FROM altair.second_brain WHERE topic=%s "
+                        "ORDER BY id DESC LIMIT 1", (topic,))
+            sb = cur.fetchone()
+            cur.execute("UPDATE successbrian_os.intel_comb_items SET second_brain_id=%s "
+                        "WHERE id=%s", (sb[0] if sb else -1, iid))
             conn.commit()
         if landed:
             ensure_workspace()

@@ -80,7 +80,8 @@ def extract_chunk(text):
         "messages": [{"role": "user", "content": PROMPT % text}],
         "stream": False,
         "format": "json",
-        "options": {"temperature": 0, "num_ctx": 16384, "num_predict": 1500},
+        "think": False,
+        "options": {"temperature": 0, "num_ctx": 16384, "num_predict": 900},
     }).encode()
     req = urllib.request.Request(
         f"http://127.0.0.1:{TUNNEL_PORT}/api/chat", data=payload,

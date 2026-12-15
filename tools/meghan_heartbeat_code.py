@@ -324,6 +324,31 @@ def run(dry_run=False, debug=False):
         sbos_common.pg_exec(
             "UPDATE successbrian_os.intel_buffer SET read_at=NOW() "
             "WHERE id=%s", (iid,))
+        if v.get("owner") == "brian":
+            # Brian 2026-12-14: Meghan wired into Atlas + his actual
+            # calendar/talk list. A decision she assigns to Brian must
+            # reach the one talk list (pm_steps held_brian), not sit in
+            # intel_buffer. brian_decision depth only; system/health
+            # items route to Lyra above and never land here.
+            sbos_common.pg_exec(
+                """INSERT INTO successbrian_os.pm_steps
+                     (step_key, title, kind, source, origin, status,
+                      priority, actor, payload)
+                   SELECT %s, %s, 'discussion', 'meghan-heartbeat',
+                          'system', 'held_brian', 80,
+                          'meghan', %s::jsonb
+                   WHERE NOT EXISTS (
+                     SELECT 1 FROM successbrian_os.pm_steps
+                     WHERE step_key = %s)""",
+                (f"meghan-brian-decision-{iid}",
+                 f"Meghan decision for Brian: {title}"[:200],
+                 json.dumps({
+                     "needs_from_brian": v["next_step"],
+                     "decision": v["decision"],
+                     "intel_id": iid,
+                     "depth": "brian_decision",
+                     "routed_by": "meghan_heartbeat_code.py"}),
+                 f"meghan-brian-decision-{iid}"))
         timer.record("save_decision", (time.perf_counter() - _t) * 1000,
                      detail={"intel_id": iid})
         decisions.append({"intel_id": iid, "engine": v["_engine"],

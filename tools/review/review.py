@@ -654,7 +654,8 @@ def render_briefing(kind, snap_id=None):
         if isinstance(win, str):
             win = json.loads(win)
     else:
-        g = collect_gauges()["values"]
+        _live = collect_gauges()
+        g = _live["values"]
         win = window_record(now_ct().date()) if kind == "pm" else None
     open_fr = pg_rows(
         "SELECT id, description, lane, state FROM "
@@ -693,7 +694,10 @@ def render_briefing(kind, snap_id=None):
         L.append(f"  - authorship SLO: {g['authorship_slo']} "
                  f"(reserve {g.get('authorship_reserve')}, "
                  f"{g.get('authorship_days_since_publish')}d since publish)")
+    # live briefing carries collect_gauges flags (zero + unmoved vs 7d);
+    # recomputing scoreboard_flags(g) here was zero-only (cycle 2346).
     _flags = (snap["gauges"].get("flags") if snap else None) \
+        or (_live.get("flags") if not snap else None) \
         or scoreboard_flags(g)
     for fl in _flags:
         L.append(f"  - scoreboard {fl}")

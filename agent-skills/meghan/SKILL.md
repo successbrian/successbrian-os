@@ -199,3 +199,7 @@ America/Chicago.
 - second_brain 109997/109998 — her first entries as herself
 - Alpha commit a13c9d8a — `meghan_heartbeat_code.py` +
   `meghan_second_brain.py`
+
+## Single-question Telegram push (Brian, 2026-12-16 07:32 CST)
+
+tools/meghan_question_push.py: heartbeat enqueues Brian-owner decisions as ONE standalone-clear CEO question, files it before any send (second brain exact read-back, Atlas question node, PM held_brian talk-list number, capture, event, Lyra pulse; same hash in Telegram text), then dispatch sends max 1/day, one unanswered at a time, only Mon/Tue 05:30 / Wed 08:00 / Thu/Fri 06:30 America/Chicago +90m (Sat/Sun unknown = no push, Dec 25-27 protected). Health topics and seed-as-sales rejected in code. Brian reply via telegram wire marks answered + write-back + Altair/Spencer follow-up. January candidate hash 08f5543cf89cf153 held (Brian already has choice in Spencer chat). Machinery SB 111025, Atlas 22148, QA 1276/1277, PM proving 22736. In proving until first real push+reply.

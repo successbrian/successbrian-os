@@ -44,6 +44,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sbos_common  # noqa: E402
+import meghan_question_push as mqp  # noqa: E402
 
 SESSIONS_DIR = os.path.expanduser("~/.openclaw/agents/main/sessions")
 SKIP_PREFIXES = ("[cron:", "HEARTBEAT", "[heartbeat")
@@ -162,6 +163,16 @@ def run(dry_run=False, sessions_dir=SESSIONS_DIR):
                 (ex["hash"], sid, sb_id, cap_id))
             landed.append({"hash": ex["hash"], "second_brain_id": sb_id,
                            "capture_id": cap_id})
+            # Brian 2026-12-16: a reply to a pushed Meghan question
+            # marks it answered and writes back (hash match, else the
+            # one sent unanswered question).
+            try:
+                qa = mqp.capture_from_wire(ex["brian"], ex["meghan"],
+                                           ex.get("ts"))
+                if qa.get("answered"):
+                    landed[-1]["question_answer"] = qa
+            except Exception as e:
+                landed[-1]["question_answer_error"] = str(e)[:300]
     result = {"exchanges_seen": exchanges, "already_wired": skipped_seen,
               "landed": landed, "dry_run": dry_run}
     if not dry_run:

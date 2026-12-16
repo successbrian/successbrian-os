@@ -69,6 +69,7 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sbos_common  # noqa: E402
 import meghan_second_brain as msb  # noqa: E402
+import meghan_question_push as mqp  # noqa: E402
 
 LOCK_PATH = "/tmp/meghan-heartbeat-code.lock"
 MORPHEUS = {"name": "morpheus", "url": sbos_common.MORPHEUS_URL,
@@ -349,12 +350,48 @@ def run(dry_run=False, debug=False):
                      "depth": "brian_decision",
                      "routed_by": "meghan_heartbeat_code.py"}),
                  f"meghan-brian-decision-{iid}"))
+        if v.get("owner") == "brian":
+            # Brian 2026-12-16 07:32: heartbeat pushes single-topic
+            # questions to Meghan Telegram, filed in ecosystem first.
+            # Enqueue only here; dispatch below is window/rate gated.
+            try:
+                conf = {"high": 90, "medium": 75, "low": 60}.get(
+                    str(v.get("confidence")).lower(), 70)
+                mqp.enqueue({
+                    "topic": title,
+                    "question": v["next_step"],
+                    "why_now": v["decision"],
+                    "context": "Meghan heartbeat decision assigned to Brian; "
+                               "one topic, filed before any Telegram push.",
+                    "options": [
+                        {"text": "Approve Meghan recommendation",
+                         "confidence": conf},
+                        {"text": "Reject / choose another direction",
+                         "confidence": 100 - conf},
+                        {"text": "Deeper dig before I rule"}],
+                    "recommendation": v["decision"],
+                    "confidence": conf,
+                    "evidence": [{"id": f"intel_buffer:{iid}",
+                                  "label": "actual",
+                                  "date": str(created)[:10]}],
+                    "category": "priorities",
+                    "deadline_trigger": "next Brian brief window",
+                    "no_answer": "question stays on talk list and carries "
+                                 "forward; no duplicate push.",
+                    "followup_owner": "both", "priority": 80})
+            except Exception as e:
+                failures.append({"intel_id": iid,
+                                 "question_enqueue_error": str(e)[:300]})
         timer.record("save_decision", (time.perf_counter() - _t) * 1000,
                      detail={"intel_id": iid})
         decisions.append({"intel_id": iid, "engine": v["_engine"],
                           "elapsed_s": v["_elapsed_s"],
                           "route": v["_route"]})
 
+    try:
+        question_push = mqp.dispatch(dry_run=dry_run)
+    except Exception as e:
+        question_push = {"sent": False, "error": str(e)[:300]}
     elapsed = round(time.time() - t_start, 1)
     summary = (
         f"Coded heartbeat: {len(intel)} unread intel, "
@@ -366,6 +403,7 @@ def run(dry_run=False, debug=False):
     result = {"intel": len(intel), "decisions": decisions,
               "failures": failures, "test_read": test_read,
               "stale_questions": [s[0] for s in stale],
+              "question_push": question_push,
               "elapsed_s": elapsed, "dry_run": dry_run}
     if dry_run:
         result["summary"] = summary

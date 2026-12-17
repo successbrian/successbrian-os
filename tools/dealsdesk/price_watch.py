@@ -27,7 +27,18 @@ def latest(cur, model, price_type=None):
 def component_status(cur, w):
     model, cadence, hot, group, thresh, judged_price = w[0], w[2], w[3], w[4], float(w[5]), w[6]
     sold, asking = latest(cur, model, "sold"), latest(cur, model, "asking")
-    best = sold or asking or latest(cur, model)
+    # Fresh evidence beats stale: prefer sold only when sold itself is within
+    # cadence; a fresh asking row (labeled asking) outranks a stale sold row.
+    def _age(row):
+        if not row: return None
+        cur.execute("SELECT extract(epoch FROM now()-%s)/86400", (row[4],))
+        return float(cur.fetchone()[0])
+    if sold and _age(sold) <= cadence:
+        best = sold
+    elif asking and _age(asking) <= cadence:
+        best = asking
+    else:
+        best = sold or asking or latest(cur, model)
     if not best:
         return {"model": model, "status": "no_data", "cadence_days": cadence}
     price, ptype, mkt, src, fetched = float(best[0]), best[1], best[2], best[3], best[4]
@@ -79,12 +90,20 @@ def cmd_record(a):
     if a.price_type not in ("sold", "asking", "observed"):
         print("bad price_type"); return 2
     conn = connect(); cur = conn.cursor()
+    detail = a.detail or json.dumps({"price_basis": a.price_type})
     cur.execute("INSERT INTO public.market_pricing(component_type,component_model,marketplace,"
                 "median_sold_price,last_updated,source_method,price_type,fetched_at,detail) "
-                "VALUES(%s,%s,%s,%s,now(),%s,%s,now(),%s) RETURNING id",
-                (a.type, a.model, a.marketplace, a.median, a.source, a.price_type,
-                 json.dumps({"price_basis": a.price_type})))
+                "VALUES(%s,%s,%s,%s,now(),%s,%s,now(),%s) "
+                "ON CONFLICT(component_type,component_model,marketplace,price_type) DO UPDATE SET "
+                "median_sold_price=EXCLUDED.median_sold_price,last_updated=now(),"
+                "source_method=EXCLUDED.source_method,fetched_at=now(),detail=EXCLUDED.detail "
+                "RETURNING id",
+                (a.type, a.model, a.marketplace, a.median, a.source, a.price_type, detail))
     rid = cur.fetchone()[0]
+    cur.execute("INSERT INTO public.market_pricing_history(component_type,component_model,marketplace,"
+                "median_sold_price,source_method,detail,observed_at,price_type) "
+                "VALUES(%s,%s,%s,%s,%s,%s,now(),%s)",
+                (a.type, a.model, a.marketplace, a.median, a.source, detail, a.price_type))
     cur.execute("INSERT INTO public.price_watch_components(component_model,component_type,cadence_days) "
                 "VALUES(%s,%s,%s) ON CONFLICT(component_model) DO NOTHING",
                 (a.model, a.type, 1 if a.hot else 7))
@@ -109,6 +128,7 @@ if __name__ == "__main__":
     ap.add_argument("--price-type", dest="price_type"); ap.add_argument("--median", type=float)
     ap.add_argument("--source", default="manual"); ap.add_argument("--marketplace", default="ebay")
     ap.add_argument("--hot", action="store_true")
+    ap.add_argument("--detail", default=None)
     a = ap.parse_args()
     if a.cmd == "status": print(json.dumps(all_status(), indent=1, default=str))
     elif a.cmd == "check": sys.exit(cmd_check())

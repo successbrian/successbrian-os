@@ -40,7 +40,7 @@ SOURCES=[("market_pricing","SELECT max(fetched_at) FROM public.market_pricing",N
 ("review_snapshots","SELECT max(taken_at) FROM successbrian_os.review_snapshots",None),
 ("knowledge_index","SELECT max(created_at) FROM successbrian_os.knowledge_index",None)]
 def freshness(cur):
-    """Brian 2026-12-17: daily reports start fresh; nothing >48h old unflagged."""
+    """Brian 2026-12-17: daily reports start fresh FROM THE ECOSYSTEM: recomputed from live alpha Postgres/second brain/AnythingLLM/QA/clerk stores, never external fetches or cached summaries; anything ecosystem cannot refresh within 48h flagged with age+reason."""
     out=[]
     for name,q,refresh in SOURCES:
         try:

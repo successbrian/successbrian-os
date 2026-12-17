@@ -467,14 +467,16 @@ def dispatch(now=None, dry_run=False):
 def capture_answer(qhash, answer_text, simulate=False):
     init()
     rows = sbos_common.pg_rows(
-        """SELECT id, topic, status, pm_step_id, followup_owner
+        """SELECT id, topic, status, pm_step_id, followup_owner,
+                  answer_second_brain_id
            FROM successbrian_os.meghan_brian_questions
            WHERE question_hash=%s""", (qhash,))
     if not rows:
         return {"answered": False, "reason": f"unknown hash {qhash}"}
-    row_id, topic, status, pm_id, owner = rows[0]
+    row_id, topic, status, pm_id, owner, answer_sb_id = rows[0]
     if status == "answered":
-        return {"answered": True, "duplicate": True, "question_hash": qhash}
+        return {"answered": True, "duplicate": True, "question_hash": qhash,
+                "answer_second_brain_id": answer_sb_id}
     content = (f"Brian answer to Meghan question [{qhash}] "
                f"topic={topic}\n\n{answer_text}\n\n"
                f"[meghan-brian-question-answer hash={qhash} "

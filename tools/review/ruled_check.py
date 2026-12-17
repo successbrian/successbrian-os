@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""Ruled-things daily check — Brian 2026-12-17: stop re-asking ruled things.
+Reads ruling_census vs review_decisions(waiting), decision_queue(pending),
+pending_questions(open). Exact match (subject phrase in item, or >=0.65 token
+overlap of ruling subject) -> auto-settle with ruling citation. Ambiguous
+(0.35-0.65) -> recorded in ruled_check_runs only, never surfaced to Brian.
+Usage: ruled_check.py run|selftest|filter-test
+"""
+import json, re, sys
+sys.path.insert(0, "/home/successbrian/successbrian-os/tools")
+from sbos_common import connect
+
+STOP = set("the a an and or of to in on for with is are be do does should we i it this that what when how".split())
+def toks(s):
+    return {w for w in re.findall(r"[a-z0-9]+", (s or "").lower()) if w not in STOP and len(w) > 2}
+def score(item, ruling):
+    subj = toks(ruling[1]); 
+    if not subj: return 0.0
+    if ruling[1] and len(ruling[1]) > 8 and ruling[1].lower() in (item or "").lower(): return 1.0
+    it = toks(item)
+    matched=len(subj & it)
+    return (matched/len(subj)) if matched>=3 else (0.5 if matched==2 and len(subj)<=3 else 0.0)
+def best(item, rulings):
+    b = max(((score(item, r), r) for r in rulings), key=lambda x: x[0], default=(0, None))
+    return b
+def load_rulings(cur):
+    cur.execute("SELECT id, subject, ruling, ruled_on FROM successbrian_os.ruling_census WHERE status IS NULL OR status NOT IN ('retired','superseded')")
+    return cur.fetchall()
+def is_ruled(item, rulings):
+    s, r = best(item, rulings)
+    return (s >= 0.65, s, r)
+def run(apply=True):
+    conn = connect(); cur = conn.cursor()
+    cur.execute("""CREATE TABLE IF NOT EXISTS successbrian_os.ruled_check_runs(
+      id serial PRIMARY KEY, ran_at timestamptz DEFAULT now(),
+      scanned int, settled int, ambiguous int, detail jsonb)""")
+    rulings = load_rulings(cur)
+    scanned = settled = 0; amb = []; done = []
+    sources = [
+      ("review_decisions", "SELECT id, item FROM successbrian_os.review_decisions WHERE state='waiting'",
+       "UPDATE successbrian_os.review_decisions SET state='ruled', ruling=%s, updated_at=now() WHERE id=%s"),
+      ("decision_queue", "SELECT id, title FROM successbrian_os.decision_queue WHERE status='pending'",
+       "UPDATE successbrian_os.decision_queue SET status='ruled', ruling=%s, ruled_at=now(), resolved_reason='settled by ruled_check: duplicate of existing ruling', updated_at=now() WHERE id=%s"),
+      ("pending_questions", "SELECT id, question FROM successbrian_os.pending_questions WHERE status='open'",
+       "UPDATE successbrian_os.pending_questions SET status='answered', answer=%s, updated_at=now() WHERE id=%s"),
+    ]
+    for name, q, upd in sources:
+        cur.execute(q); rows = cur.fetchall()
+        for rid, item in rows:
+            scanned += 1
+            s, r = best(item, rulings)
+            if s >= 0.65 and r:
+                cite = f"Settled by ruled_check 2026-12-17: ruling_census #{r[0]} ({r[3]}): {r[2]}"
+                if apply: cur.execute(upd, (cite, rid))
+                settled += 1; done.append({"src": name, "id": rid, "ruling": r[0], "score": round(s,2)})
+            elif s >= 0.35 and r:
+                amb.append({"src": name, "id": rid, "ruling": r[0], "score": round(s,2), "item": (item or "")[:160]})
+    cur.execute("INSERT INTO successbrian_os.ruled_check_runs(scanned,settled,ambiguous,detail) VALUES(%s,%s,%s,%s) RETURNING id",
+                (scanned, settled, len(amb), json.dumps({"settled": done, "ambiguous": amb})))
+    run_id = cur.fetchone()[0]; conn.commit(); conn.close()
+    out = {"run_id": run_id, "rulings": len(rulings), "scanned": scanned, "settled": settled, "ambiguous": len(amb)}
+    print(json.dumps(out)); return out
+def selftest():
+    rulings = [(1, "backups off node-zero", "Backups off until Brian rules", "2026-12-15"),
+               (2, "facebook later text first", "Facebook later", "2026-12-12")]
+    assert is_ruled("backups off node-zero piles decision", rulings)[0]
+    assert not is_ruled("contactflowcrm domain renew lapse", rulings)[0]
+    print("selftest OK")
+if __name__ == "__main__":
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "run"
+    {"run": run, "selftest": selftest}[cmd]()

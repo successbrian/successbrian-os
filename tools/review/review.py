@@ -671,10 +671,10 @@ def render_briefing(kind, snap_id=None):
         "successbrian_os.review_frictions "
         "WHERE state IN ('open','proposed') ORDER BY id") \
         if _table_exists("review_frictions") else []
-    waiting = pg_rows(
+    waiting = _filter_ruled(pg_rows(
         "SELECT id, item, first_surfaced FROM "
         "successbrian_os.review_decisions WHERE state='waiting' "
-        "ORDER BY first_surfaced, id") \
+        "ORDER BY first_surfaced, id")) \
         if _table_exists("review_decisions") else []
     L = []
     L.append(f"ECOSYSTEM REVIEW — {'AFTERNOON' if kind == 'pm' else 'MORNING'} "
@@ -729,6 +729,16 @@ def render_briefing(kind, snap_id=None):
         L.append("  none waiting.")
     return "\n".join(L)
 
+
+
+def _filter_ruled(rows, idx=1):
+    """Brian 2026-12-17: ruled items never reach Brian as questions."""
+    try:
+        import ruled_check as rc
+        conn_rows = pg_rows("SELECT id, subject, ruling, ruled_on FROM successbrian_os.ruling_census WHERE status IS NULL OR status NOT IN ('retired','superseded')")
+        return [r for r in rows if not rc.is_ruled(r[idx], conn_rows)[0]]
+    except Exception:
+        return rows
 
 # --------------------------------------------------------------------------
 # CLI

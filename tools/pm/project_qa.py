@@ -190,8 +190,23 @@ def add_check(cur, project, check_key, title, check_type, spec, interval_s):
                 "as a malformed command")
         if "expect" in spec:
             raise ValueError(
-                "command check spec uses 'expect', which the runner "
-                "never reads — use 'contains' for the stdout token")
+                "command check spec uses 'expect' — use 'contains' "
+                "for the stdout token (legacy specs are honored by "
+                "the runner, new specs stay canonical)")
+        # expect_contains leaf (2026-12-17, QA pile triage): 19
+        # live specs used this spelling and the runner ignored it,
+        # so their token was never enforced. Normalize it to the
+        # canonical key at the door; the runner also honors the
+        # legacy spelling in already-registered specs.
+        if "expect_contains" in spec:
+            if spec.get("contains") not in (None,
+                                            spec["expect_contains"]):
+                raise ValueError(
+                    "command check spec carries both 'contains' and "
+                    "a different 'expect_contains' — refusing an "
+                    "ambiguous stdout token")
+            spec = dict(spec)
+            spec["contains"] = spec.pop("expect_contains")
         contains = spec.get("contains")
         if contains is not None and not isinstance(contains, str):
             raise ValueError(
@@ -283,9 +298,14 @@ def run_command_check(spec):
                   "stdout_tail": (proc.stdout or "")[-800:],
                   "stderr_tail": (proc.stderr or "")[-400:]}
         ok = proc.returncode == 0
-        if ok and spec.get("contains"):
-            ok = spec["contains"] in (proc.stdout or "")
-            detail["contains"] = spec["contains"]
+        # Legacy token spellings (2026-12-17): registered specs
+        # carrying expect_contains/expect meant the token to be
+        # enforced; ignoring it was a false-green leaf.
+        token = (spec.get("contains") or spec.get("expect_contains")
+                 or spec.get("expect"))
+        if ok and token:
+            ok = token in (proc.stdout or "")
+            detail["contains"] = token
         return ("pass" if ok else "fail"), detail
     except Exception as e:
         return "fail", {"why": f"{type(e).__name__}: {e}"}
@@ -758,6 +778,28 @@ def selftest():
     except ValueError:
         print("PASS add_check refuses a shell-string command spec "
               "(QA 961 leaf)")
+    # 2026-12-17: legacy expect_contains tokens are enforced by
+    # the runner, and add_check normalizes expect_contains to
+    # contains at the door.
+    _st, _dt = run_command_check(
+        {"cmd": ["python3", "-c", "print('qa-ok')"],
+         "expect_contains": "qa-ok"})
+    assert _st == "pass", (_st, _dt)
+    _st, _dt = run_command_check(
+        {"cmd": ["python3", "-c", "print('other')"],
+         "expect_contains": "qa-ok"})
+    assert _st == "fail", (_st, _dt)
+    _nid = add_check(cur, tag, "alias-cmd", "expect_contains alias",
+                     "command",
+                     {"cmd": ["python3", "-c", "print('qa-ok')"],
+                      "expect_contains": "qa-ok"}, 0)
+    cur.execute("SELECT spec FROM successbrian_os.pm_project_checks "
+                "WHERE id=%s", (_nid,))
+    _nspec = cur.fetchone()["spec"]
+    assert _nspec.get("contains") == "qa-ok" \
+        and "expect_contains" not in _nspec, _nspec
+    print("PASS expect_contains enforced by runner and normalized "
+          "to contains at the door (2026-12-17)")
     # Failure budget (Fix 5): three consecutive machinery-class
     # terminal failures + an open repair step = no new filing.
     bid = add_check(cur, tag, "blocked-judge", "budget-blocked judge",

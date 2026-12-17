@@ -566,7 +566,7 @@ def pace_text(rep):
 _SCALAR_GAUGES = ["qa_failing_count", "raw_backlog", "raw_oldest_age_h",
                   "unsorted_docs", "unindexed_docs", "github_stars",
                   "github_forks", "afbn_fans", "authorship_reserve",
-                  "authorship_days_since_publish", "gamma_disk_pct",
+                  "authorship_days_since_publish", "vps_disk_pct",
                   "price_intel_expired", "decisions_waiting",
                   "frictions_open", "issues_blocked_brian",
                   "clerk_watermark", "market_pricing_age_h"]
@@ -603,7 +603,12 @@ def trend_report():
                 for r in rows:
                     g = r[3] if isinstance(r[3], dict) else \
                         json.loads(r[3])
-                    v = (g.get("values") or {}).get(key)
+                    _vals = g.get("values") or {}
+                    v = _vals.get(key)
+                    if v is None and key == "vps_disk_pct":
+                        # pre-rename snapshots carry only the legacy
+                        # gamma_disk_pct mirror (node-zero VPS disk)
+                        v = _vals.get("gamma_disk_pct")
                     if isinstance(v, (int, float)):
                         vals.append(v)
                 if len(vals) >= 2 and vals[0] != vals[-1]:

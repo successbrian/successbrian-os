@@ -186,7 +186,11 @@ def panel_blockers():
         vals = (gauges or {}).get("values", gauges or {})
         out["vps"]["last_known"] = {
             "snapshot_at": taken_at.isoformat(),
-            "gamma_disk": vals.get("gamma_disk"),
+            # vps_disk_pct is primary; gamma_disk_pct is the legacy
+            # mirror in pre-rename snapshots (node-zero VPS, not gamma).
+            "vps_disk_pct": vals.get(
+                "vps_disk_pct",
+                vals.get("gamma_disk_pct", vals.get("gamma_disk"))),
             "window_stalls": (window or {}).get("stalls")}
     else:
         out["vps"]["last_known"] = unk("no review_snapshots rows")
@@ -589,8 +593,10 @@ def render(data):
         body = "<p class='unk'>%s</p>" % esc(fmt(bl))
     else:
         lk = bl["vps"].get("last_known", {})
-        lk_txt = ("last-known (%s): gamma_disk=%s" % (
-            lk.get("snapshot_at", "UNKNOWN"), fmt(lk.get("gamma_disk")))
+        lk_txt = ("last-known (%s): vps_disk_pct=%s" % (
+            lk.get("snapshot_at", "UNKNOWN"),
+            fmt(lk.get("vps_disk_pct",
+                       lk.get("gamma_disk_pct", lk.get("gamma_disk")))))
             if not is_unk(lk) else fmt(lk))
         rows = []
         for g in bl["gamma"]:

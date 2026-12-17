@@ -72,17 +72,19 @@ TZ = ZoneInfo("America/Chicago")
 ALLM_DB = os.path.expanduser("~/anything-llm/server/storage/anythingllm.db")
 CLERK_STATE = os.path.expanduser("~/successbrian-os/board/state/scatter_clerk.json")
 GITHUB_REPO = "successbrian/successbrian-os"
-# NOTE: legacy name. This host is node-zero (successbrianvps VPS,
-# srv1485029), NOT node-gamma (rented EPYC, 100.97.109.65). The gauge
-# key gamma_disk_pct is kept only so snapshot delta/trend history
-# stays comparable; every human-facing label must say node-zero VPS.
-GAMMA_HOST = "root@100.118.196.66"  # node-zero VPS, not gamma
+# This host is node-zero (successbrianvps VPS, srv1485029), NOT
+# node-gamma (rented EPYC, 100.97.109.65). Primary gauge key is
+# vps_disk_pct; gamma_disk_pct is kept only as a legacy mirror so
+# snapshot delta/trend history stays comparable. Every human-facing
+# label must say node-zero VPS.
+VPS_HOST = "root@100.118.196.66"  # node-zero VPS, not gamma
 
 # gauges where a LOWER value is better; everything else numeric in the
 # delta polarity map is higher-better unless listed here or non-numeric.
 LOWER_BETTER = {
     "qa_failing_count", "raw_backlog", "raw_oldest_age_h", "unsorted_docs",
-    "unindexed_docs", "price_intel_expired", "gamma_disk_pct",
+    "unindexed_docs", "price_intel_expired", "vps_disk_pct",
+    "gamma_disk_pct",  # legacy mirror of vps_disk_pct
     "issues_blocked_brian", "market_pricing_age_h", "decisions_waiting",
     "frictions_open",
 }
@@ -319,15 +321,17 @@ def collect_gauges():
             "SELECT 1 FROM public.market_pricing m WHERE m.component_model=w.component_model AND m.price_type='asking') "
             "AND NOT EXISTS (SELECT 1 FROM public.market_pricing m WHERE m.component_model=w.component_model AND m.price_type='sold')")
 
-    def gamma():
+    def vps_disk():
         r = subprocess.run(
             ["ssh", "-o", "ConnectTimeout=10", "-o",
-             "StrictHostKeyChecking=no", GAMMA_HOST, "df -P / | tail -1"],
+             "StrictHostKeyChecking=no", VPS_HOST, "df -P / | tail -1"],
             capture_output=True, text=True, timeout=30)
         if r.returncode != 0:
             raise RuntimeError(f"ssh df failed: {(r.stderr or '')[:120]}")
         parts = r.stdout.split()
-        g["gamma_disk_pct"] = int(parts[4].rstrip("%"))
+        pct = int(parts[4].rstrip("%"))
+        g["vps_disk_pct"] = pct
+        g["gamma_disk_pct"] = pct  # legacy mirror for snapshot history
 
     def goals():
         # altair.issues is a firehose log: 'open' is its default state
@@ -357,7 +361,7 @@ def collect_gauges():
 
     for name, fn in [("qa", qa), ("clerk", clerk), ("filing", filing),
                      ("authorship", authorship), ("github_stars", stars),
-                     ("prices", prices), ("gamma_disk", gamma),
+                     ("prices", prices), ("vps_disk", vps_disk),
                      ("goals", goals), ("queues", queues)]:
         attempt(name, fn)
     flags = scoreboard_flags(g)
@@ -694,8 +698,9 @@ def render_briefing(kind, snap_id=None):
     for f in (g.get("qa_failing") or [])[:8]:
         L.append(f"  - QA fail: {f['project']}/{f['check']} "
                  f"(last ran {f['last_run_at']})")
-    if g.get("gamma_disk_pct") is not None and g["gamma_disk_pct"] >= 95:
-        L.append(f"  - node-zero VPS disk {g['gamma_disk_pct']}% full (gauge key gamma_disk_pct, legacy name)")
+    _vps_pct = g.get("vps_disk_pct", g.get("gamma_disk_pct"))
+    if _vps_pct is not None and _vps_pct >= 95:
+        L.append(f"  - node-zero VPS disk {_vps_pct}% full (vps_disk_pct)")
     if g.get("issues_blocked_brian"):
         L.append(f"  - issues blocked on Brian: "
                  f"{g['issues_blocked_brian']} (altair.issues)")

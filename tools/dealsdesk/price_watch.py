@@ -27,18 +27,22 @@ def latest(cur, model, price_type=None):
 def component_status(cur, w):
     model, cadence, hot, group, thresh, judged_price = w[0], w[2], w[3], w[4], float(w[5]), w[6]
     sold, asking = latest(cur, model, "sold"), latest(cur, model, "asking")
+    observed = latest(cur, model, "observed")
     # Fresh evidence beats stale: prefer sold only when sold itself is within
     # cadence; a fresh asking row (labeled asking) outranks a stale sold row.
     def _age(row):
         if not row: return None
         cur.execute("SELECT extract(epoch FROM now()-%s)/86400", (row[4],))
         return float(cur.fetchone()[0])
+    # Preference within cadence: sold > direct observed > asking.
     if sold and _age(sold) <= cadence:
         best = sold
+    elif observed and _age(observed) <= cadence:
+        best = observed
     elif asking and _age(asking) <= cadence:
         best = asking
     else:
-        best = sold or asking or latest(cur, model)
+        best = sold or observed or asking or latest(cur, model)
     if not best:
         return {"model": model, "status": "no_data", "cadence_days": cadence}
     price, ptype, mkt, src, fetched = float(best[0]), best[1], best[2], best[3], best[4]

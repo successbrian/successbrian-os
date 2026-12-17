@@ -29,6 +29,29 @@ def load_rulings(cur):
 def is_ruled(item, rulings):
     s, r = best(item, rulings)
     return (s >= 0.65, s, r)
+
+SOURCES=[("market_pricing","SELECT max(fetched_at) FROM public.market_pricing",None),
+("price_intel","SELECT max(checked_on)::timestamptz FROM successbrian_os.price_intel",None),
+("authorship","SELECT max(ran_at) FROM campaignsdesk.authorship_runs",None),
+("candidate_verdicts","SELECT max(evaluated_at) FROM dealsdesk.candidate_verdicts",None),
+("captures","SELECT max(created_at) FROM atlas.scattered_captures",None),
+("qa_runs","SELECT max(ran_at) FROM ecosystem_central.successbrian_os.pm_project_qa_runs",None),
+("clerk_checkins","SELECT max(created_at) FROM successbrian_os.clerk_checkins",None),
+("review_snapshots","SELECT max(taken_at) FROM successbrian_os.review_snapshots",None),
+("knowledge_index","SELECT max(created_at) FROM successbrian_os.knowledge_index",None)]
+def freshness(cur):
+    """Brian 2026-12-17: daily reports start fresh; nothing >48h old unflagged."""
+    out=[]
+    for name,q,refresh in SOURCES:
+        try:
+            cur.execute(q); ts=cur.fetchone()[0]
+            cur.execute("SELECT extract(epoch FROM now()-%s)/3600",(ts,)); age=float(cur.fetchone()[0]) if ts else None
+        except Exception:
+            cur.connection.rollback(); ts,age=None,None
+        out.append({"source":name,"newest":str(ts),"age_h":round(age,1) if age is not None else None,
+                    "stale_48h": bool(age is None or age>48),"refresher":refresh})
+    return out
+
 def run(apply=True):
     conn = connect(); cur = conn.cursor()
     cur.execute("""CREATE TABLE IF NOT EXISTS successbrian_os.ruled_check_runs(
@@ -56,8 +79,9 @@ def run(apply=True):
             elif s >= 0.35 and r:
                 amb.append({"src": name, "id": rid, "ruling": r[0], "score": round(s,2), "item": (item or "")[:160]})
     cur.execute("INSERT INTO successbrian_os.ruled_check_runs(scanned,settled,ambiguous,detail) VALUES(%s,%s,%s,%s) RETURNING id",
-                (scanned, settled, len(amb), json.dumps({"settled": done, "ambiguous": amb})))
+                (scanned, settled, len(amb), json.dumps({"settled": done, "ambiguous": amb, "freshness": freshness(cur)})))
     run_id = cur.fetchone()[0]; conn.commit(); conn.close()
+    fr=freshness(cur) if False else None
     out = {"run_id": run_id, "rulings": len(rulings), "scanned": scanned, "settled": settled, "ambiguous": len(amb)}
     print(json.dumps(out)); return out
 def selftest():

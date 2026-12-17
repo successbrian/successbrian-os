@@ -192,6 +192,7 @@ def main():
     for model, price, source, mkt, checked, note in DIRECT_OBSERVED:
         record(model, "observed", price, source, mkt,
                {"price_basis": "observed", "checked": checked, "note": note})
+    import subprocess as _sp; _sp.run([sys.executable, PW, "winners"], check=False, capture_output=True)
     print("SUMMARY " + json.dumps(results))
     return 1 if any(v.get("blocker") for v in results.values()) else 0
 

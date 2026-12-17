@@ -11,7 +11,7 @@ Usage: price_watch.py status|check|selftest
        price_watch.py record --model M --type gpu --price-type sold|asking|observed
                              --median N --source SRC [--marketplace ebay]
 """
-import argparse, json, sys
+import argparse, json, os, sys
 sys.path.insert(0, "/home/successbrian/successbrian-os/tools")
 from sbos_common import connect
 
@@ -114,6 +114,87 @@ def cmd_record(a):
     conn.commit(); conn.close()
     print(f"recorded id={rid} {a.model} {a.price_type} {a.median}"); return 0
 
+def winners(evaluate=True):
+    """DealsDesk $/bandwidth ranking per VRAM class (Brian 2026-12-17).
+    Raw winner = lowest $/GB/s; working winner = lowest among working_tier
+    (CUDA/current ROCm/Arc; legacy Instinct + Maxwell excluded). Triggers:
+    class winner change, $/GB/s crossing trigger threshold, >=5% price move
+    vs previous snapshot. Events land in public.gpu_price_triggers and the
+    brief surface tools/dealsdesk/state/gpu_winners.md."""
+    conn=connect();cur=conn.cursor()
+    cur.execute("SELECT component_model,vram_class,vram_gb,bandwidth_gbs,price,price_type,"
+      "dollars_per_gbs,dollars_per_gb,raw_rank,working_rank,working_tier,below_trigger,"
+      "trigger_dollars_per_gbs,fetched_at FROM public.dealsdesk_gpu_value "
+      "ORDER BY CASE vram_class WHEN '16' THEN 1 WHEN '24' THEN 2 WHEN '32' THEN 3 ELSE 4 END,raw_rank")
+    cols=[d[0] for d in cur.description]; rows=[dict(zip(cols,r)) for r in cur.fetchall()]
+    for r in rows:
+        for k in ("bandwidth_gbs","price","dollars_per_gbs","dollars_per_gb","trigger_dollars_per_gbs"):
+            r[k]=float(r[k]) if r[k] is not None else None
+        r["fetched_at"]=str(r["fetched_at"])
+    classes={}
+    for cls in ("16","24","32","higher"):
+        cr=[r for r in rows if r["vram_class"]==cls]
+        if not cr: continue
+        raw=cr[0]; work=next((r for r in cr if r["working_tier"]),None)
+        classes[cls]={"raw_winner":raw["component_model"],"working_winner":work["component_model"] if work else None,
+          "raw_dollars_per_gbs":raw["dollars_per_gbs"],
+          "working_dollars_per_gbs":work["dollars_per_gbs"] if work else None,
+          "buy_trigger_met":bool(raw["below_trigger"]),
+          "verdict":("winner below trigger" if raw["below_trigger"] else "neither: no card below trigger")}
+    triggers=[]
+    if evaluate:
+        cur.execute("SELECT component_model,price,dollars_per_gbs,is_raw_winner,is_working_winner,below_trigger,vram_class FROM public.gpu_value_snapshot")
+        prev={r[0]:r for r in cur.fetchall()}
+        prev_raw={r[6]:m for m,r in prev.items() if r[3]}
+        prev_work={r[6]:m for m,r in prev.items() if r[4]}
+        def fire(tt,model,cls,detail,row):
+            cur.execute("INSERT INTO public.gpu_price_triggers(trigger_type,component_model,vram_class,detail,dollars_per_gbs,price) "
+              "VALUES(%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING RETURNING id",(tt,model,cls,detail,row["dollars_per_gbs"],row["price"]))
+            if cur.fetchone(): triggers.append({"type":tt,"model":model,"class":cls,"detail":detail})
+        for cls,c in classes.items():
+            raw=next(r for r in rows if r["component_model"]==c["raw_winner"])
+            if prev_raw.get(cls) and prev_raw[cls]!=c["raw_winner"]:
+                fire("raw_winner_change",c["raw_winner"],cls,f"{cls}GB raw winner {prev_raw[cls]} -> {c['raw_winner']} at ${raw['dollars_per_gbs']}/GB/s",raw)
+            work=next((r for r in rows if r["component_model"]==c["working_winner"]),None)
+            if work and prev_work.get(cls) and prev_work[cls]!=c["working_winner"]:
+                fire("working_winner_change",c["working_winner"],cls,f"{cls}GB working winner {prev_work[cls]} -> {c['working_winner']} at ${work['dollars_per_gbs']}/GB/s",work)
+        for r in rows:
+            pr=prev.get(r["component_model"])
+            if pr:
+                if bool(pr[5])!=bool(r["below_trigger"]):
+                    fire("trigger_cross",r["component_model"],r["vram_class"],
+                      f"{r['component_model']} $/GB/s {r['dollars_per_gbs']} crossed trigger {r['trigger_dollars_per_gbs']} ({'below' if r['below_trigger'] else 'above'})",r)
+                if pr[1] and abs(r["price"]-float(pr[1]))/float(pr[1])*100>=5:
+                    fire("price_move_5pct",r["component_model"],r["vram_class"],
+                      f"{r['component_model']} price {float(pr[1]):.2f} -> {r['price']:.2f} (>=5%)",r)
+        cur.execute("DELETE FROM public.gpu_value_snapshot")
+        for r in rows:
+            cur.execute("INSERT INTO public.gpu_value_snapshot(component_model,vram_class,price,price_type,dollars_per_gbs,dollars_per_gb,raw_rank,working_rank,is_raw_winner,is_working_winner,below_trigger) "
+              "VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",(r["component_model"],r["vram_class"],r["price"],r["price_type"],
+              r["dollars_per_gbs"],r["dollars_per_gb"],r["raw_rank"],r["working_rank"],r["raw_rank"]==1,
+              bool(r["working_tier"] and r["working_rank"]==1),r["below_trigger"]))
+        conn.commit()
+    conn.close()
+    lines=["# GPU winners by $/bandwidth (DealsDesk)","",
+      "Raw = lowest $/GB/s. Working = lowest among CUDA/current-ROCm/Arc (legacy Instinct/Maxwell excluded).",
+      "Price types labeled; asking is not sold. Generated by price_watch.py winners.",""]
+    for cls,c in classes.items():
+        lines.append(f"- **{cls}GB**: raw {c['raw_winner']} ${c['raw_dollars_per_gbs']}/GB/s; "
+          f"working {c['working_winner']} ${c['working_dollars_per_gbs']}/GB/s; {c['verdict']}")
+    lines += ["","| Class | Rank | Model | Price | Type | GB/s | $/GB/s | $/GB | Working | Below trigger |",
+      "|---|---|---|---|---|---|---|---|---|---|"]
+    for r in rows:
+        lines.append(f"| {r['vram_class']} | {r['raw_rank']} | {r['component_model']} | ${r['price']:,.2f} | {r['price_type']} | "
+          f"{r['bandwidth_gbs']:g} | {r['dollars_per_gbs']} | {r['dollars_per_gb']} | {'yes' if r['working_tier'] else 'legacy'} | {'YES' if r['below_trigger'] else 'no'} |")
+    if triggers:
+        lines += ["","## New triggers"]+[f"- {t['type']}: {t['detail']}" for t in triggers]
+    state=os.path.expanduser("~/successbrian-os/tools/dealsdesk/state"); os.makedirs(state,exist_ok=True)
+    with open(os.path.join(state,"gpu_winners.md"),"w") as fh: fh.write("\n".join(lines)+"\n")
+    return {"classes":classes,"rows":rows,"triggers":triggers,"brief":"tools/dealsdesk/state/gpu_winners.md"}
+
+def cmd_winners():
+    out=winners(); print(json.dumps(out,indent=1,default=str)); return 0
+
 def selftest():
     rows = all_status()
     assert rows, "no watch components"
@@ -124,7 +205,13 @@ def selftest():
             assert "rejudge" in r, r
     v100 = [r for r in rows if "V100" in r["model"]]
     assert v100 and v100[0]["cadence_days"] == 1 and v100[0]["hot"], v100
-    print("SELFTEST OK", json.dumps(rows, default=str)); return 0
+    w=winners(evaluate=False); c=w["classes"]
+    assert len(w["rows"])==19, len(w["rows"])
+    assert "MI25" in c["16"]["raw_winner"], c
+    assert "P40" in c["24"]["working_winner"], c
+    assert "MI50" in c["32"]["raw_winner"] and "V100" in c["32"]["working_winner"], c
+    assert not c["higher"]["buy_trigger_met"], c
+    print("SELFTEST OK winners", json.dumps(c)); return 0
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("cmd")
@@ -138,4 +225,5 @@ if __name__ == "__main__":
     elif a.cmd == "check": sys.exit(cmd_check())
     elif a.cmd == "record": sys.exit(cmd_record(a))
     elif a.cmd == "selftest": sys.exit(selftest())
+    elif a.cmd == "winners": sys.exit(cmd_winners())
     else: ap.print_help(); sys.exit(2)

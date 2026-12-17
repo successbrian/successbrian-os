@@ -309,6 +309,15 @@ def collect_gauges():
             "WHERE valid_until < now()")
         last = pg_one("SELECT max(fetched_at) FROM public.market_pricing")
         g["market_pricing_age_h"] = age_hours(last)
+        # Brian 2026-12-17: freshness per component cadence, not global clock
+        g["price_watch_stale"] = pg_one(
+            "SELECT count(*) FROM public.price_watch_components w WHERE NOT EXISTS ("
+            "SELECT 1 FROM public.market_pricing m WHERE m.component_model=w.component_model "
+            "AND m.fetched_at > now() - make_interval(days => w.cadence_days))")
+        g["price_watch_asking_only"] = pg_one(
+            "SELECT count(*) FROM public.price_watch_components w WHERE EXISTS ("
+            "SELECT 1 FROM public.market_pricing m WHERE m.component_model=w.component_model AND m.price_type='asking') "
+            "AND NOT EXISTS (SELECT 1 FROM public.market_pricing m WHERE m.component_model=w.component_model AND m.price_type='sold')")
 
     def gamma():
         r = subprocess.run(

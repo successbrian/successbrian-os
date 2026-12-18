@@ -62,19 +62,49 @@ def run(apply=True):
     sources = [
       ("review_decisions", "SELECT id, item FROM successbrian_os.review_decisions WHERE state='waiting'",
        "UPDATE successbrian_os.review_decisions SET state='ruled', ruling=%s, updated_at=now() WHERE id=%s"),
-      ("decision_queue", "SELECT id, title FROM successbrian_os.decision_queue WHERE status='pending'",
+      ("decision_queue", "SELECT id, title, source, source_ref FROM successbrian_os.decision_queue WHERE status='pending'",
        "UPDATE successbrian_os.decision_queue SET status='ruled', ruling=%s, ruled_at=now(), resolved_reason='settled by ruled_check: duplicate of existing ruling', updated_at=now() WHERE id=%s"),
       ("pending_questions", "SELECT id, question FROM successbrian_os.pending_questions WHERE status='open'",
        "UPDATE successbrian_os.pending_questions SET status='answered', answer=%s, updated_at=now() WHERE id=%s"),
     ]
     for name, q, upd in sources:
         cur.execute(q); rows = cur.fetchall()
-        for rid, item in rows:
+        for row in rows:
+            rid, item = row[0], row[1]
             scanned += 1
             s, r = best(item, rulings)
             if s >= 0.65 and r:
                 cite = f"Settled by ruled_check 2026-12-17: ruling_census #{r[0]} ({r[3]}): {r[2]}"
-                if apply: cur.execute(upd, (cite, rid))
+                if apply:
+                    cur.execute(upd, (cite, rid))
+                    if name == "decision_queue":
+                        # B8 write-back: settling only the queue row strands
+                        # the owning row live (held_brian step / unruled
+                        # capture), so decision_queue sync counts it live
+                        # but not pending (QA646/650, cycle 2618). Settle
+                        # the owning row in the same transaction, mirroring
+                        # decision_queue._write_back.
+                        src, ref = row[2], row[3]
+                        if src == "held_brian_step" and ref.startswith("pm_steps:"):
+                            cur.execute(
+                                "UPDATE successbrian_os.pm_steps SET status='done',"
+                                " finished_at=now(), updated_at=now(),"
+                                " result=coalesce(result,'{}'::jsonb)||jsonb_build_object("
+                                "'ruling',%s,'ruled_by','ruled_check','ruled_at',now()::text)"
+                                " WHERE id=%s AND status='held_brian'",
+                                (cite, int(ref.split(":",1)[1])))
+                        elif src == "unruled_capture" and ref.startswith("capture:"):
+                            cur.execute(
+                                "UPDATE atlas.scattered_captures SET status='triaged',"
+                                " triaged_at=now(), ruled_at=now(), ruling_why=%s"
+                                " WHERE id=%s AND ruled_at IS NULL",
+                                (cite, int(ref.split(":",1)[1])))
+                        elif src == "compile_residue" and ref.startswith("ki:"):
+                            cur.execute(
+                                "UPDATE successbrian_os.knowledge_index SET status='ruled',"
+                                " pointer_note=%s, updated_at=now()"
+                                " WHERE canonical_id=%s AND kind='compile' AND status<>'ruled'",
+                                (f"RULED by ruled_check: {cite}", ref.split(":",1)[1]))
                 settled += 1; done.append({"src": name, "id": rid, "ruling": r[0], "score": round(s,2)})
             elif s >= 0.35 and r:
                 amb.append({"src": name, "id": rid, "ruling": r[0], "score": round(s,2), "item": (item or "")[:160]})
